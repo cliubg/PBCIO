@@ -53,6 +53,45 @@ def test_fund_nav_plan_every_6h_keeps_identity(tmp_path):
     assert identity == "34df4a2af07f545018742c641c7242e0b4cb0afa50254b2e7d91105af992c4fd"
 
 
+def test_persisted_fund_nav_interval_migrates_on_load(tmp_path):
+    """task-28：存量持久化计划加载时幂等归一 360 并写回，其余计划不动。"""
+    service = ResearchService(tmp_path)
+    service.set_schedules([
+        {"id": "tushare-fund-nav-continuous", "label": "存量净值计划", "enabled": True,
+         "interval_minutes": 1440, "priority": 1,
+         "request": {"source": "tushare", "dataset": "fund_nav",
+                     "params": {"latest_business_days": 7}}},
+        {"id": "custom-fund-nav-6h", "label": "已是 360 的净值计划", "enabled": True,
+         "interval_minutes": 360, "priority": 1,
+         "request": {"source": "tushare", "dataset": "fund_nav",
+                     "params": {"symbol": "000001.OF"}}},
+        {"id": "tushare-fund-profiles-continuous", "label": "他计划", "enabled": True,
+         "interval_minutes": 1440, "priority": 1,
+         "request": {"source": "tushare", "dataset": "fund_profiles",
+                     "params": {"status": "L"}}},
+    ])
+
+    keyed = {plan["id"]: plan for plan in service.effective_schedules()}
+
+    # 断言 1：存量 1440 → 360（加载即归一）
+    assert keyed["tushare-fund-nav-continuous"]["interval_minutes"] == 360
+    # 断言 2：已 360 的计划不变
+    assert keyed["custom-fund-nav-6h"]["interval_minutes"] == 360
+    # 断言 3：他计划（fund_profiles）interval 不动
+    assert keyed["tushare-fund-profiles-continuous"]["interval_minutes"] == 1440
+
+    # 写回：research.json 持久化为 360，且二次加载幂等（不再变化）
+    persisted = {plan["id"]: plan for plan in
+                 json.loads(service.config_path.read_text(encoding="utf-8"))["schedules"]}
+    assert persisted["tushare-fund-nav-continuous"]["interval_minutes"] == 360
+    assert persisted["custom-fund-nav-6h"]["interval_minutes"] == 360
+    assert persisted["tushare-fund-profiles-continuous"]["interval_minutes"] == 1440
+    second = {plan["id"]: plan["interval_minutes"] for plan in service.effective_schedules()}
+    assert second == {"tushare-fund-nav-continuous": 360,
+                      "custom-fund-nav-6h": 360,
+                      "tushare-fund-profiles-continuous": 1440}
+
+
 def test_disabled_source_keeps_continuous_plan_but_paused(tmp_path):
     service = ResearchService(tmp_path)
     service.configure_source("tushare", {}, False)
