@@ -192,7 +192,11 @@ def _with_continuous_plans(schedules: list[dict], sources: dict) -> list[dict]:
                 "id": f"{source}-{dataset.replace('_', '-')}-continuous",
                 "label": label,
                 "enabled": bool(sources.get(source, {}).get("enabled")),
-                "interval_minutes": 1440,
+                # task-15 B 方案：Tushare fund_nav 每个交易日 20:30 才更新当日净值，
+                # 每日一轮（锚点随 App 启动时刻）会落后一个交易日；360 分钟让每日多轮
+                # 中至少一轮落在 20:30 之后，当日净值当晚入库。interval 不参与 job
+                # identity（identity=sha256(request)），提交去重与水位推进语义不变。
+                "interval_minutes": 360 if (source, dataset) == ("tushare", "fund_nav") else 1440,
                 "priority": 1,
                 "request": {"source": source, "dataset": dataset, "params": dict(params)},
             }

@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 from app.custom.pbcio.service import ResearchService, _health_display_status
@@ -24,6 +25,32 @@ def test_continuous_plans_are_enabled_for_enabled_sources(tmp_path):
     }
     assert keyed[("csi", "index_valuation")]["enabled"] is True
     assert keyed[("csi", "index_valuation")]["request"]["params"]["symbol"] == "000510.SH"
+
+
+def test_fund_nav_plan_every_6h_keeps_identity(tmp_path):
+    """task-15 B 方案：fund_nav 连续计划 1440→360 分钟，job identity 不变。
+
+    Tushare fund_nav 每个交易日 20:30 才更新当日净值，每日一轮会落后一个交易日；
+    360 分钟让每日多轮中至少一轮落在 20:30 之后。interval 不参与 identity
+    （identity=sha256(request)，jobs.py），既有水位与去重窗口必须继续有效。
+    """
+    service = ResearchService(tmp_path)
+    service.configure_source("tushare", {}, True)
+
+    keyed = {
+        (plan["request"]["source"], plan["request"]["dataset"]): plan
+        for plan in service.effective_schedules()
+    }
+    nav = keyed[("tushare", "fund_nav")]
+    profiles = keyed[("tushare", "fund_profiles")]
+
+    # 净值计划每 6 小时一轮；档案快照与其余连续计划保持每日一轮
+    assert nav["interval_minutes"] == 360
+    assert profiles["interval_minutes"] == 1440
+
+    # interval 不进 request：与 0.2.39 运行时 identity 一致（反例：改 params 即撞 hash）
+    identity = hashlib.sha256(json.dumps(nav["request"], sort_keys=True).encode()).hexdigest()
+    assert identity == "34df4a2af07f545018742c641c7242e0b4cb0afa50254b2e7d91105af992c4fd"
 
 
 def test_disabled_source_keeps_continuous_plan_but_paused(tmp_path):
