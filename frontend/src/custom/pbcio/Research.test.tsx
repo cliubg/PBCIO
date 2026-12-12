@@ -16,7 +16,7 @@ import { Assets } from './Assets'
 import { Overview, Strategies, Tracking } from './Strategies'
 import { StrategyDashboard } from './StrategyDashboard'
 import { CatalogLayout, Records, ResearchHeader, usePageContext } from './ui'
-import { SourceManager, SourceRouting, SyncForm } from './SourceManagement'
+import { NativePipelinePanel, SourceManager, SourceRouting, SyncForm } from './SourceManagement'
 import { Coverage, Sources, Tasks } from './Data'
 
 const chartRows = vi.hoisted(() => vi.fn())
@@ -785,7 +785,7 @@ it('links native pipeline receipts to the data job detail and offers a failed re
   vi.spyOn(api, 'dataStatus').mockResolvedValue({
     last_pipeline_run: null, next_pipeline_run: null,
   } as unknown as Awaited<ReturnType<typeof api.dataStatus>>)
-  await mount(<Sources />, '/research/sources')
+  await mount(<NativePipelinePanel />, '/research/sources')
   expect([...host.querySelectorAll('a')].some(link => link.getAttribute('href') === '/data?job=pipeline-failed')).toBe(true)
   expect([...host.querySelectorAll('button')].some(button => button.textContent === '失败重跑')).toBe(true)
 })

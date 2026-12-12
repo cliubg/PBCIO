@@ -7,6 +7,7 @@ import { QK } from '@/lib/queryKeys'
 import type { NativePipelineHealthEntry, ResearchRow } from '@/lib/pbcioTypes'
 import { toast } from '@/components/Toast'
 import { Button, inputClass, initialDates, Notice, PagedRecords, Records, ResearchHeader, actionError, basisLabel, usePageContext, useSelection } from './ui'
+import { DataSourcesPage } from './data-mgmt/DataMgmt'
 
 export const DATASET_LABELS: Record<string, string> = {
   catalog: '证券及序列目录', daily: '历史日线', financials: '结构化财报', filings: '原始披露目录',
@@ -117,7 +118,7 @@ export function NativePipelinePanel() {
 }
 
 export function Sources() {
-  return <><ResearchHeader title="数据源" path="数据管理 / 数据源" context={{ page_id: 'data.sources', action_ids: [], domain: '数据管理', dataset: 'sources' }} /><div className="space-y-4 p-4 md:p-6"><NativePipelinePanel /><SourceManager /></div></>
+  return <><ResearchHeader title="数据源" path="数据管理 / 数据源" context={{ page_id: 'data.sources', action_ids: [], domain: '数据管理', dataset: 'sources' }} /><div className="space-y-4 p-4 md:p-6"><DataSourcesPage /></div></>
 }
 
 export function SourceManager({ highlight }: { highlight?: string } = {}) {

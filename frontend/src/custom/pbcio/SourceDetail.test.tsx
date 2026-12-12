@@ -9,7 +9,7 @@ import type { ResearchJob } from '@/lib/pbcioTypes'
 import { QK } from '@/lib/queryKeys'
 import { getResearchContext, setResearchContext } from '@/lib/researchContext'
 import { NativeResearchSourceDetail, SourceDetail } from './SourceDetail'
-import { Sources } from './SourceManagement'
+import { NativePipelinePanel, SourceManager } from './SourceManagement'
 import { Settings } from '@/pages/Settings'
 
 const sourceDetailParent = vi.hoisted(() => ({
@@ -199,7 +199,7 @@ it('keeps single-dataset source detail filters under the full Settings parent', 
   }
 })
 
-it('keeps three-dataset source detail filters under the full Sources parent', async () => {
+it('keeps three-dataset source detail filters under the sources manager parent', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   const source: ManagedDataSourceItem = {
     name: 'pbcio.research:triple', source_name: 'triple', extension_id: 'pbcio.research', catalog_id: 'pbcio.research',
@@ -216,7 +216,7 @@ it('keeps three-dataset source detail filters under the full Sources parent', as
   try {
     await act(async () => root.render(
       <MemoryRouter initialEntries={['/research/sources?source=triple']}>
-        <QueryClientProvider client={client}><Sources /></QueryClientProvider>
+        <QueryClientProvider client={client}><SourceManager /></QueryClientProvider>
       </MemoryRouter>,
     ))
     await act(async () => new Promise(resolve => setTimeout(resolve, 30)))
@@ -735,7 +735,7 @@ it('shows permission, upstream, and not-synced source health separately', async 
   }
 })
 
-it('surfaces the pipeline projection error banner on the research sources entry', async () => {
+it('surfaces the pipeline projection error banner on the native pipeline panel', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   vi.spyOn(api, 'pbcioSources').mockResolvedValue({
     sources: [], routes: {}, schedules: [], generation: 1,
@@ -759,7 +759,7 @@ it('surfaces the pipeline projection error banner on the research sources entry'
   try {
     await act(async () => root.render(
       <MemoryRouter initialEntries={['/research/sources']}>
-        <QueryClientProvider client={client}><Sources /></QueryClientProvider>
+        <QueryClientProvider client={client}><><NativePipelinePanel /><SourceManager /></></QueryClientProvider>
       </MemoryRouter>,
     ))
     await act(async () => new Promise(resolve => setTimeout(resolve, 30)))

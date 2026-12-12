@@ -1,0 +1,215 @@
+// @vitest-environment jsdom
+// task-27 数据管理页 v1 验收矩阵（实现规格 ux-dm-impl-spec.md §8.2 八条）：
+// 1) config 键值与水位超期徽章；2) 状态徽章三态；3) 空态三段；
+// 4) 计划开关全量 PUT（23 条只翻目标项）；5) 同步 400 中文内联直显；
+// 6) 作业窗口过滤与 dispatched 文案；7) +08 时间格式；8) 重试仅 failed 行。
+import { act } from 'react'
+import type { ReactElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { ResearchSource } from '@/lib/pbcioTypes'
+import { DM, daysBehind, fmtPbcioTime } from './config'
+import {
+  DataPlansPage,
+  DataSourcesPage,
+  JobFlow,
+  QuotaBlock,
+  SourceCard,
+  StatusBadge,
+  SyncFormV2,
+  WatermarkRow,
+} from './DataMgmt'
+
+const mocks = vi.hoisted(() => ({
+  sources: vi.fn(),
+  coverage: vi.fn(),
+  jobs: vi.fn(),
+  job: vi.fn(),
+  sync: vi.fn(),
+  schedules: vi.fn(),
+  retry: vi.fn(),
+  testSource: vi.fn(),
+}))
+vi.mock('@/lib/api', () => ({
+  api: {
+    pbcioSources: mocks.sources,
+    pbcioCoverage: mocks.coverage,
+    pbcioJobs: mocks.jobs,
+    pbcioJob: mocks.job,
+    pbcioSync: mocks.sync,
+    pbcioSchedules: mocks.schedules,
+    pbcioRetry: mocks.retry,
+    pbcioTestSource: mocks.testSource,
+  },
+}))
+
+const SOURCE: ResearchSource = {
+  name: 'tushare',
+  display_name: 'Tushare',
+  datasets: ['daily', 'fund_nav'],
+  config_fields: [],
+  config: {},
+  enabled: true,
+  configured: true,
+}
+
+const JOB_BASE = {
+  request: { source: 'tushare', dataset: 'daily', params: {} },
+  started_at: null,
+  finished_at: null,
+  error: null,
+  result: null,
+  attempts: 1,
+}
+
+const node = document.createElement('div')
+document.body.appendChild(node)
+let root: Root | undefined
+let qc: QueryClient
+
+async function mount(element: ReactElement) {
+  if (!root) root = createRoot(node)
+  const current = root
+  await act(async () =>
+    current.render(
+      <MemoryRouter>
+        <QueryClientProvider client={qc}>{element}</QueryClientProvider>
+      </MemoryRouter>,
+    ),
+  )
+  await act(async () => {})
+}
+
+async function click(text: string) {
+  let target: HTMLButtonElement | undefined
+  await vi.waitFor(() => {
+    target = [...node.querySelectorAll('button')].find((el) => el.textContent?.trim() === text)
+    expect(target).toBeTruthy()
+  })
+  await act(async () => target!.click())
+}
+
+beforeEach(() => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  Object.values(mocks).forEach((fn) => fn.mockReset())
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+})
+
+afterEach(() => {
+  act(() => root?.unmount())
+  root = undefined
+  qc?.clear()
+  node.innerHTML = ''
+  vi.useRealTimers()
+})
+
+it('config 键值、水位落后天数与超期徽章', async () => {
+  expect([DM.refresh_interval_sec, DM.stale_warn_days, DM.quota_warn_pct, DM.jobs_summary_window_h]).toEqual([30, 3, 80, 24])
+  expect(daysBehind('2026-09-01', new Date('2026-12-11'))).toBe(101)
+  // 只伪造 Date：水位徽章按系统日历日判定，真实定时器不受影响。
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-11T12:00:00Z'))
+  await mount(<WatermarkRow lastDate="2026-09-01" dateRole="行情交易日" />)
+  expect(node.textContent).toContain('落后 101 天')
+  expect(node.querySelector('.text-warning')).toBeTruthy()
+  await mount(<WatermarkRow lastDate="2026-12-08" />)
+  expect(node.textContent).not.toContain('落后')
+  expect(node.querySelector('.text-warning')).toBeNull()
+})
+
+it('状态徽章三态：成功绿 / 权限失败红 / 未启用灰', async () => {
+  await mount(
+    <>
+      <StatusBadge displayStatus="succeeded" checkedAt="2026-12-12T15:59:04Z" />
+      <StatusBadge displayStatus="permission_failed" error="凭证缺失" />
+      <StatusBadge displayStatus="not_enabled" />
+    </>,
+  )
+  const badges = [...node.querySelectorAll('span[data-status]')]
+  expect(badges).toHaveLength(3)
+  expect(badges[0]!.className).toContain('text-bear')
+  expect(badges[0]!.textContent).toContain('测试通过 12-12 23:59 (+08)')
+  expect(badges[1]!.className).toContain('text-danger')
+  expect(badges[1]!.textContent).toContain('权限失败')
+  expect(badges[2]!.className).toContain('text-secondary')
+  expect(badges[2]!.textContent).toBe('未启用')
+})
+
+it('空态三段：无水位隐藏、额度缺字段隐藏、数据源空数组一句提示', async () => {
+  await mount(<SourceCard source={SOURCE} pages={[]} onTest={vi.fn()} onSync={vi.fn()} />)
+  expect(node.textContent).not.toContain('水位')
+  await mount(<QuotaBlock />)
+  expect(node.textContent).toBe('')
+  mocks.sources.mockResolvedValue({ sources: [], routes: {}, schedules: [], generation: 1 })
+  mocks.coverage.mockResolvedValue({ datasets: [], generation: 1 })
+  await mount(<DataSourcesPage />)
+  await vi.waitFor(() => expect(node.textContent).toContain('数据源未初始化'))
+})
+
+it('计划开关全量 PUT：23 条计划只翻目标项', async () => {
+  const plans = Array.from({ length: 23 }, (_, index) => ({
+    id: `plan-${index + 1}`,
+    label: `计划${index + 1}`,
+    enabled: true,
+    interval_minutes: 60,
+    priority: 1,
+    request: { source: 'tushare', dataset: 'daily', params: {} },
+  }))
+  mocks.sources.mockResolvedValue({ sources: [SOURCE], routes: {}, schedules: plans, generation: 1 })
+  mocks.jobs.mockResolvedValue({ jobs: [] })
+  mocks.schedules.mockResolvedValue({})
+  await mount(<DataPlansPage />)
+  let toggles: HTMLInputElement[] = []
+  await vi.waitFor(() => {
+    toggles = [...node.querySelectorAll<HTMLInputElement>('input[type="checkbox"][aria-label^="启用 "]')]
+    expect(toggles).toHaveLength(23)
+  })
+  await act(async () => toggles[6]!.click())
+  await vi.waitFor(() => expect(mocks.schedules).toHaveBeenCalledTimes(1))
+  const sent = mocks.schedules.mock.calls[0]![0] as typeof plans
+  expect(sent).toHaveLength(23)
+  expect(sent[6]!.enabled).toBe(false)
+  expect(sent.filter((_, index) => index !== 6)).toEqual(plans.filter((_, index) => index !== 6))
+})
+
+it('同步 400 中文错误内联直显', async () => {
+  mocks.sources.mockResolvedValue({ sources: [], routes: {}, schedules: [], generation: 1 })
+  mocks.sync.mockRejectedValue({ message: '请先在数据源中启用该来源' })
+  await mount(<SyncFormV2 fixedSource="tushare" sources={[SOURCE]} onDone={vi.fn()} />)
+  await click('立即同步')
+  await vi.waitFor(() =>
+    expect(node.querySelector('[role="alert"]')?.textContent).toContain('请先在数据源中启用该来源'),
+  )
+})
+
+it('作业窗口过滤：30 小时前不渲染，dispatched 显示终态文案', async () => {
+  const jobs = [
+    { ...JOB_BASE, id: 'job-old', status: 'succeeded', created_at: new Date(Date.now() - 30 * 3600_000).toISOString() },
+    { ...JOB_BASE, id: 'job-fan', status: 'dispatched', created_at: new Date(Date.now() - 60 * 60_000).toISOString() },
+  ]
+  await mount(<JobFlow jobs={jobs} windowHours={DM.jobs_summary_window_h} onRetry={vi.fn()} onExpand={vi.fn()} />)
+  expect(node.textContent).not.toContain('job-old')
+  expect(node.textContent).toContain('分批任务已结束')
+})
+
+it('+08 时间格式', () => {
+  expect(fmtPbcioTime('2026-12-12T15:59:04Z')).toBe('12-12 23:59 (+08)')
+})
+
+it('重试按钮仅 failed 行渲染并回调任务 id', async () => {
+  const onRetry = vi.fn()
+  const jobs = [
+    { ...JOB_BASE, id: 'job-succ', status: 'succeeded', created_at: new Date(Date.now() - 60 * 60_000).toISOString() },
+    { ...JOB_BASE, id: 'job-fail', status: 'failed', created_at: new Date(Date.now() - 60 * 60_000).toISOString() },
+  ]
+  await mount(<JobFlow jobs={jobs} windowHours={DM.jobs_summary_window_h} onRetry={onRetry} onExpand={vi.fn()} />)
+  const rows = [...node.querySelectorAll('[data-element="job-row"]')]
+  expect(rows).toHaveLength(2)
+  expect(rows[0]!.textContent).not.toContain('失败可重试')
+  const retry = [...rows[1]!.querySelectorAll('button')].find((el) => el.textContent === '失败可重试')
+  expect(retry).toBeTruthy()
+  await act(async () => retry!.click())
+  expect(onRetry).toHaveBeenCalledWith('job-fail')
+})
