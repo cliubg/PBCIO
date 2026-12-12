@@ -60,7 +60,7 @@ pnpm check
 pnpm preview
 ```
 
-打开终端显示的本机地址，路径为 `/pbcio-panel/`。默认预览入口为 [http://127.0.0.1:4173/pbcio-panel/](http://127.0.0.1:4173/pbcio-panel/)。公开说明站随正式版发布，进度见[版本与发布状态](docs/guide/releases.md)。
+打开终端显示的本机地址，路径为 `/pbcio-panel/`。默认预览入口为 [http://127.0.0.1:4173/pbcio-panel/](http://127.0.0.1:4173/pbcio-panel/)。公开说明站为 [https://cliubg.github.io/pbcio-panel/](https://cliubg.github.io/pbcio-panel/)，随正式版发布更新，进度见[版本与发布状态](docs/guide/releases.md)。
 
 <a id="license"></a>
 
