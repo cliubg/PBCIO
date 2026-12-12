@@ -1752,6 +1752,58 @@ class ResearchService:
         }
         return result
 
+    def index_erp_band(self, symbol: str) -> dict:
+        from .index_analysis import (
+            BOND_10Y,
+            ERP_VALUATION_BOND_MARKET,
+            erp_band,
+            observation_input_status,
+        )
+
+        symbol = canonical_index_symbol(symbol)
+        valuation = self.observations("index_valuation", symbol, limit=100000)
+        valuation_rows = valuation.get("rows") or []
+        valuation_sources = sorted({
+            str(row.get("source")) for row in valuation_rows if row.get("source")
+        })
+        bond_market = next(
+            (ERP_VALUATION_BOND_MARKET[source]
+             for source in valuation_sources if source in ERP_VALUATION_BOND_MARKET),
+            "",
+        )
+        if not bond_market:
+            return {
+                "available": False,
+                "symbol": symbol,
+                "reason": "该指数没有可用于股债收益差的估值数据源",
+                "bond_market": "",
+                "bond_symbol": "",
+                "valuation_sources": valuation_sources,
+                "samples": 0,
+                "z": None,
+                "current": None,
+                "series": [],
+                "inputs": {
+                    "valuation": observation_input_status("index_valuation", valuation),
+                },
+                "generation": self.store.manifest()["generation"],
+            }
+        bond_symbol = BOND_10Y[bond_market]
+        bond = self.observations("yield_curve", bond_symbol, limit=100000)
+        result = erp_band(valuation_rows, bond.get("rows") or [])
+        result.update({
+            "symbol": symbol,
+            "bond_market": bond_market,
+            "bond_symbol": bond_symbol,
+            "valuation_sources": valuation_sources,
+            "inputs": {
+                "valuation": observation_input_status("index_valuation", valuation),
+                "bond": observation_input_status("yield_curve", bond),
+            },
+            "generation": self.store.manifest()["generation"],
+        })
+        return result
+
     def index_market_environment(
         self,
         benchmarks: list[str] | None = None,

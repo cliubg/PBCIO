@@ -138,6 +138,14 @@ def index_analysis(
     return _service(request).index_analysis(symbol, bond_market)
 
 
+@router.get("/index-erp-band")
+def index_erp_band(
+    request: Request,
+    symbol: str = Query(..., min_length=1, max_length=32),
+):
+    return _service(request).index_erp_band(symbol)
+
+
 @router.get("/index-market-environment")
 def index_market_environment(
     request: Request,
