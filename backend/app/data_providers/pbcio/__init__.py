@@ -36,6 +36,7 @@ from .sec import SecProvider
 from .shenwan import ShenwanProvider
 from .shiller import ShillerProvider
 from .sina import SinaProvider
+from .siblis import SiblisProvider
 from .tickflow_free import TickflowFreeProvider
 from .tushare import TushareProvider
 from .wind import WindProvider
@@ -76,6 +77,9 @@ def probe_request(name: str, config: dict | None = None) -> dict[str, Any]:
                                      'start_date': (date.today() - timedelta(days=730)).isoformat(),
                                      'end_date': date.today().isoformat()}),
         'sina': ('daily', {'symbol': 'AAPL.US', 'market': 'US', **window}),
+        'siblis': ('index_valuation', {'symbol': 'HSI.HK',
+                                      'start_date': (date.today() - timedelta(days=730)).isoformat(),
+                                      'end_date': date.today().isoformat()}),
     }
     if name not in definitions:
         raise SourceError(name, 'unknown_source', '未知数据源')
@@ -99,6 +103,7 @@ _PROVIDERS: dict[str, type[ResearchProvider]] = {
         CsiProvider,
         ShillerProvider,
         SinaProvider,
+        SiblisProvider,
         LocalFundDbProvider,
     )
 }
@@ -274,6 +279,10 @@ def provider_specs() -> list[dict[str, Any]]:
         ),
         "shiller": (
             "标普 500 长期估值", "公开 Shiller 月度数据镜像：标普 500 点位、盈利与长期国债利率，用于美股股债收益差",
+            [],
+        ),
+        "siblis": (
+            "Siblis 全球指数估值", "免密钥月末估值快照：恒生、纳斯达克100、日经225 的市盈率、远期市盈率与 CAPE，免费层仅限选定月末",
             [],
         ),
         "sina": (
