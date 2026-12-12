@@ -6,8 +6,8 @@ a compact, auditable analysis and the tests can use fixed fixtures.
 from __future__ import annotations
 
 import math
-from bisect import bisect_right
-from datetime import date
+from bisect import bisect_left, bisect_right
+from datetime import date, timedelta
 from itertools import pairwise
 from statistics import mean, median, pstdev
 from typing import Any
@@ -15,6 +15,10 @@ from typing import Any
 from app.data_providers.pbcio.macro import TREASURY_CURVE_SYMBOL
 
 BOND_10Y = {"CN": "CGB.CN", "US": TREASURY_CURVE_SYMBOL}
+ERP_BAND_WINDOW_DAYS = 1095
+ERP_BAND_MIN_HISTORY_DAYS = 365
+# 估值来源 → 用于股债收益差的国债曲线市场；没有登记估值源的指数返回空集。
+ERP_VALUATION_BOND_MARKET = {"csi": "CN", "shiller": "US"}
 BROAD_BENCHMARKS = (
     ("000300.SH", "沪深300", "CN"),
     ("000016.SH", "上证50", "CN"),
@@ -348,9 +352,15 @@ def fear_greed(rows: list[dict[str, Any]], bond_rows: list[dict[str, Any]]) -> d
     }
 
 
-def equity_risk_premium(
-    valuation_rows: list[dict[str, Any]], bond_rows: list[dict[str, Any]]
-) -> dict[str, Any]:
+def _erp_points(
+    valuation_rows: list[dict[str, Any]], bond_rows: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], str, str]:
+    """Build the full earnings-yield minus 10Y curve series.
+
+    Shared by the ERP card and the rolling ERP band so both read the same
+    valuation and curve inputs. Returns (series, bond_source, reason); an
+    empty reason means the series is usable.
+    """
     pe_points = []
     for row in valuation_rows:
         pe = row.get("pe")
@@ -359,7 +369,7 @@ def equity_risk_premium(
             pe_points.append((day, float(pe), row.get("long_rate")))
     pe_points.sort(key=lambda item: item[0])
     if not pe_points:
-        return {"available": False, "reason": "缺少指数市盈率；请先同步中证指数 PE 或标普 500 长期估值"}
+        return [], "", "缺少指数市盈率；请先同步中证指数 PE 或标普 500 长期估值"
     bond = _bond_series(bond_rows)
     bond_source = "国债曲线"
     if not bond:
@@ -367,7 +377,7 @@ def equity_risk_premium(
                 if isinstance(long_rate, (int, float))]
         bond_source = "标普 500 长期估值内的长期国债利率"
         if not bond:
-            return {"available": False, "reason": "缺少 10 年期国债收益率；请先同步中债或美国财政部曲线"}
+            return [], bond_source, "缺少 10 年期国债收益率；请先同步中债或美国财政部曲线"
     series = []
     for day, pe, _ in pe_points:
         bond_observation = _observation_on_or_before(bond, day)
@@ -382,7 +392,16 @@ def equity_risk_premium(
             "bond_yield": bond_yield,
         })
     if not series:
-        return {"available": False, "reason": "市盈率与国债收益率没有重叠日期"}
+        return [], bond_source, "市盈率与国债收益率没有重叠日期"
+    return series, bond_source, ""
+
+
+def equity_risk_premium(
+    valuation_rows: list[dict[str, Any]], bond_rows: list[dict[str, Any]]
+) -> dict[str, Any]:
+    series, bond_source, unavailable_reason = _erp_points(valuation_rows, bond_rows)
+    if unavailable_reason:
+        return {"available": False, "reason": unavailable_reason}
     values = [item["erp"] for item in series]
     latest = series[-1]
     result = {
@@ -404,6 +423,88 @@ def equity_risk_premium(
             "band_low": round(average - deviation, 2), "band_high": round(average + deviation, 2),
         })
     return result
+
+
+def erp_band(
+    valuation_rows: list[dict[str, Any]],
+    bond_rows: list[dict[str, Any]],
+    *,
+    window_days: int = ERP_BAND_WINDOW_DAYS,
+    min_history_days: int = ERP_BAND_MIN_HISTORY_DAYS,
+) -> dict[str, Any]:
+    """Rolling 3-year ±1σ band for the equity risk premium.
+
+    每个估值观察日回看 ``window_days`` 个自然日，计算该窗口内股债收益差的
+    均值与总体标准差，输出 {date, erp, mean3y, upper, lower, z}；样本起点
+    距当日不满 ``min_history_days`` 不出值，因此序列满 1 年才有第一条记录。
+    """
+    series, bond_source, unavailable_reason = _erp_points(valuation_rows, bond_rows)
+    if unavailable_reason:
+        return {
+            "available": False,
+            "reason": unavailable_reason,
+            "bond_source": bond_source,
+            "window_days": window_days,
+            "min_history_days": min_history_days,
+            "samples": 0,
+            "z": None,
+            "current": None,
+            "series": [],
+        }
+    parsed: list[tuple[date, dict[str, Any]]] = []
+    for item in series:
+        try:
+            parsed.append((date.fromisoformat(item["date"]), item))
+        except ValueError:
+            continue
+    dates = [day.isoformat() for day, _ in parsed]
+    first_day = parsed[0][0] if parsed else None
+    points: list[dict[str, Any]] = []
+    for index, (current_day, item) in enumerate(parsed):
+        if first_day is None or (current_day - first_day).days < min_history_days:
+            continue
+        cutoff = (current_day - timedelta(days=window_days)).isoformat()
+        window = [point["erp"] for _, point in parsed[bisect_left(dates, cutoff):index + 1]]
+        if not window:
+            continue
+        center = mean(window)
+        deviation = pstdev(window)
+        z = (item["erp"] - center) / deviation if deviation else None
+        points.append({
+            "date": item["date"],
+            "erp": round(item["erp"], 4),
+            "mean3y": round(center, 4),
+            "upper": round(center + deviation, 4),
+            "lower": round(center - deviation, 4),
+            "z": round(z, 2) if z is not None else None,
+        })
+    if not points:
+        return {
+            "available": False,
+            "reason": "股债收益差历史不足 1 年，滚动 3 年带暂不可用",
+            "bond_source": bond_source,
+            "window_days": window_days,
+            "min_history_days": min_history_days,
+            "samples": 0,
+            "z": None,
+            "current": None,
+            "series": [],
+        }
+    current = points[-1]
+    return {
+        "available": True,
+        "bond_source": bond_source,
+        "window_days": window_days,
+        "min_history_days": min_history_days,
+        "samples": len(points),
+        "start": points[0]["date"],
+        "as_of": current["date"],
+        "erp": current["erp"],
+        "z": current["z"],
+        "current": current,
+        "series": points,
+        "note": "股债收益差=1/PE−10年国债收益率；均值与±1σ按回看 1095 自然日滚动计算，满 1 年才出值；描述历史位置，不构成买卖信号。",
+    }
 
 
 def valuation_history(
