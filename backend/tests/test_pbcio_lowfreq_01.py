@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import threading
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
@@ -91,6 +92,11 @@ class _SleepRecorder:
             raise asyncio.CancelledError
         self.sleeps.append(seconds)
 
+    async def to_thread(self, fn, /, *args, **kwargs):
+        """保留真实 to_thread: financial_sync.py 的同步体必须走工作线程
+        (task-19 修复点), 打桩只劫持节拍 sleep。"""
+        return await asyncio.to_thread(fn, *args, **kwargs)
+
 
 def test_metrics_schedule_keeps_seven_day_cadence(monkeypatch):
     """两次 metrics 同步之间 = 1 次首跑延时 + 7*24*60 次分钟 tick (频率不变)。"""
@@ -151,6 +157,50 @@ def test_report_loop_runs_weekly_offset_from_metrics(monkeypatch):
     assert recorder.sleeps[0] == financial_sync.REPORT_FIRST_DELAY_S
     assert recorder.sleeps[-1] == financial_sync.REPORT_FIRST_DELAY_S
     assert recorder.sleeps[1:-1] == [60] * financial_sync.REPORT_INTERVAL_MINUTES
+
+
+def test_metrics_first_run_leaves_event_loop_responsive(monkeypatch):
+    """回归 (task-19): metrics 首跑同步不得占用事件循环。
+
+    旧实现把全量 sync_metrics 直接跑在 _run_loop 协程里: 启动 60s 后
+    全站 /health、/api 000 持续 9-12 分钟。修复后同步体在工作线程执行,
+    能观测到「同步已开始但尚未返回」的中间态且事件循环持续调度。
+    """
+    sync_started = threading.Event()
+    sync_release = threading.Event()
+    sync_finished = threading.Event()
+
+    def blocking_sync(*_args, **_kwargs) -> int:
+        sync_started.set()
+        sync_release.wait(timeout=10)  # 安全阀: 修复缺失时不让测试永久挂起
+        sync_finished.set()
+        return 0
+
+    recorder = _SleepRecorder(stop=sync_finished.is_set)
+    monkeypatch.setattr(financial_sync, "sync_metrics", blocking_sync)
+    monkeypatch.setattr(financial_sync, "asyncio", recorder)
+
+    async def drive():
+        sched = financial_sync.FinancialScheduler()
+        sched._running = True
+        task = asyncio.create_task(sched._run_loop())
+        while not sync_started.is_set():
+            await asyncio.sleep(0.005)
+        # 关键断言: 只有同步体跑在事件循环线程之外, 才能看到
+        # 「已开始且未返回」的中间态; 旧实现在此必然是 finished。
+        assert not sync_finished.is_set(), (
+            "sync_metrics 在事件循环线程内同步执行（会阻塞全站请求）"
+        )
+        beats = 0
+        for _ in range(10):
+            await asyncio.sleep(0.01)
+            beats += 1
+        assert beats == 10, "同步期间事件循环被阻塞"
+        sync_release.set()
+        await asyncio.wait_for(task, timeout=5)
+
+    asyncio.run(drive())
+    assert sync_finished.is_set()
 
 
 def test_report_weekly_plan_executes_four_tables_once(monkeypatch, tmp_path):
