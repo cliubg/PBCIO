@@ -841,9 +841,15 @@ def test_index_coverage_reports_catalog_dates_without_per_symbol_reads(tmp_path,
     assert cells[("US", "宽基")]["valuation_sources"] == [{
         "name": "shiller", "display_name": "标普 500 长期估值",
         "enabled": False, "markets": ["US"], "categories": ["宽基"],
+    }, {
+        "name": "siblis", "display_name": "Siblis 全球指数估值",
+        "enabled": False, "markets": ["HK", "US", "JP"], "categories": ["宽基"],
     }]
     assert cells[("US", "行业")]["valuation_sources"] == []
-    assert cells[("HK", "宽基")]["valuation_sources"] == []
+    assert cells[("HK", "宽基")]["valuation_sources"] == [{
+        "name": "siblis", "display_name": "Siblis 全球指数估值",
+        "enabled": False, "markets": ["HK", "US", "JP"], "categories": ["宽基"],
+    }]
     assert result["as_of"] == "2026-12-08"
 
 
