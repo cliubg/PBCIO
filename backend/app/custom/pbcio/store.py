@@ -36,6 +36,12 @@ _COVERAGE_DATE_ROLES = {
     "fund_filings": "基金公告送出日",
     "financials": "财务报告期末",
     "filings": "公告或申报日期",
+    "fund_perf": "业绩窗口截止日",
+    "fund_size": "规模观察日",
+    "etf": "快照日",
+    "etf_snapshot": "快照日",
+    "fund_style": "风格观察日",
+    "fund_timing": "窗口截止日",
 }
 
 
@@ -220,7 +226,7 @@ class ResearchStore:
             row["date"] = str(row.get("date") or row.get("period_end") or row.get("nav_date") or "")
             # Enforce serializability before touching a published snapshot.
             json.dumps(row, allow_nan=False)
-            entity = "__all__" if dataset in _DIRECTORIES else symbol
+            entity = "__all__" if dataset in _DIRECTORIES or (metadata or {}).get("single_partition") else symbol
             if dataset in _FUND_REFERENCE_DATASETS and source == "csrc_eid":
                 entity = _fund_reference_partition(symbol)
             if bulk_by_date:
