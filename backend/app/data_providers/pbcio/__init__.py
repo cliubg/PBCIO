@@ -20,6 +20,7 @@ from .eastmoney import EastmoneyProvider
 from .eia import EiaSpotProvider
 from .fuyao import FuyaoResearchProvider
 from .hsi import HsiProvider
+from .local_funddb import LocalFundDbProvider
 from .ifind import IfindProvider
 from .ifind_http import IfindHttpProvider
 from .macro import (
@@ -64,6 +65,7 @@ def probe_request(name: str, config: dict | None = None) -> dict[str, Any]:
         'choice': ('daily', {'symbol': '600519.SH', 'market': 'CN', **window}),
         'eastmoney': ('fund_assets', {'symbol': '000001.OF'}),
         'shenwan': ('catalog', {}), 'hsi': ('catalog', {}),
+        'local-funddb': ('fund_perf', {'limit': 3}),
         'tickflow_free': ('daily', {'symbol': 'AAPL.US', 'market': 'US', **window}),
         'ifind': ('capabilities', {}),
         'wind': ('daily', {'symbol': '000300.SH', 'asset_type': 'index', 'market': 'CN', **window}),
@@ -97,6 +99,7 @@ _PROVIDERS: dict[str, type[ResearchProvider]] = {
         CsiProvider,
         ShillerProvider,
         SinaProvider,
+        LocalFundDbProvider,
     )
 }
 
@@ -276,6 +279,13 @@ def provider_specs() -> list[dict[str, Any]]:
         "sina": (
             "新浪公开市场数据", "LOF 明确运作目录及美股原价历史，按标的隔离失败并保留价格口径",
             [],
+        ),
+        "local-funddb": (
+            "本机公募快照", "只读导入本机 Wind+Tushare 快照库的业绩、规模、ETF、风格与择时，本机研究自用勿外传",
+            [
+                _field("db_path", "SQLite 快照文件路径", default="~/Downloads/fund.db"),
+                _field("xlsx_path", "配套口径 xlsx（可选，仅记引用）"),
+            ],
         ),
     }
     return [{
