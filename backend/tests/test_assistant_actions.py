@@ -1096,3 +1096,147 @@ def test_legacy_tool_schemas_filter_unlisted_writes(monkeypatch: pytest.MonkeyPa
     assert assistant_actions.ACTION_TOOLS.isdisjoint(names)
     assert "research_status" in names  # 只读工具不受白名单限制
 
+
+# ── 盘点 §5 P1 items 6-9 + §6.2: 四页动作下发 + route_rollback 硬化 ──
+
+
+def test_stock_detail_page_declares_reminder_and_sync() -> None:
+    """P1-6: 个股详情 action_ids 补 reminder/sync 后全部进 effective。"""
+    body = assistant_tools.suggestions_response_for_context({
+        "page": "资产研究 / 股票 / 贵州茅台",
+        "page_id": "asset.stock.detail",
+        "action_ids": ["research_favorite", "research_reminder", "research_sync"],
+        "symbol": "600519.SH",
+        "dataset": "daily",
+        "filters": {"source": "tushare"},
+    })
+    assert body["context_resolution"] == "page_context"
+    assert body["effective_action_ids"] == [
+        "research_favorite",
+        "research_reminder",
+        "research_sync",
+    ]
+    assert body["rejected_action_ids"] == []
+    assert body["action_context_error"] is None
+
+
+def test_index_header_declares_actions_by_detail_or_list_state() -> None:
+    """P1-7: 指数页按详情/列表状态下发；缺上下文键时诚实拒绝。"""
+    detail = assistant_tools.suggestions_response_for_context({
+        "page": "资产研究 / 指数研究",
+        "page_id": "asset.index.detail",
+        "action_ids": ["research_favorite", "research_reminder", "research_sync"],
+        "symbol": "000300.SH",
+        "dataset": "daily",
+        "filters": {"source": "tushare"},
+    })
+    assert detail["effective_action_ids"] == [
+        "research_favorite",
+        "research_reminder",
+        "research_sync",
+    ]
+    assert detail["rejected_action_ids"] == []
+
+    listing = assistant_tools.suggestions_response_for_context({
+        "page": "资产研究 / 指数研究",
+        "page_id": "asset.index.detail",
+        "action_ids": ["research_sync"],
+        "dataset": "daily",
+        "filters": {"source": "tushare"},
+    })
+    assert listing["effective_action_ids"] == ["research_sync"]
+
+    # 列表态没有 symbol: favorite/reminder 不可用 → 不进 effective
+    without_symbol = assistant_tools.suggestions_response_for_context({
+        "page": "资产研究 / 指数研究",
+        "page_id": "asset.index.detail",
+        "action_ids": ["research_favorite", "research_reminder", "research_sync"],
+        "dataset": "daily",
+        "filters": {"source": "tushare"},
+    })
+    assert without_symbol["effective_action_ids"] == ["research_sync"]
+    assert {item["action_id"] for item in without_symbol["rejected_action_ids"]} == {
+        "research_favorite",
+        "research_reminder",
+    }
+
+
+def test_data_sources_page_declares_five_execution_actions() -> None:
+    """P1-8: 数据源页五项下发，上下文齐备时全部生效。"""
+    action_ids = [
+        "research_source_toggle",
+        "research_schedule_update",
+        "research_route_apply",
+        "research_route_rollback",
+        "research_sync",
+    ]
+    body = assistant_tools.suggestions_response_for_context({
+        "page": "数据管理 / 数据源",
+        "page_id": "data.sources",
+        "action_ids": action_ids,
+        "dataset": "daily",
+        "filters": {"source": "tushare", "plan_id": "plan-1", "event_id": "evt-9"},
+    })
+    assert body["effective_action_ids"] == action_ids
+    assert body["rejected_action_ids"] == []
+    assert body["action_context_error"] is None
+
+    # 上下文缺键时按可用性剔除, 不伪造
+    missing = assistant_tools.suggestions_response_for_context({
+        "page": "数据管理 / 数据源",
+        "page_id": "data.sources",
+        "action_ids": action_ids,
+        "dataset": "daily",
+    })
+    assert missing["effective_action_ids"] == []
+    assert {item["action_id"] for item in missing["rejected_action_ids"]} == set(action_ids)
+
+
+def test_tasks_page_declares_retry_and_schedule_actions() -> None:
+    """P1-9: 任务页下发 retry_job/schedule_update。"""
+    body = assistant_tools.suggestions_response_for_context({
+        "page": "数据管理 / 更新任务",
+        "page_id": "data.tasks",
+        "action_ids": ["research_retry_job", "research_schedule_update"],
+        "dataset": "jobs",
+        "filters": {"job_id": "job-1", "plan_id": "plan-1"},
+    })
+    assert body["effective_action_ids"] == ["research_retry_job", "research_schedule_update"]
+    assert body["rejected_action_ids"] == []
+
+
+def test_route_rollback_spec_requires_preview_and_always_confirmation() -> None:
+    """§6.2 硬化: route_rollback = preview_required + always 确认。"""
+    rollback = assistant_actions.ACTION_SPECS["research_route_rollback"]
+    assert rollback.confirmation == "always"
+    assert rollback.preview_required is True
+    assert rollback.readback_tool == "research_status"
+    # 对照: route_apply 只要求 preview, 确认仍按用户偏好
+    apply = assistant_actions.ACTION_SPECS["research_route_apply"]
+    assert apply.preview_required is True
+    assert apply.confirmation == "user_preference"
+
+
+async def test_route_rollback_chat_confirm_carries_always_and_preview(monkeypatch: pytest.MonkeyPatch) -> None:
+    """chat 级: rollback 确认卡带 confirmation=always + preview_required=true。"""
+
+    async def fake_execute(name: str, args: dict[str, Any], ctx: Any) -> dict[str, Any]:
+        raise AssertionError("rollback 在测试中只到确认卡, 不应执行")
+
+    async def deny(event: dict[str, Any]) -> None:
+        await assistant_actions.registry.resolve(event["call_id"], False)
+
+    events = await _run_chat(
+        monkeypatch,
+        [{"id": "c1", "name": "research_route_rollback", "arguments": '{"event_id": "evt-9"}'}],
+        fake_execute,
+        deny,
+    )
+
+    confirms = [e for e in events if e["type"] == "action_confirm"]
+    assert len(confirms) == 1
+    assert confirms[0]["action_id"] == "research_route_rollback"
+    assert confirms[0]["confirmation"] == "always"
+    assert confirms[0]["preview_required"] is True
+    assert confirms[0]["readback_args"] == {"event_id": "<resource_id>"}
+

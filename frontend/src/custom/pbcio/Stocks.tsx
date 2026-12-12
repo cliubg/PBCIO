@@ -546,7 +546,12 @@ function CnStockResearch({
   const currency = String(quote?.currency || latest?.currency || entity?.currency || 'CNY')
   const generation = history.data?.generation
   const favorited = favorites.isSuccess ? favorites.data.symbols.includes(symbol) : undefined
-  const actionIds = favorites.isSuccess && favorited === false ? ['research_favorite'] : []
+  // 逐页授权（P1-6）：个股详情补 reminder/sync；favorite 仍只在未关注时下发。
+  const actionIds = [
+    ...(favorites.isSuccess && favorited === false ? ['research_favorite'] : []),
+    'research_reminder',
+    'research_sync',
+  ]
   const latestDate = latestPublishedDate || (typeof latest?.date === 'string' ? latest.date : undefined)
   const stale = !!latestDate && !!end && Date.parse(end) - Date.parse(latestDate) > 10 * 86400000
   const partial = rows.length > 0 && [history.error, compare.error, sources.error, coverage.error, technical.error].some(Boolean)
@@ -1107,7 +1112,12 @@ export function Stocks({ focus }: { focus?: 'index' } = {}) {
         }
     : {
         page_id: focus === 'index' || tab === 'index' ? 'asset.index.detail' : 'asset.stock.general',
-        action_ids: [],
+        // 逐页授权（P1-7）：指数详情下发 favorite/reminder/sync；列表态只发 sync。
+        action_ids: focus === 'index' || tab === 'index'
+          ? symbol
+            ? ['research_favorite', 'research_reminder', 'research_sync']
+            : ['research_sync']
+          : [],
         domain: '资产研究', asset_type: tab === 'index' || tab === 'sector' ? 'index' : 'stock',
         market: tab === 'overview' ? 'CN' : market,
         symbol: identityConfirmed ? symbol : undefined,

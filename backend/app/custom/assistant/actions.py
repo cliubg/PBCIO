@@ -201,7 +201,9 @@ ACTION_SPECS: dict[str, ActionSpec] = {
     ),
     "research_route_rollback": _action_spec(
         "research_route_rollback",
+        confirmation="always",
         idempotency="event_id_intent",
+        preview_required=True,
         readback_tool="research_status",
         readback_args={"event_id": "<resource_id>"},
         receipt_target="/research/sources",

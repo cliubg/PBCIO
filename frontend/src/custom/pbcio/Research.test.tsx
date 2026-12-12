@@ -299,7 +299,7 @@ it('publishes the complete A-share stock context and keeps the catalog on an exp
       data_mode: 'published',
       ui_state: 'ready',
     },
-    action_ids: ['research_favorite'],
+    action_ids: ['research_favorite', 'research_reminder', 'research_sync'],
   })
 
   await act(async () => root.unmount())
@@ -489,7 +489,8 @@ it('previews a manual favorite before POST and only reports success after GET re
   expect(api.pbcioFavorite).toHaveBeenCalledExactlyOnceWith(symbol, true)
   expect(api.pbcioFavorites).toHaveBeenCalledTimes(2)
   expect(host.textContent).toContain('已确认关注成功，来源为 Tushare')
-  expect(getResearchContext()?.action_ids).toEqual([])
+  // 关注成功后 favorite 撤回, 详情页仍下发 reminder/sync (P1-6)
+  expect(getResearchContext()?.action_ids).toEqual(['research_reminder', 'research_sync'])
 })
 
 it('does not claim favorite success when the post-write GET readback omits the stock', async () => {
@@ -504,7 +505,7 @@ it('does not claim favorite success when the post-write GET readback omits the s
   expect(host.querySelector('[aria-label="关注动作预览"]')?.textContent).toContain('关注结果未能确认')
   expect(host.querySelector('[aria-label="关注结果技术详情"]')?.textContent).toContain('GET 回读未包含当前股票')
   expect(host.textContent).not.toContain('已确认关注成功，来源为 Tushare')
-  expect(getResearchContext()?.action_ids).toEqual(['research_favorite'])
+  expect(getResearchContext()?.action_ids).toEqual(['research_favorite', 'research_reminder', 'research_sync'])
 })
 
 it.each([
@@ -516,13 +517,14 @@ it.each([
   await mount(<Stocks />, `/research/stocks?tab=stock&market=CN&symbol=${symbol}&start=2026-12-01&end=2026-12-08`)
   await act(async () => new Promise(resolve => setTimeout(resolve, 20)))
   expect(host.textContent).toContain(expectedText)
-  expect(getResearchContext()?.action_ids).toEqual([])
+  // favorite 状态不可用时只撤回 favorite, reminder/sync 保持 (P1-6)
+  expect(getResearchContext()?.action_ids).toEqual(['research_reminder', 'research_sync'])
 })
 
 it('publishes financial subview context above the parent and restores the stock page when the view closes', async () => {
   const { symbol } = installCnStockFixture()
   await mount(<Stocks />, `/research/stocks?tab=stock&market=CN&symbol=${symbol}&start=2026-12-01&end=2026-12-08`)
-  expect(getResearchContext()).toMatchObject({ dataset: 'daily', page_id: 'asset.stock.detail', action_ids: ['research_favorite'] })
+  expect(getResearchContext()).toMatchObject({ dataset: 'daily', page_id: 'asset.stock.detail', action_ids: ['research_favorite', 'research_reminder', 'research_sync'] })
 
   await act(async () => [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === '财务报表')!.click())
   await act(async () => new Promise(resolve => setTimeout(resolve, 20)))
@@ -534,7 +536,7 @@ it('publishes financial subview context above the parent and restores the stock 
     currency: 'CNY',
     generation: 87,
     filters: { statement: 'metrics', source: '原财务服务' },
-    action_ids: ['research_favorite'],
+    action_ids: ['research_favorite', 'research_reminder', 'research_sync'],
   })
 
   await act(async () => [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === '利润表')!.click())
@@ -719,7 +721,7 @@ it('uses business copy in the stock header and page AI while retaining technical
   expect(evidence.textContent).toContain('dataset')
   expect(evidence.textContent).toContain('daily')
   expect(evidence.textContent).toContain('generation')
-  expect(getResearchContext()).toMatchObject({ dataset: 'daily', generation: 87, action_ids: ['research_favorite'] })
+  expect(getResearchContext()).toMatchObject({ dataset: 'daily', generation: 87, action_ids: ['research_favorite', 'research_reminder', 'research_sync'] })
 })
 
 it('explains favorite confirmation with consequences and readback in user language', async () => {
@@ -2870,21 +2872,28 @@ it('prioritizes current managers and keeps former tenures under a closed disclos
   expect(host.textContent).toContain('现任基金经理 现任甲')
 })
 
-it('publishes phase-A page ids and empty action allowlists across the ten research pages', async () => {
-  const cases: Array<[string, React.ReactNode, string]> = [
-    ['/', <Overview />, 'overview.home'],
-    ['/research/stocks?tab=stock&market=US', <Stocks />, 'asset.stock.general'],
-    ['/research/indices', <IndexResearch />, 'asset.index.detail'],
-    ['/research/bonds', <Assets />, 'asset.bond.research'],
-    ['/research/fx', <Assets />, 'asset.fx.research'],
-    ['/research/commodities', <Assets />, 'asset.commodity.research'],
-    ['/research/funds', <Funds />, 'asset.fund.research'],
-    ['/research/tasks', <Tasks />, 'data.tasks'],
-    ['/research/sources', <Sources />, 'data.sources'],
-    ['/research/coverage', <Coverage />, 'data.coverage'],
+it('publishes phase-A page ids and per-page action allowlists across the ten research pages', async () => {
+  const cases: Array<[string, React.ReactNode, string, string[]]> = [
+    ['/', <Overview />, 'overview.home', []],
+    ['/research/stocks?tab=stock&market=US', <Stocks />, 'asset.stock.general', []],
+    // 指数列表态下发 sync (P1-7); 详情态三动作由后端 effective 单测覆盖
+    ['/research/indices', <IndexResearch />, 'asset.index.detail', ['research_sync']],
+    ['/research/bonds', <Assets />, 'asset.bond.research', []],
+    ['/research/fx', <Assets />, 'asset.fx.research', []],
+    ['/research/commodities', <Assets />, 'asset.commodity.research', []],
+    ['/research/funds', <Funds />, 'asset.fund.research', []],
+    ['/research/tasks', <Tasks />, 'data.tasks', ['research_retry_job', 'research_schedule_update']],
+    ['/research/sources', <Sources />, 'data.sources', [
+      'research_source_toggle',
+      'research_schedule_update',
+      'research_route_apply',
+      'research_route_rollback',
+      'research_sync',
+    ]],
+    ['/research/coverage', <Coverage />, 'data.coverage', []],
   ]
 
-  for (const [index, [path, component, pageId]] of cases.entries()) {
+  for (const [index, [path, component, pageId, expectedActions]] of cases.entries()) {
     if (index > 0) {
       await act(async () => root.unmount())
       host.remove()
@@ -2895,7 +2904,7 @@ it('publishes phase-A page ids and empty action allowlists across the ten resear
     }
     await mount(component, path)
     await vi.waitFor(() => expect(getResearchContext()?.page_id).toBe(pageId))
-    expect(getResearchContext()?.action_ids).toEqual([])
+    expect(getResearchContext()?.action_ids).toEqual(expectedActions)
     const visible = visibleText(document.body)
     expect(visible).not.toContain('allowlist')
     expect(visible).not.toContain('action_id')
