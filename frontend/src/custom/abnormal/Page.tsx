@@ -491,7 +491,9 @@ function IntradayView({ onPreview }: {
                 </td>
               </tr>
             ) : rows.length === 0 ? (
-              <tr><td colSpan={8} className="px-3 py-10 text-center text-muted">{data ? '当前筛选下没有命中标的' : '暂无数据'}</td></tr>
+              data ? (
+                <tr><td colSpan={8} className="px-3 py-10 text-center text-muted">当前筛选下没有命中标的</td></tr>
+              ) : null
             ) : (
               rows.map((r, i) => (
                 <IntradayRowView key={r.symbol} row={r} rank={i + 1} onPreview={handlePreviewRow} />
@@ -928,11 +930,13 @@ function DeviationView({ onPreview }: {
                     </td>
                   </tr>
                 ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="px-3 py-10 text-center text-muted">
-                      {view ? '当前没有满足条件的标的' : '暂无数据'}
-                    </td>
-                  </tr>
+                  view ? (
+                    <tr>
+                      <td colSpan={9} className="px-3 py-10 text-center text-muted">
+                        当前没有满足条件的标的
+                      </td>
+                    </tr>
+                  ) : null
                 ) : (
                   rows.map((r, i) => (
                     <AbnormalRowView

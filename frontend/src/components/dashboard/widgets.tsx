@@ -215,6 +215,8 @@ export function StockList({ title, rows, mode, onStockClick, activeSymbol }: {
   onStockClick?: (symbol: string, name?: string) => void;
   activeSymbol?: string;
 }) {
+  // 空态（2026-12-13 定稿）：无数据整卡隐藏，不显示占位文案。
+  if (rows.length === 0) return null
   return (
     <div className="flex h-full min-h-0 flex-col rounded-card border border-border bg-surface/80 p-1.5">
       <div className="mb-1 flex shrink-0 items-center justify-between">
@@ -276,7 +278,6 @@ export function StockList({ title, rows, mode, onStockClick, activeSymbol }: {
             </Row>
           )
         })}
-        {rows.length === 0 && <div className="py-5 text-center text-xs text-muted">暂无数据</div>}
       </div>
     </div>
   )
@@ -289,6 +290,8 @@ export function RankColumn({ title, rows, tone, onStockClick, onDimensionClick, 
   onDimensionClick?: (target: DimensionMembersTarget) => void;
   activeSymbol?: string;
 }) {
+  // 空态（2026-12-13 定稿）：无数据整列隐藏，不显示占位文案。
+  if (rows.length === 0) return null
   return (
     <div className="min-w-0 space-y-1">
       <div className={`text-[10px] font-medium ${tone === 'bull' ? 'text-bull' : 'text-bear'}`}>{title}</div>
@@ -350,7 +353,6 @@ export function RankColumn({ title, rows, tone, onStockClick, onDimensionClick, 
           </div>
         )
       })}
-      {rows.length === 0 && <div className="rounded border border-dashed border-border py-4 text-center text-xs text-muted">暂无数据</div>}
     </div>
   )
 }
@@ -363,6 +365,8 @@ export function HotRankCard({ title, rank, configUrl, onStockClick, onDimensionC
   activeSymbol?: string;
 }) {
   const hasData = (rank?.leading?.length ?? 0) > 0 || (rank?.lagging?.length ?? 0) > 0
+  // 空态（2026-12-13 定稿）：无数据且无配置入口 → 整卡隐藏；有配置入口时保留可行动引导。
+  if (!hasData && !configUrl) return null
   return (
     <section className="flex h-full min-h-0 flex-col rounded-card border border-border bg-surface/80 p-1.5">
       <SectionTitle icon={Flame} title={title} action={hasData && configUrl ? { to: configUrl, label: '板块详情' } : undefined} />
@@ -373,7 +377,7 @@ export function HotRankCard({ title, rank, configUrl, onStockClick, onDimensionC
         </div>
       ) : (
         <div className="py-4 text-center">
-          <p className="text-[11px] text-muted">{configUrl ? '未配置扩展数据源' : '暂无数据'}</p>
+          <p className="text-[11px] text-muted">未配置扩展数据源</p>
           {configUrl && (
             <Link to={configUrl} className="mt-1.5 inline-block text-[11px] text-accent hover:underline">
               前往配置

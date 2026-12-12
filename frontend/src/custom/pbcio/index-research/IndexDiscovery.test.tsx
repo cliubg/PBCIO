@@ -380,7 +380,7 @@ it('架构修正：修改对象后研究集 revision 同步回本地，刷新不
   expect(after.sets[0].revision).toBe(shownAfter)
 })
 
-it('架构修正：候选表暴露来源、编制方与指数规模，缺数据时显示占位而非编造', async () => {
+it('架构修正：候选表暴露来源与编制方，指数规模缺数据时整列隐藏而非编造', async () => {
   vi.mocked(api.pbcioCatalog).mockResolvedValue({
     items: [{ symbol: '000300.SH', name: '沪深300', market: 'CN', asset_type: 'index', category: '宽基', source: 'csi', compiler: '中证指数有限公司' }],
     total: 1,
@@ -391,9 +391,26 @@ it('架构修正：候选表暴露来源、编制方与指数规模，缺数据�
   const header = [...host.querySelectorAll('th')].map(cell => cell.textContent)
   expect(header).toContain('来源')
   expect(header).toContain('编制方')
-  expect(header).toContain('指数规模')
+  // 空态定稿（2026-12-13）：整列无数据 → 整列隐藏，不显示占位文案
+  expect(header).not.toContain('指数规模')
+  expect(host.textContent).not.toContain('暂无数据')
   expect(host.textContent).toContain('中证指数有限公司')
   expect(host.textContent).toContain('csi')
+})
+
+it('候选表有规模数据时展示指数规模列', async () => {
+  vi.mocked(api.pbcioCatalog).mockResolvedValue({
+    items: [{ symbol: '000300.SH', name: '沪深300', market: 'CN', asset_type: 'index', category: '宽基', source: 'csi', constituent_count: 300 }],
+    total: 1,
+  })
+  await mount('/research/indices?market=CN&q=' + encodeURIComponent('沪深300'))
+  await vi.waitFor(() => expect(host.textContent).toContain('沪深300'))
+
+  const header = [...host.querySelectorAll('th')].map(cell => cell.textContent)
+  const scaleIndex = header.indexOf('指数规模')
+  expect(scaleIndex).toBeGreaterThanOrEqual(0)
+  const cell = host.querySelector(`tbody tr td:nth-child(${scaleIndex + 1})`)
+  expect(cell?.textContent).toBe('300')
 })
 
 it('架构修正：显式排序控件可见且改变候选顺序', async () => {

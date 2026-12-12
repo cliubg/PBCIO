@@ -134,6 +134,8 @@ export function CandidateQueryPanel({ response, loading, error, selectedKeys, on
 }) {
   const candidates = sortCandidates(response?.candidates ?? [], sort)
   const rejected = response?.rejected_conditions ?? []
+  // 空态（2026-12-13 定稿）：整列无数据 → 整列隐藏，不显示占位文案。
+  const hasScale = candidates.some(candidate => candidate.scale != null)
 
   return (
     <section className="space-y-3 rounded-card border border-border bg-surface p-4" aria-label="找指数">
@@ -153,7 +155,7 @@ export function CandidateQueryPanel({ response, loading, error, selectedKeys, on
           {SORT_OPTIONS.map(option => <option key={option} value={option}>{candidateSortLabel(option)}</option>)}
         </select>
         <span className="text-muted">
-          指数规模数据尚未接入 · 按 {candidateSortLabel(sort)} · 区间 {requestedWindow.start} → {requestedWindow.end}
+          按 {candidateSortLabel(sort)} · 区间 {requestedWindow.start} → {requestedWindow.end}
           {windowNote ? ` · ${windowNote}` : ''}
           {candidates[0]?.latest_daily_date ? ` · 日线截止 ${candidates[0].latest_daily_date}` : ''}
           {candidates[0]?.source ? ` · 来源 ${candidates[0].source}` : ''}
@@ -181,7 +183,7 @@ export function CandidateQueryPanel({ response, loading, error, selectedKeys, on
                 <th className="py-1 pr-3">市场</th>
                 <th className="py-1 pr-3">分类</th>
                 <th className="py-1 pr-3">常看</th>
-                <th className="py-1 pr-3">指数规模</th>
+                {hasScale && <th className="py-1 pr-3">指数规模</th>}
                 <th className="py-1 pr-3">来源</th>
                 <th className="py-1 pr-3">编制方</th>
                 <th className="py-1 pr-3">日线截止</th>
@@ -210,7 +212,7 @@ export function CandidateQueryPanel({ response, loading, error, selectedKeys, on
                     <td className="py-2 pr-3">{MARKET_LABELS[candidate.market] ?? candidate.market}</td>
                     <td className="py-2 pr-3">{candidate.category}</td>
                     <td className="py-2 pr-3">{candidate.is_common ? '是' : '—'}</td>
-                    <td className="py-2 pr-3">{candidate.scale == null ? '暂无数据' : String(candidate.scale)}</td>
+                    {hasScale && <td className="py-2 pr-3">{candidate.scale == null ? '—' : String(candidate.scale)}</td>}
                     <td className="py-2 pr-3">{candidate.source || '—'}</td>
                     <td className="py-2 pr-3">{candidate.compiler || '—'}</td>
                     <td className="py-2 pr-3">{candidate.latest_daily_date ?? '—'}</td>

@@ -371,7 +371,7 @@ describe('架构第二轮修正', () => {
     expect(sortCandidates(rows, 'match').map(item => item.symbol)).toEqual(['D', 'B', 'A', 'C'])
   })
 
-  it('规模缺失时标记为暂无数据而不是普通空值', () => {
+  it('规模缺失时保持 null 而不是普通空值', () => {
     const response = buildCandidateResponse(parseCandidateQuery('沪深300'), sources())
     expect(response.candidates[0].scale).toBeNull()
     expect(response.candidates[0].data_gaps).toContain('成分覆盖未知')

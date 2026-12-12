@@ -3,7 +3,7 @@
 // 回归复现: 启动时 enriched 指标缓存异步预热 (低配机 50s+), 期间后端
 // /api/data/status 走 busy 降级 — stale 缓存为空时 daily/enriched 返回 null。
 // 旧判定把 null 一律当 trading_days=0, 导致升级后有数据的老用户打开客户端
-// 即被误弹"当前暂无数据 / 立即获取数据"引导卡与欢迎弹窗。
+// 即被误弹"看板还没有数据 / 立即获取数据"引导卡与欢迎弹窗。
 import { describe, expect, it } from 'vitest'
 import { resolveHasNoData } from './Dashboard'
 import type { DataStatus } from '@/lib/api'

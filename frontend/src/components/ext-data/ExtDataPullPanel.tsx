@@ -858,7 +858,7 @@ function ExtPullConfigDialog({ config, onSaved, onClose }: {
                   <option value="auto">
                     {`自动判断${config.granularity_effective
                       ? `（当前: ${config.granularity_effective === 'intraday' ? '日内多盘' : '日级别'}${config.granularity_effective === 'intraday' && config.plate ? ` · ${config.plate.plates} 盘` : ''}）`
-                      : '（暂无数据）'}`}
+                      : ''}`}
                   </option>
                   <option value="intraday" disabled={!timeField.trim()}>按日内（当天全部盘次）</option>
                   <option value="daily">按日（近 N 日，每天一值）</option>

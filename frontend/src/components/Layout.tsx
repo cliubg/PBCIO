@@ -288,13 +288,12 @@ function DataSourceHealthBadge({ matrix, failed, preview }: { matrix: Capability
                   <span className={`h-2 w-2 shrink-0 rounded-[2px] ${capSquareCls(c)}`} />
                   <span className="shrink-0 text-xs font-medium text-secondary">{c.label}</span>
                   <span className="ml-auto flex min-w-0 shrink items-center gap-1.5">
-                    {c.usable ? (
+                    {/* 空态（2026-12-13 定稿）：能力位无数据 → 整个 chip 隐藏，不显示占位文案。 */}
+                    {c.usable && (
                       <>
                         <span className="tsp-sidebar-note truncate text-[11px]">{c.effective_display}</span>
                         <CheckCircle2 className="h-3 w-3 shrink-0 text-accent" />
                       </>
-                    ) : (
-                      <span className="tsp-sidebar-note text-[11px]">未接入</span>
                     )}
                   </span>
                 </div>
