@@ -443,7 +443,12 @@ class FinancialScheduler:
 
                 # 每周: 只同步 metrics
                 try:
-                    rows = sync_metrics(self._data_dir, self._capset)
+                    # 同步 I/O 移出事件循环 (task-19): 全量 metrics 拉取约
+                    # 9-12 分钟, 直接跑在循环线程会让启动后 /health、/api
+                    # 全程 000。to_thread 保持同步语义不变。
+                    rows = await asyncio.to_thread(
+                        sync_metrics, self._data_dir, self._capset
+                    )
                     self._record_sync("metrics")
                     logger.info("FinancialScheduler: metrics synced, %d rows", rows)
                 except Exception as e:
@@ -471,7 +476,8 @@ class FinancialScheduler:
                 if not self._running:
                     break
                 try:
-                    rows = self.run_reports_once()
+                    # 同 _run_loop: 同步 I/O 走工作线程, 不占用事件循环。
+                    rows = await asyncio.to_thread(self.run_reports_once)
                     logger.info("FinancialScheduler: weekly reports synced: %s", rows)
                 except Exception as e:  # noqa: BLE001
                     logger.warning("FinancialScheduler: weekly reports sync failed: %s", e)
