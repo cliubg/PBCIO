@@ -11,6 +11,8 @@ import {
   Notice, Records, ResearchHeader, Tabs, WindowSummary, YieldCurveChart, actionError, displayValue,
   openPageAssistant, useAssistantAvailability, usePageContext, useSelection,
 } from './ui'
+import { L1MetricBand } from './L1MetricBand'
+import { fxL1Metrics } from './FxL1Band'
 
 const CURVES = [
   ['CFETS_CGB.CN', '中国国债（CFETS，含历史）'], ['CFETS_CDB.CN', '国开债（CFETS，含历史）'], ['CFETS_MTN_AAA.CN', 'AAA 中短期票据（CFETS，含历史）'],
@@ -540,6 +542,13 @@ export function Assets() {
         </select></label></div>
         <p className="text-xs text-secondary">当前可研究序列 4 条，仅覆盖内置参考序列，不代表{kind === 'fx' ? '完整外汇市场' : '完整商品市场'}。</p>
         {provenance}
+        {kind === 'fx' && (
+          <L1MetricBand
+            metrics={fxL1Metrics(all, fxSummary, { start, end, source: displaySourceLabel, asOf: fxLatestDate })}
+            ariaLabel="L1 四要素指标带"
+            loading={observations.isLoading}
+          />
+        )}
         <section aria-label="当前结论" className="space-y-3 rounded-lg border border-border p-3">
           <h2 className="font-medium">当前结论</h2>
           {observations.isLoading && <Notice loading />}
