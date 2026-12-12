@@ -117,15 +117,24 @@ export function NativePipelinePanel() {
   )
 }
 
+// 逐页授权（P1-8）：数据源页下发五项执行动作（B 类，后端 data.sources allowlist 已含）。
+const DATA_SOURCE_ACTION_IDS = [
+  'research_source_toggle',
+  'research_schedule_update',
+  'research_route_apply',
+  'research_route_rollback',
+  'research_sync',
+]
+
 export function Sources() {
-  return <><ResearchHeader title="数据源" path="数据管理 / 数据源" context={{ page_id: 'data.sources', action_ids: [], domain: '数据管理', dataset: 'sources' }} /><div className="space-y-4 p-4 md:p-6"><DataSourcesPage /></div></>
+  return <><ResearchHeader title="数据源" path="数据管理 / 数据源" context={{ page_id: 'data.sources', action_ids: DATA_SOURCE_ACTION_IDS, domain: '数据管理', dataset: 'sources' }} /><div className="space-y-4 p-4 md:p-6"><DataSourcesPage /></div></>
 }
 
 export function SourceManager({ highlight }: { highlight?: string } = {}) {
   usePageContext({
     page: '数据源',
     page_id: 'data.sources',
-    action_ids: [],
+    action_ids: DATA_SOURCE_ACTION_IDS,
     domain: '数据管理',
     dataset: 'sources',
   }, true, 100)

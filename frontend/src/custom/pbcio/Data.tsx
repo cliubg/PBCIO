@@ -33,7 +33,7 @@ export function Tasks() {
   const selectedId = params.get('job') || ''
   const planId = params.get('plan') || ''
   return <>
-    <ResearchHeader title="更新任务" path="数据管理 / 更新任务" context={{ page_id: 'data.tasks', action_ids: [], domain: '数据管理', dataset: 'jobs', filters: { job_id: selectedId, plan_id: planId } }} />
+    <ResearchHeader title="更新任务" path="数据管理 / 更新任务" context={{ page_id: 'data.tasks', action_ids: ['research_retry_job', 'research_schedule_update'], domain: '数据管理', dataset: 'jobs', filters: { job_id: selectedId, plan_id: planId } }} />
     <div className="pbcio-body space-y-5">
       <DataPlansPage />
     </div>
