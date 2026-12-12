@@ -19,6 +19,7 @@ import { useCapabilities, usePreferences } from '@/lib/useSharedQueries'
 import { SealedBadge } from '@/components/SealedBadge'
 import { useDialogBackdrop } from '@/lib/useDialogBackdrop'
 import type { ExtColumnDisplayConfig } from '@/lib/watchlist-columns'
+import { usePageContext } from '@/lib/researchContext'
 
 // ===== Ext 字段配置 =====
 
@@ -1465,6 +1466,8 @@ function ExtConfigDialog({ fields, onSave, onClose }: {
 // ===== 主页面 =====
 
 export function LimitUpLadder() {
+  // task-41 P3: 旧 TSP 页只读抽屉上下文（page_id 在 PAGE_ACTION_ALLOWLIST，action_ids 留空）
+  usePageContext({ page: '连板梯队', page_id: 'tsp.limit_ladder', action_ids: [] }, true, 2)
   const { search } = useLocation()
   return <LimitLadderView key={search} search={search} />
 }

@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/data/Skeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { AnchorWrap } from '@/lib/useCardFlash'
 import { ResourceTransferButton } from '@/components/ResourceTransferDialog'
+import { usePageContext } from '@/lib/researchContext'
 
 const KIND_LABEL: Record<SignalKind, string> = { entry: '入场', exit: '出场', both: '出入通用' }
 const KIND_CLASS: Record<SignalKind, string> = {
@@ -22,6 +23,8 @@ const KIND_CLASS: Record<SignalKind, string> = {
 
 /** 信号库独立页: 全部信号均为用户定义 (csg_* / 迁移的 signal_*), 策略/回测/监控统一取用。 */
 export function Signals() {
+  // task-41 P3: 旧 TSP 页只读抽屉上下文（page_id 在 PAGE_ACTION_ALLOWLIST，action_ids 留空）
+  usePageContext({ page: '信号库', page_id: 'tsp.signals', action_ids: [] }, true, 2)
   const [searchParams] = useSearchParams()
   const highlight = searchParams.get('highlight') ?? ''
 

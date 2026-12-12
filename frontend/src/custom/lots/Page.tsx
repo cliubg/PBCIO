@@ -14,6 +14,7 @@ import { DateShortcuts } from '@/components/DateShortcuts'
 import { StockPreviewDialog } from '@/components/StockPreviewDialog'
 import { toNavItems } from '@/lib/listNav'
 import { boardTag } from '@/components/stock-table/primitives'
+import { usePageContext } from '@/lib/researchContext'
 
 const emptyDraft = (): Lot => ({
   id: '',
@@ -46,6 +47,8 @@ function CostPnL({ close, cost }: { close?: number; cost: number }) {
 }
 
 export function Lots() {
+  // task-41 P3: 旧 TSP 页只读抽屉上下文（page_id 在 PAGE_ACTION_ALLOWLIST，action_ids 留空）
+  usePageContext({ page: '持仓提醒', page_id: 'tsp.lots', action_ids: [] }, true, 2)
   const qc = useQueryClient()
   const navigate = useNavigate()
   const [editing, setEditing] = useState<Lot | null>(null) // null=关闭

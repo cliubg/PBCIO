@@ -216,7 +216,7 @@ export function JobDetail({
     job_id: id,
     node_id: selectedNode,
     snapshot_id: selectedSnapshot?.snapshot_id,
-  }, selectedSnapshot)
+  }, selectedSnapshot, 1, { page_id: 'tsp.research_engines', action_ids: [] })
   const reportReady = !!selectedNode && job.data?.nodes[`${selectedNode}.report`]?.status === 'succeeded'
   const report = useQuery({
     queryKey: QK.engineJobReport(id, selectedNode),
@@ -498,7 +498,7 @@ export function EngineResearch() {
   useEngineResearchContext('引擎研究', {
     view: showingSchedules ? 'schedules' : 'jobs',
     schedule_id: showingSchedules ? params.get('schedule') ?? undefined : undefined,
-  }, undefined, 0)
+  }, undefined, 0, { page_id: 'tsp.research_engines', action_ids: [] })
   const jobs = useQuery({
     queryKey: QK.engineJobs(100),
     queryFn: () => api.engineJobs(100),

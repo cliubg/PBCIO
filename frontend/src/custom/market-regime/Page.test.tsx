@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, type RegimeRow } from '@/lib/api'
@@ -78,7 +79,12 @@ afterEach(async () => {
 
 async function settle() { await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) }) }
 async function render() {
-  await act(async () => root.render(<QueryClientProvider client={client}><Regime /></QueryClientProvider>))
+  // 页面顶部新增 usePageContext (task-41 P3) → 需要 Router 上下文
+  await act(async () => root.render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter><Regime /></MemoryRouter>
+    </QueryClientProvider>,
+  ))
   await settle()
 }
 async function click(text: string) {

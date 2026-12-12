@@ -1321,3 +1321,38 @@ def test_run_backtest_stays_rejected_on_non_backtest_p2_page() -> None:
         {"action_id": "run_backtest", "reason": "page_not_allowed"}
     ]
 
+
+# ── 盘点 §5 P3 item16: 旧 TSP 13 页 route 级 page_id 注册（只读, action_ids 留空） ──
+
+P3_PAGE_IDS = (
+    "tsp.financials",
+    "tsp.stock_analysis",
+    "tsp.research_engines",
+    "tsp.monitor",
+    "tsp.review",
+    "tsp.regime",
+    "tsp.concept_analysis",
+    "tsp.paper",
+    "tsp.signals",
+    "tsp.industry_analysis",
+    "tsp.abnormal",
+    "tsp.limit_ladder",
+    "tsp.lots",
+)
+
+
+@pytest.mark.parametrize("page_id", P3_PAGE_IDS)
+def test_p3_legacy_tsp_pages_register_read_only_page_context(page_id: str) -> None:
+    """P3: 13 个旧 TSP 页 page_id 在白名单 → page_context 解析, 零动作下发。"""
+    body = assistant_tools.suggestions_response_for_context({
+        "page": "P3 测试页",
+        "page_id": page_id,
+        "action_ids": [],
+    })
+    assert body["context_resolution"] == "page_context"
+    assert body["action_context_mode"] == "allowlist"
+    assert body["page_id"] == page_id
+    assert body["effective_action_ids"] == []
+    assert body["rejected_action_ids"] == []
+    assert body["action_context_error"] is None
+

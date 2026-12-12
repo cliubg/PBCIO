@@ -356,6 +356,24 @@ PAGE_ACTION_ALLOWLIST: dict[str, frozenset[str]] = {
     "branding.workspace": frozenset(),
     "dev.workspace": frozenset(),
     "onboarding.workspace": frozenset(),
+    # AI P3 — 盘点 §5 P3 item16: 旧 TSP 13 页 route 级只读上下文。
+    # action_ids 本单不下发 → 全部空集; engines 升格为 page_id 后
+    # 引擎研究上下文走 page_context 而非 route_fallback。
+    # 命名 tsp.<nav-slug>: _PAGE_ID_RE 首段不许下划线, 带下划线的
+    # slug(stock_analysis 等)放次段; 全批统一前缀便于盘点核对。
+    "tsp.financials": frozenset(),
+    "tsp.stock_analysis": frozenset(),
+    "tsp.research_engines": frozenset(),
+    "tsp.monitor": frozenset(),
+    "tsp.review": frozenset(),
+    "tsp.regime": frozenset(),
+    "tsp.concept_analysis": frozenset(),
+    "tsp.paper": frozenset(),
+    "tsp.signals": frozenset(),
+    "tsp.industry_analysis": frozenset(),
+    "tsp.abnormal": frozenset(),
+    "tsp.limit_ladder": frozenset(),
+    "tsp.lots": frozenset(),
 }
 
 _PAGE_ID_RE = re.compile(r"^[a-z0-9]+(?:\.[a-z0-9_]+)+$")
