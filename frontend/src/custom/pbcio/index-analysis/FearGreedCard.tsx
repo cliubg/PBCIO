@@ -131,7 +131,7 @@ function RegimeDistribution({ result }: { result: FearGreedResult }) {
       <div className="flex items-center justify-between gap-2">
         <h4 className="text-[11px] font-medium text-foreground">历史区间分布</h4>
         {typeof result.history_change_20d === 'number' && (
-          <span className={`text-[10px] ${result.history_change_20d >= 0 ? 'text-danger' : 'text-success'}`}>近 20 日 {result.history_change_20d > 0 ? '+' : ''}{result.history_change_20d.toFixed(1)}</span>
+          <span className={`text-[10px] ${result.history_change_20d >= 0 ? 'text-bull' : 'text-bear'}`}>近 20 日 {result.history_change_20d > 0 ? '+' : ''}{result.history_change_20d.toFixed(1)}</span>
         )}
       </div>
       <div className="flex h-2.5 overflow-hidden rounded-full bg-elevated" role="img" aria-label="恐贪指数历史区间分布">
