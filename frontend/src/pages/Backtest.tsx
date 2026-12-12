@@ -10,6 +10,7 @@ import { api, type ResearchCandidate } from '@/lib/api'
 import type { SnapshotPriceBasis } from '@/lib/engineJobTypes'
 import { isEngineDigest, useEngineResearchContext } from '@/lib/engineResearchContext'
 import { QK } from '@/lib/queryKeys'
+import { usePageContext } from '@/lib/researchContext'
 
 type Tab = 'strategy' | 'robustness'
 
@@ -50,7 +51,11 @@ function SnapshotBacktest({ jobId, nodeId, version }: { jobId: string; nodeId: s
     node_id: malformedVersion ? undefined : nodeId,
     snapshot_id: version ?? data?.snapshot_id,
     price_basis: priceBasis,
-  }, wrongVersion || snapshot.error ? undefined : data)
+  }, wrongVersion || snapshot.error ? undefined : data, 1, {
+    // AI P2: 快照上下文升格 page_id + 执行动作 (item 14)
+    page_id: 'strategy.backtest',
+    action_ids: ['run_backtest'],
+  })
   const jobLink = `/research/engines?${new URLSearchParams({ job: jobId, node: nodeId })}`
   return (
     <div className="flex min-h-full flex-col bg-base">
@@ -98,6 +103,12 @@ export function Backtest() {
     setPendingLoad(stateCandidate)
     navigate({ pathname: location.pathname, search: location.search }, { replace: true })
   }, [stateCandidate, location.pathname, location.search, navigate])
+
+  // AI P2: 回测页注册 + 执行类动作升格 run_backtest (item 14, 执行类用户已拍板全开);
+  // 放在快照/重定向分支之前, 保证各分支都不是 legacy 上下文。
+  // priority 0: 快照分支让位给 engine context (priority 1, 已升格同一 page_id),
+  // 策略分支让位给 StrategyBacktest 的策略级注册 (priority 2), 本级只兜底稳健验证 tab
+  usePageContext({ page: '回测', page_id: 'strategy.backtest', action_ids: ['run_backtest'], filters: { tab: requestedTab ?? '' } }, true, 0)
 
   if (searchParams.has('snapshotJob') || searchParams.has('snapshotNode')) {
     return <SnapshotBacktest jobId={searchParams.get('snapshotJob') ?? ''} nodeId={searchParams.get('snapshotNode') ?? ''}

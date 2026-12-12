@@ -36,6 +36,7 @@ import { ListColumnCustomizer } from '@/components/ListColumnCustomizer'
 import { useTableSort } from '@/components/stock-table/useTableSort'
 import { resolveCandleConfig } from '@/lib/list-columns'
 import { useAuctionConfig, useAuctionSeries } from '@/lib/intraday-auction'
+import { usePageContext } from '@/lib/researchContext'
 import {
   SCREENER_BUILTIN_COLUMNS,
   SCREENER_COLUMN_GROUPS,
@@ -199,6 +200,8 @@ export function Screener() {
     const meta = (strategies.data?.presets ?? []).find(s => s.id === activeStrategy)
     return meta?.timeframes?.includes('1m') ? ('1m' as const) : ('1d' as const)
   }, [strategies.data, activeStrategy])
+  // AI P2: 策略页注册 (item 13) — 资产类型/周期/策略快照
+  usePageContext({ page: '策略', page_id: 'research.screener', filters: { asset_type: assetType, timeframe: activeStrategyTimeframe, strategy_id: activeStrategy ?? '' } }, true, 2)
 
   // 卡片首屏只读取轻量摘要；明细在点击策略或“全部”时按需加载。
   // 摘要只覆盖日线缓存; 分钟策略命中数来自手动单跑。

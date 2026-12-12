@@ -53,6 +53,7 @@ import { getSignals, signalCls, getSortValue, getIntradaySortValue, UNSORTABLE_K
 import { resolveCandleConfig, resolveIntradayConfig, resolveChartLink } from '@/lib/list-columns'
 import { useAuctionConfig, useAuctionSeries } from '@/lib/intraday-auction'
 import { useQuoteStatus, useCapabilities, usePreferences } from '@/lib/useSharedQueries'
+import { usePageContext } from '@/lib/researchContext'
 import {
   type ColumnConfig,
   BUILTIN_COLUMNS,
@@ -727,6 +728,8 @@ export function Watchlist() {
     const g = (searchParams.get('group') as WatchlistGroupFilter | null) ?? 'all'
     setSelectedGroup(g)
   }, [searchParams])
+  // AI P2: 自选页注册 (item 13) — 当前分组作为 filters
+  usePageContext({ page: '自选', page_id: 'research.watchlist', filters: { group: String(selectedGroup) } }, true, 2)
   const columnsLoaded = useRef(false)
 
   useEffect(() => {

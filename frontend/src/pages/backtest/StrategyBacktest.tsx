@@ -49,6 +49,7 @@ import type { EntryFilters, ExtensionEntryCondition, MarketFilterSource } from '
 import { EntryFilterSettings } from './components/EntryFilterSettings'
 import { BacktestEvidencePanel } from './components/BacktestEvidencePanel'
 import { buildDailyNavItems, buildTradeKeyMap, buildTradesNavItems, type TradeNavItem } from './tradeNav'
+import { usePageContext } from '@/lib/researchContext'
 
 const formatDate = (date: Date) => date.toISOString().slice(0, 10)
 const monthsAgo = (months: number) => {
@@ -992,6 +993,9 @@ export function StrategyBacktest({ loadCandidate, onLoadConsumed, snapshotInput 
   const signalNames = useSignalNames()
   const [saved] = useState(() => storage.strategyBacktestLast.get(null))
   const [selectedStrategy, setSelectedStrategy] = useState<string | null>(saved?.selectedStrategy ?? null)
+  // AI P2: 策略级上下文 (priority 2 压过回测页级) — 选中策略后 run_backtest 达 effective;
+  // 快照分支 (snapshotInput) 不注册, 由 SnapshotBacktest 的 engine context 承载 page_id, 避免互相覆盖
+  usePageContext({ page: '回测', page_id: 'strategy.backtest', action_ids: ['run_backtest'], filters: { strategy_id: selectedStrategy ?? '' } }, !snapshotInput, 2)
   const [strategyGroup, setStrategyGroup] = useState<StrategyGroup>('all')
   const [libraryGroup, setLibraryGroup] = useState('all')
   const [symbols, setSymbols] = useState(snapshotInput?.symbols.join(',') ?? saved?.symbols ?? '')

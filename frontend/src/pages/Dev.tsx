@@ -6,6 +6,7 @@ import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { QK } from '@/lib/queryKeys'
 import { resetBadge } from '@/lib/monitorBadge'
+import { usePageContext } from '@/lib/researchContext'
 
 // ── 分钟K探测 (迁移自 MinuteDataProbe) ─────────────────
 interface ProbeResult {
@@ -446,6 +447,8 @@ function LadderTestPanel() {
 
 // ── Dev 主页面 ────────────────────────────────────────
 export function Dev() {
+  // AI P2: 低优先页补 page_id (item 15)
+  usePageContext({ page: '系统工具', page_id: 'dev.workspace' }, true, 2)
   const [tab, setTab] = useState<'minute' | 'seed' | 'ladder'>('seed')
 
   return (
