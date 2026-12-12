@@ -131,7 +131,7 @@ def test_pbcio_sources_are_registered_in_the_host_catalog(tmp_path):
         'nasdaq', 'sec', 'tushare', 'alpaca', 'yahoo', 'fred', 'treasury', 'chinabond',
         'chinamoney', 'choice', 'eastmoney', 'shenwan', 'hsi', 'tickflow_free', 'ifind',
         'csi', 'shiller', 'sina', 'fed_h10', 'eia', 'wind', 'fuyao', 'cffex', 'csrc_eid',
-        'local-funddb',
+        'local-funddb', 'siblis',
     }
     assert set(cards['local-funddb']['datasets']) == {
         'fund_perf', 'fund_size', 'etf', 'etf_snapshot', 'fund_style', 'fund_timing',
