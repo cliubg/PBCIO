@@ -59,6 +59,7 @@ export default defineConfig({
       { text: '数据与维护', items: [
         { text: '配置与管理数据源', link: '/data-sources' },
         { text: '同步与自动更新', link: '/updates' },
+        { text: '数据管理页', link: '/data-management' },
         { text: '运行配置', link: '/configuration' },
         { text: '架构与开发', link: '/development' },
         { text: '升级、备份与恢复', link: '/maintenance' },
