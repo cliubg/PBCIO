@@ -160,6 +160,23 @@ def verify_fresh_launch(executable: Path, scratch: Path, report: dict) -> dict:
     }
 
 
+def _detach_with_retry(mount: Path, attempts: int = 6, delay_seconds: float = 3.0) -> None:
+    """Detach the mounted verification image, retrying a brief busy window.
+
+    After verify_fresh_launch the backend exits but can keep the mount busy for a
+    moment, so hdiutil detach fails deterministically with exit 16 (resource busy).
+    Retry up to ``attempts`` times ``delay_seconds`` apart and re-raise the last error.
+    """
+    for attempt in range(attempts):
+        try:
+            subprocess.run(["hdiutil", "detach", str(mount)], check=True)
+            return
+        except subprocess.CalledProcessError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(delay_seconds)
+
+
 def build(output: Path) -> tuple[Path, Path]:
     if sys.platform != "darwin":
         raise ValueError("macOS 安装镜像需在 macOS 构建")
@@ -227,7 +244,7 @@ def build(output: Path) -> tuple[Path, Path]:
             report = json.loads(observed)
             report["runtime_smoke"] = verify_fresh_launch(installed / "Contents" / "MacOS" / "PBCIO", stage, report)
         finally:
-            subprocess.run(["hdiutil", "detach", str(mount)], check=True)
+            _detach_with_retry(mount)
         with candidate.open("rb") as stream:
             report.update(artifact=artifact.name, dmg_sha256=file_digest(stream, "sha256").hexdigest())
         stage_report = stage / evidence.name
