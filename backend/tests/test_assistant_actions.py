@@ -995,3 +995,104 @@ async def test_rounds_checkpoint_zero_disables_prompts(monkeypatch: pytest.Monke
     assert len(results) == 3
     assert any(e["type"] == "delta" for e in events)
     assert events[-1]["type"] == "done"
+
+# ── 盘点 §5 P0 一致性五项: ①data.samples 注册 ③策略页补 page_id ⑤legacy 收紧 ──
+
+
+def test_data_samples_page_is_registered_as_read_only() -> None:
+    """P0-1: 样例数据页注册空 allowlist 后走正常 allowlist 解析而非 unknown_page。"""
+    body = assistant_tools.suggestions_response_for_context({
+        "page": "数据管理 / 样例数据",
+        "page_id": "data.samples",
+        "action_ids": [],
+    })
+    assert body["context_resolution"] == "page_context"
+    assert body["action_context_mode"] == "allowlist"
+    assert body["page_id"] == "data.samples"
+    assert body["effective_action_ids"] == []
+    assert body["rejected_action_ids"] == []
+    assert body["action_context_error"] is None
+
+
+def test_strategy_pages_declare_quant_actions_in_allowlist() -> None:
+    """P0-3: 策略库/跟踪页补发 page_id 后 quant_run/acknowledge 进白名单。"""
+    library = assistant_tools.suggestions_response_for_context({
+        "page": "策略研究 / 策略库",
+        "page_id": "strategy.library",
+        "action_ids": ["research_quant_run"],
+        "filters": {"strategy_id": "V3"},
+    })
+    assert library["action_context_mode"] == "allowlist"
+    assert library["effective_action_ids"] == ["research_quant_run"]
+    assert library["action_context_error"] is None
+
+    tracking = assistant_tools.suggestions_response_for_context({
+        "page": "策略研究 / 运行任务",
+        "page_id": "strategy.tracking",
+        "action_ids": ["research_quant_run", "research_quant_acknowledge"],
+        "filters": {"run_id": "run-1", "strategy_id": "V3"},
+    })
+    assert tracking["effective_action_ids"] == ["research_quant_run", "research_quant_acknowledge"]
+    assert tracking["action_context_error"] is None
+
+
+def test_legacy_channel_uses_write_action_allowlist() -> None:
+    """P0-5 (a)(e): 无 page_id 的 legacy 入口 = 只读全量 + 白名单写动作。"""
+    expected = tuple(
+        action
+        for action in assistant_actions.ACTION_TOOL_ORDER
+        if action in assistant_actions.LEGACY_ACTION_ALLOWLIST
+    )
+    for context in (None, {"page": "自选"}):
+        resolution = assistant_actions.resolve_action_context(context)
+        assert resolution.mode == "legacy"
+        assert resolution.effective_action_ids == expected
+    # 今日白名单 = 全部 15 个 B 类动作, 行为与收紧前一致
+    assert set(expected) == set(assistant_actions.ACTION_TOOLS)
+    assert set(expected) == set(assistant_actions.LEGACY_ACTION_ALLOWLIST)
+
+    resolution = assistant_actions.resolve_action_context(None)
+    assert resolution.allows("sync_data")
+    assert not resolution.allows("not_an_action")
+
+    body = assistant_tools.suggestions_response_for_context(None)
+    assert body["context_resolution"] == "route_fallback"
+    assert body["action_context_mode"] == "legacy"
+    assert body["effective_action_ids"] == list(expected)
+
+
+def test_legacy_whitelist_drops_unlisted_write_tool(monkeypatch: pytest.MonkeyPatch) -> None:
+    """P0-5 (b): 白名单去掉某写工具后 legacy 立即失效。"""
+    monkeypatch.setattr(
+        assistant_actions,
+        "LEGACY_ACTION_ALLOWLIST",
+        frozenset(assistant_actions.LEGACY_ACTION_ALLOWLIST - {"sync_data"}),
+    )
+    resolution = assistant_actions.resolve_action_context(None)
+    assert "sync_data" not in resolution.effective_action_ids
+    assert not resolution.allows("sync_data")
+    assert resolution.allows("research_sync")
+
+
+def test_future_action_tool_never_enters_legacy_implicitly(monkeypatch: pytest.MonkeyPatch) -> None:
+    """P0-5 (c): 未来新增写工具(如破坏类)不会自动进入 legacy 通道。"""
+    monkeypatch.setattr(
+        assistant_actions,
+        "ACTION_TOOL_ORDER",
+        (*assistant_actions.ACTION_TOOL_ORDER, "drop_market_data"),
+    )
+    resolution = assistant_actions.resolve_action_context({"page": "自选"})
+    assert "drop_market_data" not in resolution.effective_action_ids
+    assert not resolution.allows("drop_market_data")
+
+
+def test_legacy_tool_schemas_filter_unlisted_writes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """P0-5 (d): build_tool_schemas(legacy) 只读全量 + 白名单写动作。"""
+    default_names = {item["function"]["name"] for item in assistant_tools.build_tool_schemas()}
+    assert "sync_data" in default_names  # 默认白名单=全15, legacy 仍可用写工具
+
+    monkeypatch.setattr(assistant_actions, "LEGACY_ACTION_ALLOWLIST", frozenset())
+    names = {item["function"]["name"] for item in assistant_tools.build_tool_schemas()}
+    assert assistant_actions.ACTION_TOOLS.isdisjoint(names)
+    assert "research_status" in names  # 只读工具不受白名单限制
+

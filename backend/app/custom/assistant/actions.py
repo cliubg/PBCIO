@@ -101,6 +101,34 @@ ACTION_TOOL_ORDER: tuple[str, ...] = (
     "sync_data",
 )
 
+# 无 page_id 的 legacy 通道写动作白名单（盘点 §5-P0-5，按 §6 三级分级：
+# A 分析类=只读工具全量保留（不在 ACTION_SPECS，不受本表限制）；
+# B 执行类=下表 15 个显式列入；C 破坏类=不进。
+# 故意不从 ACTION_TOOL_ORDER/ACTION_SPECS 派生：新增写工具必须显式加入本表
+# 才会进入 legacy 通道，避免未来新工具自动对全站暴露。
+LEGACY_ACTION_ALLOWLIST: frozenset[str] = frozenset({
+    "research_source_toggle",
+    "research_schedule_update",
+    "research_retry_job",
+    "research_route_apply",
+    "research_route_rollback",
+    "research_quant_acknowledge",
+    "research_reminder",
+    "research_sync",
+    "research_favorite",
+    "research_quant_run",
+    "create_signal_strategy",
+    "create_strategy",
+    "run_backtest",
+    "add_to_watchlist",
+    "sync_data",
+})
+
+
+def _legacy_effective() -> tuple[str, ...]:
+    """legacy 通道实际下发的写动作（按 ACTION_TOOL_ORDER 排序，受白名单约束）。"""
+    return tuple(action for action in ACTION_TOOL_ORDER if action in LEGACY_ACTION_ALLOWLIST)
+
 
 @dataclass(frozen=True)
 class ActionSpec:
@@ -295,6 +323,9 @@ PAGE_ACTION_ALLOWLIST: dict[str, frozenset[str]] = {
         "research_retry_job",
         "research_schedule_update",
     }),
+    # 样例数据页只读（盘点 §5-P0-1：前端已发 action_ids=[]，注册空集后
+    # 不再落 unknown_page，走正常 allowlist 解析）。
+    "data.samples": frozenset(),
     "strategy.library": frozenset({
         "research_quant_run",
     }),
@@ -326,20 +357,22 @@ class ActionResolution:
     error: str | None = None
 
     def allows(self, action_id: str) -> bool:
-        return self.mode == "legacy" or action_id in self.effective_action_ids
+        # legacy 不再一律放行：写动作只认 effective（= legacy 白名单），只读工具
+        # 不经过本闸门（执行入口只对 ACTION_TOOLS 调用 allows）。
+        return action_id in self.effective_action_ids
 
 
 def resolve_action_context(context: Mapping[str, Any] | None) -> ActionResolution:
     """Resolve page-declared actions against the server allowlist and registry."""
     if context is None:
-        return ActionResolution(ACTION_TOOL_ORDER, (), "legacy")
+        return ActionResolution(_legacy_effective(), (), "legacy")
 
     raw_page_id = context.get("page_id")
     page_id = str(raw_page_id).strip() if raw_page_id not in (None, "") else None
     raw_action_ids = context.get("action_ids")
     action_ids = None if raw_action_ids is None else list(raw_action_ids)
     if page_id is None and action_ids is None:
-        return ActionResolution(ACTION_TOOL_ORDER, (), "legacy")
+        return ActionResolution(_legacy_effective(), (), "legacy")
     if page_id is None:
         rejected = tuple({
             "action_id": str(action_id),

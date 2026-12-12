@@ -1823,9 +1823,9 @@ def build_tool_schemas(context: dict[str, Any] | None = None) -> list[dict[str, 
         }, [],
     )
     schemas_all = [*tool_catalog.build_tool_schemas(), *_local_tool_schemas(), *schemas(), engine_research]
+    # legacy（无 page_id）= 只读工具全量 + 白名单写动作（盘点 §5-P0-5）；
+    # 页面上下文 = 只留该页 effective。两条路径统一按 effective 过滤写工具。
     resolution = assistant_actions.resolve_action_context(context)
-    if resolution.mode == "legacy":
-        return schemas_all
     effective = set(resolution.effective_action_ids)
     return [
         schema for schema in schemas_all

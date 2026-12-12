@@ -90,7 +90,7 @@ function QuantRunView({ id }: { id: string }) {
   const query = useQuery({ queryKey: ['pbcio', 'quantRun', id], queryFn: () => api.pbcioQuantRunDetail(id), refetchInterval: state => ['queued', 'running'].includes(String(state.state.data?.run.status || 'queued')) ? 5000 : false })
   const run = query.data?.run
   const result = run?.result as ResearchRow | undefined
-  usePageContext({ page: '策略研究 / 运行任务', domain: '策略研究', symbol: String(run?.strategy_id || ''), dataset: 'quant_runs', filters: { run_id: id, strategy_id: String(run?.strategy_id || '') } })
+  usePageContext({ page: '策略研究 / 运行任务', page_id: 'strategy.tracking', action_ids: ['research_quant_run', 'research_quant_acknowledge'], domain: '策略研究', symbol: String(run?.strategy_id || ''), dataset: 'quant_runs', filters: { run_id: id, strategy_id: String(run?.strategy_id || '') } })
   return <section className="space-y-3 rounded-lg border border-border p-4"><h2 className="font-medium">任务 {id}</h2><Notice error={query.error} loading={query.isLoading} />
     <Records rows={run ? [{ ...run, input_as_of: result?.input_as_of, model_version: result?.model_version }] : []} columns={[['strategy_id', '策略'], ['mode', '任务'], ['status', '状态'], ['error', '说明'], ['input_as_of', '输入截止'], ['model_version', '模型']]} />
     {!!result?.paper && <QuantPaperView paper={result.paper as ResearchRow} scope={id} />}
@@ -180,6 +180,8 @@ export function Strategies() {
   const [runId, setRunId] = useState('')
   return <>
     <ResearchHeader title="策略库" path="策略研究 / 策略库" context={{
+      page_id: 'strategy.library',
+      action_ids: ['research_quant_run'],
       domain: '策略研究', symbol: id, dataset: 'quant_strategy', filters: {
         strategy_id: id, tab, date, start_date: start, end_date: end, run_id: runId,
         runner_configured: !!selected && canRun,
@@ -254,7 +256,7 @@ export function Tracking() {
   const Component = components[tab as keyof typeof components]
   const [expanded, setExpanded] = useState<ResearchRow | null>(null)
   return <>
-    <ResearchHeader title="跟踪监控" path="策略研究 / 跟踪监控" context={{ domain: '策略研究', dataset: 'quant_runs', filters: { tab } }} />
+    <ResearchHeader title="跟踪监控" path="策略研究 / 跟踪监控" context={{ page_id: 'strategy.tracking', action_ids: ['research_quant_run', 'research_quant_acknowledge'], domain: '策略研究', dataset: 'quant_runs', filters: { tab } }} />
     <div className="pbcio-body space-y-5">
       <Tabs value={tab} choices={[['local', '本地策略运行'], ['monitor', '监控规则'], ['signals', '信号库'], ['paper', '模拟盘'], ['lots', '持仓提醒']]} onChange={value => update({ tab: value })} />
       {tab === 'local' ? <>

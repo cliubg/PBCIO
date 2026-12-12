@@ -259,6 +259,7 @@ export function MarketEnvironmentPanel({ asOf }: { asOf?: string }) {
   const contextSummary = data ? buildSummary(data) : ''
   usePageContext({
     page: '资产研究 / 指数研究 / 宽基市场环境',
+    page_id: 'asset.index.detail',
     domain: '资产研究',
     asset_type: 'index',
     dataset: 'market_environment',
