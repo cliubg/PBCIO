@@ -218,9 +218,11 @@ export function RpsRotationDialog({ onClose, kind = 'concept' }: Props) {
             <div className="flex items-center gap-2">
               <Repeat className="h-4 w-4 text-accent" />
               <span id="rps-rotation-title" className="text-sm font-medium text-foreground">{dimLabel}涨幅轮动</span>
-              <span className="text-[11px] text-muted">
-                {conceptCount > 0 ? `${dates.length} 天 · ${conceptCount} 个${dimLabel}` : '暂无数据'}
-              </span>
+              {conceptCount > 0 && (
+                <span className="text-[11px] text-muted">
+                  {`${dates.length} 天 · ${conceptCount} 个${dimLabel}`}
+                </span>
+              )}
               {/* 行业层级选择器: 1/2/3 级, 默认 2 级。仅 kind=industry 显示 */}
               {kind === 'industry' && (
                 <div className="ml-1 flex items-center rounded-btn border border-border bg-base/60 p-0.5">

@@ -272,65 +272,52 @@ export function StatCard({
         )}
       </div>
 
-      <div className="px-4 pb-1">
-        {loading ? (
-          <>
-            <Skeleton w="w-20" h="h-8" />
-            <Skeleton w="w-24" h="h-3" className="mt-1" />
-          </>
-        ) : empty ? (
-          <>
-            <div className="font-mono text-2xl font-bold tracking-tight tabular-nums text-foreground">—</div>
-            <div className="text-[11px] text-muted mt-0.5">
-              暂无数据{renderFieldButtons()}
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="font-mono text-2xl font-bold tracking-tight tabular-nums text-foreground">
-              {stats.fields
-                ? stats.fields
-                : stats.trading_days && !stats.rows
-                  ? stats.trading_days.toLocaleString()
-                  : formatNumber(stats.rows)}
-            </div>
-            <div className="text-[11px] text-muted mt-0.5">
-              {renderSubLabelInline()}
-            </div>
-          </>
-        )}
-      </div>
+      {/* 空态（2026-12-13 定稿）：指标位无数据 → 整块隐藏，不显示占位文案；保留头部/说明/操作钮。 */}
+      {!loading && empty ? null : (
+        <div className="px-4 pb-1">
+          {loading ? (
+            <>
+              <Skeleton w="w-20" h="h-8" />
+              <Skeleton w="w-24" h="h-3" className="mt-1" />
+            </>
+          ) : (
+            <>
+              <div className="font-mono text-2xl font-bold tracking-tight tabular-nums text-foreground">
+                {stats.fields
+                  ? stats.fields
+                  : stats.trading_days && !stats.rows
+                    ? stats.trading_days.toLocaleString()
+                    : formatNumber(stats.rows)}
+              </div>
+              <div className="text-[11px] text-muted mt-0.5">
+                {renderSubLabelInline()}
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
-      <div className="mt-auto px-4 pb-4 pt-2 border-t border-border space-y-0.5">
-        {loading ? (
-          <>
-            <div className="flex justify-between"><Skeleton w="w-6" h="h-3" /><Skeleton w="w-16" h="h-3" /></div>
-            <div className="flex justify-between"><Skeleton w="w-4" h="h-3" /><Skeleton w="w-16" h="h-3" /></div>
-          </>
-        ) : empty ? (
-          <>
-            <div className="flex justify-between text-[11px]">
-              <span className="text-muted">{isInstrument ? '快照日' : '起'}</span>
-              <span className="font-mono text-secondary">—</span>
-            </div>
-            <div className="flex justify-between text-[11px]">
-              <span className="text-muted">{isInstrument ? '标的数' : '止'}</span>
-              <span className="font-mono text-secondary">—</span>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="flex justify-between text-[11px]">
-              <span className="text-muted">{isInstrument ? '快照日' : '起'}</span>
-              <span className="font-mono text-secondary">{fmtDate(isInstrument ? stats.latest_as_of : stats.earliest_date)}</span>
-            </div>
-            <div className="flex justify-between text-[11px]">
-              <span className="text-muted">{isInstrument ? '标的数' : '止'}</span>
-              <span className="font-mono text-secondary">{isInstrument ? String(stats.rows) : fmtDate(stats.latest_date)}</span>
-            </div>
-          </>
-        )}
-      </div>
+      {!loading && empty ? null : (
+        <div className="mt-auto px-4 pb-4 pt-2 border-t border-border space-y-0.5">
+          {loading ? (
+            <>
+              <div className="flex justify-between"><Skeleton w="w-6" h="h-3" /><Skeleton w="w-16" h="h-3" /></div>
+              <div className="flex justify-between"><Skeleton w="w-4" h="h-3" /><Skeleton w="w-16" h="h-3" /></div>
+            </>
+          ) : (
+            <>
+              <div className="flex justify-between text-[11px]">
+                <span className="text-muted">{isInstrument ? '快照日' : '起'}</span>
+                <span className="font-mono text-secondary">{fmtDate(isInstrument ? stats.latest_as_of : stats.earliest_date)}</span>
+              </div>
+              <div className="flex justify-between text-[11px]">
+                <span className="text-muted">{isInstrument ? '标的数' : '止'}</span>
+                <span className="font-mono text-secondary">{isInstrument ? String(stats.rows) : fmtDate(stats.latest_date)}</span>
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       {active && stagePct > 0 && (
         <div className="h-1 bg-elevated overflow-hidden rounded-b-card">

@@ -391,7 +391,7 @@ function FetchDataCard({
           <Database className="h-4 w-4 text-accent" />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-medium text-foreground">当前暂无数据</div>
+          <div className="text-sm font-medium text-foreground">看板还没有数据</div>
           <p className="mt-1 text-xs text-secondary leading-relaxed">
             首次使用需获取行情数据后才能查看看板。{isTickflowProvider
               ? '可通过 TickFlow 免费服务器拉取近 1 年全 A 股日K'
