@@ -35,6 +35,7 @@ import { QK } from '@/lib/queryKeys'
 import { Logo } from '@/components/Logo'
 import { TiveloLicenseNotice } from '@/components/OssLicenseDialog'
 import { PROJECT_LICENSE_NAME, PROJECT_LICENSE_TEXT, PROJECT_REPO_URL } from '@/data/ossLicenses'
+import { usePageContext } from '@/lib/researchContext'
 
 // ===== 引导页:5 步向导 =====
 // 0. 使用须知  1. 欢迎  2. 数据源与 Key  3. 能力路由检测  4. 完成 → 写标记 → 进面板
@@ -57,6 +58,8 @@ const HIGHLIGHTS = [
 
 export function Onboarding() {
   const navigate = useNavigate()
+  // AI P2: 低优先页补 page_id (item 15)
+  usePageContext({ page: '新手引导', page_id: 'onboarding.workspace' }, true, 2)
   const qc = useQueryClient()
   const reduceMotion = useReducedMotion()
   const isPBCIO = pbcioAvailable(getNavigationEntries())

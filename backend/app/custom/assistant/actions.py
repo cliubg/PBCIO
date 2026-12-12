@@ -345,6 +345,17 @@ PAGE_ACTION_ALLOWLIST: dict[str, frozenset[str]] = {
     "data.workspace": frozenset(),
     "data.coverage": frozenset(),
     "settings.workspace": frozenset(),
+    # AI P2 — ai-coverage-inventory.md §5 items 12-15: 上下文注册页
+    # (页面级 page_id 上下文注册, 执行动作仅 backtest 升格一项)
+    "asset.market.environment": frozenset(),
+    "research.analysis": frozenset(),
+    "research.watchlist": frozenset(),
+    "research.screener": frozenset(),
+    "research.factors": frozenset(),
+    "strategy.backtest": frozenset({"run_backtest"}),
+    "branding.workspace": frozenset(),
+    "dev.workspace": frozenset(),
+    "onboarding.workspace": frozenset(),
 }
 
 _PAGE_ID_RE = re.compile(r"^[a-z0-9]+(?:\.[a-z0-9_]+)+$")

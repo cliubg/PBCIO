@@ -15,6 +15,7 @@ import { FactorComposite } from './factors/FactorComposite'
 import { FactorEditor } from './factors/FactorEditor'
 import { FactorLibrary } from './factors/FactorLibrary'
 import { ResearchCandidatesDialog } from './backtest/ResearchCandidatesDialog'
+import { usePageContext } from '@/lib/researchContext'
 
 type Tab = 'discover' | 'create' | 'library'
 type CreateMode = 'editor' | 'composite'
@@ -55,6 +56,8 @@ export function Factors() {
   const createMode: CreateMode = requestedMode === 'composite' ? 'composite' : 'editor'
   const focusFactor = activeTab === 'discover' ? searchParams.get('focus') ?? '' : ''
   const editId = searchParams.get('edit') ?? ''
+  // AI P2: 因子页注册 (item 13) — tab/视图/焦点/编辑快照
+  usePageContext({ page: '因子', page_id: 'research.factors', filters: { tab: activeTab, view: discoverView, focus: focusFactor, edit: editId } }, true, 2)
 
   const patchParams = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(searchParams)

@@ -13,6 +13,7 @@ import {
   FileText,
 } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
+import { usePageContext } from '@/lib/researchContext'
 
 interface Variant {
   id: string
@@ -81,6 +82,8 @@ const MOCK_NAV = [
 ]
 
 export function Branding() {
+  // AI P2: 低优先页补 page_id (item 15)
+  usePageContext({ page: '视觉风格预览', page_id: 'branding.workspace' }, true, 2)
   return (
     <>
       <PageHeader

@@ -20,6 +20,7 @@ import { AddWidgetPanel } from '@/components/dashboard/AddWidgetPanel'
 import { useDashboardLayout } from '@/components/dashboard/useDashboardLayout'
 import { DEFAULT_LAYOUT, widgetDef, type DashboardPreviewSource, type WidgetCtx } from '@/components/dashboard/registry'
 import { cloneItems, GRID_COLS, type WidgetType } from '@/components/dashboard/layout'
+import { usePageContext } from '@/lib/researchContext'
 
 /** 兼容旧后端的预热标志; 同步/自动修复也会使统计暂不可用。 */
 export function isDataStatusPending(ds?: DataStatus): boolean {
@@ -39,6 +40,8 @@ export function Dashboard() {
   const extensionPaths = useMemo(() => new Set<string>(getFrontendExtensionRoutes().map(route => route.path)), [])
   const [selectedDate, setSelectedDate] = useState<string | undefined>()
   const [manualFetching, setManualFetching] = useState(false)
+  // AI P2: 市场看板注册 market environment 上下文 (ai-coverage-inventory §5 item 12)
+  usePageContext({ page: '市场看板', page_id: 'asset.market.environment', filters: { date: selectedDate ?? '' } }, true, 2)
   const [previewStock, setPreviewStock] = useState<{
     symbol: string
     name?: string

@@ -1240,3 +1240,84 @@ async def test_route_rollback_chat_confirm_carries_always_and_preview(monkeypatc
     assert confirms[0]["preview_required"] is True
     assert confirms[0]["readback_args"] == {"event_id": "<resource_id>"}
 
+
+# ---------------------------------------------------------------------------
+# AI P2 — 六页上下文注册 + backtest 升格 (ai-coverage-inventory.md §5 items 12-15)
+# ---------------------------------------------------------------------------
+
+P2_PAGE_IDS = (
+    "asset.market.environment",
+    "research.analysis",
+    "research.watchlist",
+    "research.screener",
+    "research.factors",
+    "strategy.backtest",
+    "branding.workspace",
+    "dev.workspace",
+    "onboarding.workspace",
+)
+
+
+@pytest.mark.parametrize("page_id", P2_PAGE_IDS)
+def test_p2_pages_resolve_as_page_context(page_id: str) -> None:
+    response = assistant_tools.suggestions_response_for_context(
+        {
+            "page": "P2 测试页",
+            "page_id": page_id,
+            "action_ids": [],
+        }
+    )
+    assert response["context_resolution"] == "page_context"
+    assert response["page_id"] == page_id
+    assert response["action_context_error"] is None
+    assert response["action_context_mode"] == "allowlist"
+    assert response["effective_action_ids"] == []
+    assert response["rejected_action_ids"] == []
+
+
+def test_backtest_page_declares_run_backtest() -> None:
+    with_strategy = assistant_tools.suggestions_response_for_context(
+        {
+            "page": "回测",
+            "page_id": "strategy.backtest",
+            "action_ids": ["run_backtest"],
+            "filters": {"strategy_id": "s-1"},
+        }
+    )
+    assert with_strategy["context_resolution"] == "page_context"
+    assert with_strategy["effective_action_ids"] == ["run_backtest"]
+    assert with_strategy["rejected_action_ids"] == []
+    assert any(
+        item.get("action_id") == "run_backtest" for item in with_strategy["suggests"]
+    )
+
+    # 页面级上下文缺 strategy_id → 动作不可用 (需先在回测页选中策略)
+    without_strategy = assistant_tools.suggestions_response_for_context(
+        {
+            "page": "回测",
+            "page_id": "strategy.backtest",
+            "action_ids": ["run_backtest"],
+            "filters": {"tab": "backtest"},
+        }
+    )
+    assert without_strategy["effective_action_ids"] == []
+    assert [item["action_id"] for item in without_strategy["rejected_action_ids"]] == [
+        "run_backtest"
+    ]
+    assert without_strategy["rejected_action_ids"][0]["reason"] == "action_unavailable"
+
+
+def test_run_backtest_stays_rejected_on_non_backtest_p2_page() -> None:
+    response = assistant_tools.suggestions_response_for_context(
+        {
+            "page": "策略",
+            "page_id": "research.screener",
+            "action_ids": ["run_backtest"],
+            "filters": {"strategy_id": "s-1"},
+        }
+    )
+    assert response["effective_action_ids"] == []
+    assert response["rejected_action_ids"] == [
+        {"action_id": "run_backtest", "reason": "page_not_allowed"}
+    ]
+

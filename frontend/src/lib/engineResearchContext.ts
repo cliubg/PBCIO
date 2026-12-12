@@ -12,10 +12,13 @@ export function isEngineNode(value?: string | null): value is string {
 
 export function useEngineResearchContext(
   page: string, selection: EngineResearchSelection, snapshot?: EngineSnapshotSummary, priority = 1,
+  uplift?: { page_id?: string; action_ids?: string[] },
 ) {
   const scope = snapshot?.backtest
   usePageContext({
     page,
+    ...(uplift?.page_id ? { page_id: uplift.page_id } : {}),
+    ...(uplift?.action_ids ? { action_ids: uplift.action_ids } : {}),
     domain: '策略研究',
     ...(scope ? {
       market: 'CN', asset_type: 'stock', currency: 'CNY',
