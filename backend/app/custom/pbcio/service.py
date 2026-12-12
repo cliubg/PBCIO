@@ -168,7 +168,20 @@ def _with_csrc_plans(schedules: list[dict]) -> list[dict]:
     } for dataset, label, rolling_days in defaults if dataset not in datasets)]
 
 
+def _migrate_fund_nav_interval(plan: dict) -> dict:
+    """task-28 存量迁移：(tushare, fund_nav) 计划 interval 幂等归一 360。
+
+    PR#38 的 360 分支只作用于新建默认计划，存量持久化计划（research.json）
+    仍是 1440；加载/合并时统一归一：1440→360、已 360 不变、其余计划不动。
+    """
+    request = plan.get("request", {})
+    if (request.get("source"), request.get("dataset")) == ("tushare", "fund_nav") and plan.get("interval_minutes") != 360:
+        return {**plan, "interval_minutes": 360}
+    return plan
+
+
 def _with_continuous_plans(schedules: list[dict], sources: dict) -> list[dict]:
+    schedules = [_migrate_fund_nav_interval(plan) for plan in schedules]
     existing = {
         (request.get("source"), request.get("dataset"))
         for plan in schedules
@@ -337,6 +350,15 @@ class ResearchService:
 
     def effective_schedules(self) -> list[dict]:
         config = self.config()
+        schedules = config["schedules"]
+        migrated = [_migrate_fund_nav_interval(plan) for plan in schedules]
+        if migrated != schedules:
+            # task-28：存量升级写回 research.json（幂等，仅归一结果变化时落盘一次）
+            with self._lock:
+                fresh = self.config()
+                fresh["schedules"] = [_migrate_fund_nav_interval(plan) for plan in fresh["schedules"]]
+                write_json(self.config_path, fresh, private=True)
+            config = {**config, "schedules": migrated}
         plans = _with_continuous_plans(config["schedules"], config["sources"])
         return _with_commodity_series_plans(plans, config["sources"])
 
