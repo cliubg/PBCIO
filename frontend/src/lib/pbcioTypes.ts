@@ -852,3 +852,39 @@ export interface IndexAnalysis {
     bond: IndexInputStatus
   }
 }
+
+/** 股债收益差滚动 3 年带上的单个观察点（GET /api/custom/pbcio/index-erp-band）。 */
+export interface IndexErpBandPoint {
+  date: string
+  erp: number
+  mean3y: number
+  upper: number
+  lower: number
+  z: number | null
+}
+
+/** 指数股债收益差滚动 3 年带：erp = 1/PE − 10 年国债收益率，回看 1095 自然日。 */
+export interface IndexErpBand {
+  available: boolean
+  symbol?: string
+  reason?: string
+  bond_market?: string
+  bond_symbol?: string
+  bond_source?: string
+  valuation_sources?: string[]
+  window_days?: number
+  min_history_days?: number
+  samples?: number
+  start?: string
+  as_of?: string
+  erp?: number | null
+  z?: number | null
+  current?: IndexErpBandPoint | null
+  series: IndexErpBandPoint[]
+  note?: string
+  inputs?: {
+    valuation?: IndexInputStatus
+    bond?: IndexInputStatus
+  }
+  generation?: number
+}

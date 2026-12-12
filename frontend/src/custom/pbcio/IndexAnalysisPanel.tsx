@@ -15,6 +15,7 @@ import { RiskMatrix } from './index-analysis/RiskMatrix'
 import { SentimentValuationQuadrant } from './index-analysis/SentimentValuationQuadrant'
 import { TrendRiskCard } from './index-analysis/TrendRiskCard'
 import { ValuationHistoryCard } from './index-analysis/ValuationHistoryCard'
+import { L1MetricBand, indexSourceFootnote, indexL1Metrics } from './L1MetricBand'
 import { AsOfBadge, Notice, Tabs } from './ui'
 
 function fmt(value: number | undefined, digits = 2): string {
@@ -135,6 +136,13 @@ export function IndexAnalysisPanel({ symbol, name, start, end }: {
       <Notice error={query.error} loading={query.isLoading} />
       {data && (
         <div className="space-y-3">
+          <L1MetricBand
+            metrics={indexL1Metrics(data)}
+            loading={query.isLoading}
+            error={query.error}
+            footnote={indexSourceFootnote(data)}
+            onRetry={() => void query.refetch()}
+          />
           <IndexAnalysisOverview data={data} />
           <AnalysisSummary data={data} bondMarket={bondMarket} />
           <IndexDataSourceStatus data={data} symbol={symbol} sources={sources.data?.sources} />
@@ -153,12 +161,12 @@ export function IndexAnalysisPanel({ symbol, name, start, end }: {
             {data.metrics?.available ? (
               <div className="space-y-2">
                 <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-                  <MetricCard label="20 日动量" value={data.metrics.momentum_20d} unit="%" arrow tone={(data.metrics.momentum_20d ?? 0) >= 0 ? 'text-accent' : 'text-muted'} />
-                  <MetricCard label="60 日动量" value={data.metrics.momentum_60d} unit="%" arrow tone={(data.metrics.momentum_60d ?? 0) >= 0 ? 'text-accent' : 'text-muted'} />
+                  <MetricCard label="20 日动量" value={data.metrics.momentum_20d} unit="%" arrow tone={(data.metrics.momentum_20d ?? 0) >= 0 ? 'text-bull' : 'text-bear'} />
+                  <MetricCard label="60 日动量" value={data.metrics.momentum_60d} unit="%" arrow tone={(data.metrics.momentum_60d ?? 0) >= 0 ? 'text-bull' : 'text-bear'} />
                   <MetricCard label="20 日年化波动" value={data.metrics.volatility_20d} unit="%" />
-                  <MetricCard label="52 周回撤" value={data.metrics.drawdown_52w} unit="%" arrow tone="text-muted" />
+                  <MetricCard label="52 周回撤" value={data.metrics.drawdown_52w} unit="%" arrow tone={(data.metrics.drawdown_52w ?? 0) >= 0 ? 'text-bull' : 'text-bear'} />
                   <MetricCard label="RSI(14)" value={data.metrics.rsi_14} />
-                  <MetricCard label="相对 20 日均线" value={data.metrics.ma20_deviation} unit="%" arrow tone={(data.metrics.ma20_deviation ?? 0) >= 0 ? 'text-accent' : 'text-muted'} />
+                  <MetricCard label="相对 20 日均线" value={data.metrics.ma20_deviation} unit="%" arrow tone={(data.metrics.ma20_deviation ?? 0) >= 0 ? 'text-bull' : 'text-bear'} />
                 </div>
                 <TrendRiskCard metrics={data.metrics} />
                 <DrawdownAnalysisCard data={data.drawdown} />

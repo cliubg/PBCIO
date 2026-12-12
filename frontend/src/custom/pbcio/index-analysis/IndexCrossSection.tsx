@@ -51,7 +51,7 @@ function ReturnChart({ data }: { data: CrossSectionData }) {
               {duplicateNames.has(item.name) ? item.name + ' · ' + item.symbol : item.name}
             </text>
             <rect x={barX} y={y + 3} width={barWidth} height={14} rx={3}
-              fill={item.period_return_pct >= 0 ? '#16a34a' : '#dc2626'} opacity={0.8} />
+              fill={item.period_return_pct >= 0 ? '#F04438' : '#12B76A'} opacity={0.8} />
             <text x={width - right + 5} y={y + 14} className="fill-current text-[9px] text-foreground">{signed(item.period_return_pct)}</text>
           </g>
         })}
@@ -101,7 +101,7 @@ function ReturnDistribution({ data }: { data: CrossSectionData }) {
           const positive = index >= 4
           return <g key={item.label}>
             <rect x={x} y={y} width={barWidth} height={Math.max(1, barHeight)} rx={3}
-              fill={positive ? '#16a34a' : '#dc2626'} opacity={0.78} />
+              fill={positive ? '#F04438' : '#12B76A'} opacity={0.78} />
             {item.count > 0 && <text x={x + barWidth / 2} y={y - 4} textAnchor="middle" className="fill-current text-[9px] text-secondary">{item.count}</text>}
             <text x={x + barWidth / 2} y={height - 20} textAnchor="middle" className="fill-current text-[8px] text-muted"
               transform={`rotate(-24 ${x + barWidth / 2} ${height - 20})`}>{item.label}</text>
@@ -156,7 +156,7 @@ function RiskReturnScatter({ data }: { data: CrossSectionData }) {
           const label = duplicateNames.has(item.name) ? item.name + ' · ' + item.symbol : item.name
           return <g key={item.symbol}>
             <circle cx={x(Number(item.volatility_20d))} cy={y(item.period_return_pct)} r={radius}
-              fill={item.period_return_pct >= 0 ? '#16a34a' : '#dc2626'} opacity={0.78}>
+              fill={item.period_return_pct >= 0 ? '#F04438' : '#12B76A'} opacity={0.78}>
               <title>{label} · {signed(item.period_return_pct)} · 波动 {item.volatility_20d?.toFixed(2)}% · 回撤 {signed(item.drawdown_52w)}</title>
             </circle>
             <text x={x(Number(item.volatility_20d))} y={y(item.period_return_pct) - radius - 4}

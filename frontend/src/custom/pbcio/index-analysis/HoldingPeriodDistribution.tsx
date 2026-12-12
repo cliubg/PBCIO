@@ -47,7 +47,7 @@ function HoldingHistogram({ horizon }: { horizon: Horizon }) {
         {distribution.map((item, index) => {
           const center = left + slot * (index + 0.5)
           const barHeight = item.count / maxCount * plotHeight
-          const color = item.tone === 'positive' ? '#16a34a' : '#dc2626'
+          const color = item.tone === 'positive' ? '#F04438' : '#12B76A'
           return <g key={item.label}>
             <rect x={center - barWidth / 2} y={top + plotHeight - barHeight} width={barWidth}
               height={Math.max(item.count ? 2 : 0, barHeight)} rx={3} fill={color} opacity="0.72">

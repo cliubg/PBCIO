@@ -67,7 +67,7 @@ function SeasonalityChart({ data }: {
           const y = hasValue ? valueY(value) : zeroY
           const barY = hasValue && value >= 0 ? y : zeroY
           const barHeightValue = hasValue ? Math.max(2, Math.abs(zeroY - y)) : 0
-          const color = hasValue && value >= 0 ? '#16a34a' : '#dc2626'
+          const color = hasValue && value >= 0 ? '#F04438' : '#12B76A'
           const win = item.positive_pct
           const winHeightValue = typeof win === 'number' && Number.isFinite(win) ? win / 100 * winHeight : 0
           return <g key={item.month}>

@@ -77,7 +77,7 @@ function ExcessChart({ rows, symbol, benchmark }: { rows: MonthlyRow[]; symbol: 
               height={Math.max(2, Math.abs(topZero - benchmarkY))} rx={2} fill="#f59e0b" opacity="0.78" />
             <rect x={center - barWidth / 2} y={excessBarY} width={barWidth}
               height={Math.max(2, Math.abs(excessZero - excessY(row.excess_return_pct)))} rx={2}
-              fill={row.excess_return_pct >= 0 ? '#16a34a' : '#dc2626'} opacity="0.78" />
+              fill={row.excess_return_pct >= 0 ? '#F04438' : '#12B76A'} opacity="0.78" />
             <text x={center} y={height - 18} textAnchor="middle" className="fill-current text-[8px] text-secondary">{label}</text>
             <text x={center} y={height - 6} textAnchor="middle"
               className={`fill-current text-[8px] ${row.excess_return_pct >= 0 ? 'text-bull' : 'text-bear'}`}>

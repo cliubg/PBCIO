@@ -2948,6 +2948,10 @@ export const api = {
     request<import('./pbcioTypes').IndexAnalysis>(
       '/api/custom/pbcio/index-analysis?' + new URLSearchParams({ symbol, bond_market: bondMarket }),
     ),
+  pbcioIndexErpBand: (symbol: string) =>
+    request<import('./pbcioTypes').IndexErpBand>(
+      '/api/custom/pbcio/index-erp-band?' + new URLSearchParams({ symbol }),
+    ),
   pbcioIndexRiskMatrix: () =>
     request<import('./pbcioTypes').IndexRiskMatrix>('/api/custom/pbcio/index-risk-matrix'),
   pbcioIndexMarketEnvironment: (
