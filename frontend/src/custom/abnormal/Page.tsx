@@ -19,6 +19,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { StockPreviewDialog } from '@/components/StockPreviewDialog'
 import { ExtensionSlot } from '@/extensions/ExtensionSlot'
 import { useQuoteStatus } from '@/lib/useSharedQueries'
+import { usePageContext } from '@/lib/researchContext'
 
 /**
  * 异动监控 — 全时段异动中心, 按交易时间线分三个 tab:
@@ -75,6 +76,8 @@ const SIGNAL_META: Record<IntradaySignalKey, { label: string; cls: string }> = {
 }
 
 export function AbnormalMoves() {
+  // task-41 P3: 旧 TSP 页只读抽屉上下文（page_id 在 PAGE_ACTION_ALLOWLIST，action_ids 留空）
+  usePageContext({ page: '异动监控', page_id: 'tsp.abnormal', action_ids: [] }, true, 2)
   const [tab, setTab] = useState<AbnormalTab>('intraday')
   // navList: 弹窗切股的候选列表, 打开详情时由来源 tab 一并给出
   const [preview, setPreview] = useState<{ symbol: string; name: string; navList: NavItem[] } | null>(null)

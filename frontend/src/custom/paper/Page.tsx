@@ -20,6 +20,7 @@ import { Banknote, ChevronDown, ChevronUp, CircleDollarSign, GitCompare, History
 import { createPortal } from 'react-dom'
 import { api, type PaperCompareRow, type PaperFill, type PaperHolding, type PaperOrder, type PaperRound } from '@/lib/api'
 import { QK } from '@/lib/queryKeys'
+import { usePageContext } from '@/lib/researchContext'
 import { selectableStrategies, strategyOptionLabel } from '@/lib/strategyLibrary'
 import { useQuoteStatus } from '@/lib/useSharedQueries'
 import { cn } from '@/lib/cn'
@@ -2088,6 +2089,8 @@ function BatchCreateModal({ onClose, onCreated }: { onClose: () => void; onCreat
 }
 
 export function Paper() {
+  // task-41 P3: 旧 TSP 页只读抽屉上下文（page_id 在 PAGE_ACTION_ALLOWLIST，action_ids 留空）
+  usePageContext({ page: '模拟盘', page_id: 'tsp.paper', action_ids: [] }, true, 2)
   const qc = useQueryClient()
   // 新建账户草稿 id: 打开弹窗时生成, 关闭即丢弃, 不写任何持久状态。
   const [draftId, setDraftId] = useState<string | null>(null)

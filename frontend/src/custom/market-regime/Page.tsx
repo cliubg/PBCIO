@@ -20,6 +20,7 @@ import {
   MARKET_PHASE_LABELS, MARKET_PHASE_COLORS, MARKET_PHASE_ORDER,
 } from '@/lib/api'
 import { QK } from '@/lib/queryKeys'
+import { usePageContext } from '@/lib/researchContext'
 import { useChartTheme, useTheme } from '@/lib/theme'
 import { toast } from '@/components/Toast'
 import { Modal } from '@/components/Modal'
@@ -153,6 +154,8 @@ const cardCls = 'regime-panel'
 
 // ── 主组件 ────────────────────────────────────────────────
 export function Regime() {
+  // task-41 P3: 旧 TSP 页只读抽屉上下文（page_id 在 PAGE_ACTION_ALLOWLIST，action_ids 留空）
+  usePageContext({ page: '市场环境', page_id: 'tsp.regime', action_ids: [] }, true, 2)
   const qc = useQueryClient()
   const [range, setRange] = useState<RangePreset>('1y')
   // 视图 tab: 市场环境(状态/趋势/日历) 与 情绪周期(阶段/主线) 两组内容同页切换,

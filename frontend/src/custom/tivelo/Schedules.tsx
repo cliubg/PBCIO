@@ -121,7 +121,7 @@ export function Schedules({ id, template, onSelect, onTemplate, onJob }: {
   const list = useQuery({ queryKey: QK.engineSchedules(100), queryFn: () => api.engineSchedules(100), retry: false,
     refetchInterval: q => q.state.error ? false : 10000 })
   const selected = id || list.data?.items[0]?.schedule_id || ''
-  useEngineResearchContext('引擎研究', { view: 'schedules', schedule_id: selected || undefined }, undefined, 1)
+  useEngineResearchContext('引擎研究', { view: 'schedules', schedule_id: selected || undefined }, undefined, 1, { page_id: 'tsp.research_engines', action_ids: [] })
   function saved(record: WorkbenchScheduleRecord) {
     client.setQueryData(QK.engineSchedule(record.schedule_id), record)
     void client.invalidateQueries({ queryKey: QK.engineSchedules(100) })
