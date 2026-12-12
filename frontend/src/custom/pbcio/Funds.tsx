@@ -11,6 +11,8 @@ import {
   Tabs, displayValue, formatNumber, openPageAssistant, signedNumber, useAssistantAvailability,
   useSelection,
 } from './ui'
+import { L1MetricBand } from './L1MetricBand'
+import { FundPerspectiveStrip, cr10Percent, fundL1Metrics, termSpreadBp } from './FundL1Band'
 
 const PROFILE_FIELDS: readonly (readonly [string, string])[] = [
   ['name', '基金名称'], ['symbol', '份额代码'], ['fund_type', '投资类型'], ['invest_type', '投资风格'],
@@ -286,6 +288,13 @@ export function Funds() {
   const chooseNavSource = view === 'nav' && !showEarnings && Boolean(nav.data?.reason && !nav.data.source)
   const compareNav = !showEarnings || Boolean(nav.data?.rows.length)
   const performance = useQuery({ queryKey: ['pbcio', 'fundPerformance', symbol, benchmark, start, end], queryFn: () => api.pbcioFundPerformance(symbol, benchmark, start, end), enabled: !!symbol && view === 'nav' && compareNav })
+  const bondFund = registeredType.includes('债')
+  const equityFund = !bondFund && ['股票', '混合', '指数'].some(key => registeredType.includes(key))
+  const cr10 = useQuery({ queryKey: QK.pbcioObservations('fund_holdings', { symbol }), queryFn: () => api.pbcioObservations('fund_holdings', { symbol }), enabled: !!symbol && view === 'nav' && equityFund })
+  const curveQuery = { symbol: 'CGB.CN', start_date: start, end_date: end }
+  const curve = useQuery({ queryKey: QK.pbcioObservations('yield_curve', curveQuery), queryFn: () => api.pbcioObservations('yield_curve', curveQuery), enabled: !!symbol && view === 'nav' && bondFund })
+  const cr10Summary = equityFund ? cr10Percent(cr10.data?.rows ?? []) : null
+  const spreadSummary = bondFund ? termSpreadBp(curve.data?.rows ?? []) : null
   const dividends = useQuery({ queryKey: QK.pbcioObservations('fund_dividends', selectedQuery), queryFn: () => api.pbcioObservations('fund_dividends', selectedQuery), enabled: !!symbol && view === 'dividends' })
   const extraDataset = view === 'nav' && showEarnings ? 'fund_money_yield' : DATASETS[view] || 'fund_profiles'
   const extraQuery = { symbol, ...(view === 'filings' ? { start_date: start, end_date: end } : {}) }
@@ -531,6 +540,10 @@ export function Funds() {
             <div className="text-sm text-secondary">现任基金经理 {managerNames || (managers.data?.reason ? '读取来源待选择' : '任职记录待核实')}</div>
             {managers.data?.reason && <p className="text-xs text-secondary">{managers.data.reason}</p>}
             <Tabs value={view} choices={[['profile', '基金档案'], ['nav', showEarnings ? '净值与收益' : '净值'], ['managers', '基金经理'], ['dividends', '分红'], ['holdings', '披露持仓'], ['assets', '披露规模'], ['filings', '基金公告']]} onChange={value => update({ view: value })} />
+            {view === 'nav' && <>
+              <L1MetricBand metrics={fundL1Metrics(navRows)} ariaLabel="L1 四要素指标带" loading={nav.isLoading} />
+              <FundPerspectiveStrip kind={equityFund ? 'equity' : bondFund ? 'bond' : null} typeLabel={registeredType} cr10={cr10Summary} spread={spreadSummary} />
+            </>}
             <FundConclusion
               view={view}
               rows={activeRows}
@@ -649,10 +662,10 @@ export function Funds() {
               {performance.data?.comparison_note && <p className="text-xs text-secondary">{performance.data.comparison_note}</p>}
               <p className="text-xs text-secondary">累计净值为原始披露字段。此图展示单位净值，收益比较需匹配分红及复权因子。</p>
               {nav.data?.source === 'csrc_eid' && <p className="text-xs text-secondary">披露币种和公告日期为空时保留空值。 <a href="http://eid.csrc.gov.cn/fund/disclose/index.html" target="_blank" rel="noreferrer" className="text-accent underline">查看基金电子披露原站</a></p>}
-              <Records rows={navRows.slice(-20).reverse().map(row => ({ ...row, source: row.publication_source || row.source }))} columns={[
+              <Records rows={navRows.slice(-20).reverse()} columns={[
                 ['date', '净值日'], ['unit_nav', '单位净值'],
                 ...((navRows.some(row => row.adj_nav != null) ? [['adj_nav', '复权净值']] : []) as [string, string][]),
-                ['accum_nav', '累计净值'], ['announcement_date', '公告日'], ['currency', '币种'], ['source', '来源'],
+                ['accum_nav', '累计净值'], ['announcement_date', '公告日'],
               ]} />
               </>}
             </>}
