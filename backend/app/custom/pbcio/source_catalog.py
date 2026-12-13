@@ -74,7 +74,9 @@ FX_SERIES_CATALOG = (
         'quote_identity': 'CFETS 人民币汇率指数点位，按公布频率发布，不补日频',
     },
     {
-        'symbol': 'DXY', 'source': 'yahoo', 'label': 'ICE 美元指数',
+        # task-72：yahoo 403 地域封锁后改由东财 UDI 提供（unit/frequency 与
+        # provider 的 EASTMONEY_SERIES 声明一致）。
+        'symbol': 'DXY', 'source': 'eastmoney', 'label': 'ICE 美元指数',
         'frequency': 'daily', 'unit': 'index_points',
         'quote_direction': '指数（美元对一篮子货币），数值上升=美元走强',
         'quote_identity': 'ICE 美元指数点位，不是 USD/CNY 报价',
