@@ -104,8 +104,8 @@ export function StockIntradayChart({
               <span>正在获取分钟K数据…</span>
             </div>
           ) : isIndex ? (
-            // 指数: 分钟K仅支持实时读取, 无落库获取入口
-            <div className="flex items-center justify-center h-full text-xs text-muted">指数暂无分钟数据</div>
+            // 指数: 分钟K仅支持实时读取, 无落库获取入口 → 空态整块隐藏
+            null
           ) : sourceIsNone ? (
             // 数据源确认无此日分钟数据 (停牌/复牌延迟等): 静态提示 + 保留重试
             <div className="flex flex-col items-center justify-center h-full gap-3">
@@ -119,7 +119,7 @@ export function StockIntradayChart({
             </div>
           ) : minuteDismissed ? (
             <div className="flex flex-col items-center justify-center h-full gap-3">
-              <div className="text-xs text-muted">暂无分钟数据</div>
+              <div className="text-xs text-muted">本地暂无分钟数据，点「获取分钟K」拉取。</div>
               <button
                 onClick={() => setMinuteDismissed(false)}
                 className="px-4 py-1.5 rounded-btn bg-accent/90 text-white text-xs font-medium hover:bg-accent transition-colors duration-150"
