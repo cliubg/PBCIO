@@ -4,6 +4,7 @@ import { QK } from '@/lib/queryKeys'
 import { Notice, Records, ResearchHeader, useSelection } from './ui'
 import { DATASET_LABELS, SyncForm } from './SourceManagement'
 import { DataPlansPage } from './data-mgmt/DataMgmt'
+import { DataStatusPage } from './data-mgmt/DataStatus'
 export { Sources } from './SourceManagement'
 
 export function Coverage() {
@@ -36,6 +37,16 @@ export function Tasks() {
     <ResearchHeader title="更新任务" path="数据管理 / 更新任务" context={{ page_id: 'data.tasks', action_ids: ['research_retry_job', 'research_schedule_update'], domain: '数据管理', dataset: 'jobs', filters: { job_id: selectedId, plan_id: planId } }} />
     <div className="pbcio-body space-y-5">
       <DataPlansPage />
+    </div>
+  </>
+}
+
+/** 运行状态（task-69 v4，/research/status）。本批不挂 AI 入口：action_ids=[]。 */
+export function Status() {
+  return <>
+    <ResearchHeader title="运行状态" path="数据管理 / 运行状态" context={{ page_id: 'data.status', action_ids: [], domain: '数据管理', dataset: 'jobs' }} />
+    <div className="pbcio-body space-y-5">
+      <DataStatusPage />
     </div>
   </>
 }

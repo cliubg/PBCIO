@@ -41,12 +41,28 @@ def parse_fund_classifications(content: str) -> list[dict[str, Any]]:
 
 
 _INDEX_MARKETS = {".SH": 1, ".SZ": 0, ".BJ": 0, ".HK": 100, ".US": 100}
-_INDEX_CURRENCIES = {"CN": "CNY", "HK": "HKD", "US": "USD"}
+_INDEX_CURRENCIES = {"CN": "CNY", "HK": "HKD", "US": "USD", "GLOBAL": "USD"}
+
+# 东财公开行情可提供的序列（美元指数 UDI，task-72：替代 yahoo 的 403 地域封锁）。
+# source_catalog 的 FX_SERIES_CATALOG 与 service._EASTMONEY_SERIES_PLANS 引用同一
+# symbol 口径；unit/frequency 在此声明，测试与发布行一致引用，避免两处漂移。
+EASTMONEY_SERIES: dict[str, dict[str, str]] = {
+    "DXY": {
+        "secid": "100.UDI",
+        "market": "GLOBAL",
+        "native_symbol": "UDI",
+        "unit": "index_points",
+        "frequency": "daily",
+    },
+}
 
 
 def eastmoney_index_secid(symbol: str) -> tuple[str, str, str]:
     """Map an internal index symbol to the Eastmoney secid, market and native code."""
     text = str(symbol or "").strip().upper()
+    series = EASTMONEY_SERIES.get(text)
+    if series:
+        return series["secid"], series["market"], series["native_symbol"]
     code, _, suffix = text.partition(".")
     market_code = _INDEX_MARKETS.get("." + suffix)
     if not code or market_code is None:
@@ -97,11 +113,13 @@ def normalize_eastmoney_index_kline(
 
 class EastmoneyProvider(ResearchProvider):
     name = "eastmoney"
-    datasets = ("fund_classifications", "fund_holdings", "fund_assets", "fund_filings", "daily")
+    datasets = ("fund_classifications", "fund_holdings", "fund_assets", "fund_filings", "daily", "series")
 
     def fetch(self, dataset: str, params: dict[str, Any] | None = None) -> FetchResult:
         if dataset == "daily":
             return self._index_daily(dict(params or {}))
+        if dataset == "series":
+            return self._series(dict(params or {}))
         if dataset == "fund_holdings":
             return self._holdings(dict(params or {}))
         if dataset == "fund_assets":
@@ -144,6 +162,35 @@ class EastmoneyProvider(ResearchProvider):
         rows = normalize_eastmoney_index_kline(symbol, payload, start, end)
         return self.result(rows, source_url=url, secid=secid,
                            index_name=(payload.get("data") or {}).get("name"), frequency="daily")
+
+    def _series(self, params: dict[str, Any]) -> FetchResult:
+        """东财序列（task-72：美元指数 UDI），与 yahoo series 同口径发布 value/unit/frequency。"""
+        symbol = str(params.get("symbol") or "").strip().upper()
+        details = EASTMONEY_SERIES.get(symbol)
+        if not details:
+            raise SourceError(self.name, "unsupported", "东财序列目录目前仅提供美元指数 DXY")
+        end = date.fromisoformat(str(params.get("end_date") or params.get("date") or date.today()))
+        start_text = params.get("start_date")
+        start = date.fromisoformat(str(start_text)) if start_text else end - timedelta(days=366)
+        if start > end:
+            raise SourceError(self.name, "input", "序列起止日期无效")
+        secid, _, _ = eastmoney_index_secid(symbol)
+        url = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
+        payload = self.get_json(url, params={
+            "secid": secid, "fields1": "f1,f2,f3,f4,f5,f6",
+            "fields2": "f51,f52,f53,f54,f55,f56,f57,f58", "klt": 101, "fqt": 1,
+            "beg": start.strftime("%Y%m%d"), "end": end.strftime("%Y%m%d"),
+        }, headers={"Referer": "https://quote.eastmoney.com/"})
+        rows = normalize_eastmoney_index_kline(symbol, payload, start, end)
+        definition = str(params.get("definition") or details["native_symbol"])
+        for row in rows:
+            row.update(
+                value=row["close"], unit=details["unit"],
+                frequency=details["frequency"], series_definition=definition,
+            )
+        return self.result(rows, source_url=url, secid=secid,
+                           index_name=(payload.get("data") or {}).get("name"),
+                           frequency=details["frequency"])
 
     def _holdings(self, params: dict[str, Any]) -> FetchResult:
         symbol = str(params.get("symbol") or "")

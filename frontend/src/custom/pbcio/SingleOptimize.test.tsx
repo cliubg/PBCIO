@@ -1,0 +1,236 @@
+// @vitest-environment jsdom
+// task-74 Tab A 单资产参数优化（SingleOptimize）单测：
+// ① 表单契约（objective 默认 sortino / 仅 PRIMARY_OBJECTIVES / K 段 / min_trades / 未选策略禁用）
+// ② 组合数护栏（未勾参数提示 / 勾选后组合数 / 标的含逗号禁用）
+// ③ available=false → ②③④整块隐藏、原位只留 reason 一行
+// ④ 422 结构性错误 → 配置区下 error 行
+// ⑤ available=true → 结果排名表 / 过拟合警示 / 净值曲线按契约渲染（真值 mock，零假数据）
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { api, type StrategyDetail } from '@/lib/api'
+import type { SingleOptimizeResult } from '@/lib/pbcioTypes'
+import { SingleOptimize } from './SingleOptimize'
+
+const STRATEGY: StrategyDetail = {
+  id: 'ma_cross',
+  name: 'ma_cross·均线交叉',
+  description: '',
+  tags: [],
+  source: 'custom',
+  execution_backend: 'polars_expr',
+  asset_types: ['stock'],
+  timeframes: ['1d'],
+  version: '1',
+  basic_filter: {},
+  params: [
+    { id: 'fast', label: 'fast', type: 'int', default: 10, min: 1, max: 100, step: 1 },
+    { id: 'slow', label: 'slow', type: 'int', default: 60, min: 2, max: 500, step: 1 },
+  ],
+  params_defaults: {},
+  scoring: {},
+  scoring_directions: {},
+  entry_signals: [],
+  exit_signals: [],
+  minute_exit_trigger_supported_signals: [],
+  stop_loss: null,
+  take_profit: null,
+  trailing_stop: null,
+  trailing_take_profit_activate: null,
+  trailing_take_profit_drawdown: null,
+  max_hold_days: null,
+  order_by: 'date',
+  descending: false,
+  limit: 0,
+}
+
+function fullSingleResult(): SingleOptimizeResult {
+  const equity_curve = Array.from({ length: 30 }, (_, i) => ({
+    date: '2024-' + String(1 + (i % 12)).padStart(2, '0') + '-' + String(1 + (i % 28)).padStart(2, '0'),
+    value: 100 + i * 4.7,
+  }))
+  return {
+    available: true,
+    reason: null,
+    objective: 'sharpe',
+    direction: 'higher',
+    best_params: { fast: 10, slow: 120 },
+    best_score: 1.16,
+    results: [
+      { rank: 1, params: { fast: 10, slow: 120 }, objective_raw: 1.16, stats: { sharpe: 1.16, annual_return: 0.186, max_drawdown: -0.187, n_trades: 84 } },
+      { rank: 2, params: { fast: 15, slow: 120 }, objective_raw: 1.08, stats: { sharpe: 1.08, annual_return: 0.172, max_drawdown: -0.164, n_trades: 76 } },
+    ],
+    n_completed: 18,
+    n_combinations: 18,
+    best_backtest: { stats: {}, equity_curve },
+    overfit_warnings: [{ code: 'narrow_peak', level: 'warn', message: '最优邻域塌陷', evidence: '邻域得分衰减 38%' }],
+    note: '窗口 2022-01-04 → 2026-12-13 · repo daily[strategy]',
+  }
+}
+
+let root: Root
+let host: HTMLDivElement
+let client: QueryClient
+
+beforeEach(() => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  host = document.createElement('div'); document.body.append(host)
+  root = createRoot(host)
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+  vi.spyOn(api, 'strategyList').mockResolvedValue({ strategies: [STRATEGY] })
+  vi.spyOn(api, 'pbcioSingleOptimize').mockResolvedValue({ available: true, reason: null })
+})
+
+afterEach(async () => {
+  await act(async () => root.unmount())
+  host.remove()
+  vi.restoreAllMocks()
+})
+
+async function render() {
+  await act(async () => root.render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter><SingleOptimize /></MemoryRouter>
+    </QueryClientProvider>,
+  ))
+}
+
+/** 等到条件成立：react-query 与 run() 的微任务需要多拍 flush。 */
+async function until(check: () => boolean, label: string) {
+  for (let i = 0; i < 100; i++) {
+    if (check()) return
+    await act(async () => { await Promise.resolve() })
+  }
+  throw new Error('等待超时: ' + label)
+}
+
+function buttonByText(text: string): HTMLButtonElement {
+  const found = Array.from(host.querySelectorAll('button')).find(item => (item.textContent || '').includes(text))
+  if (!found) throw new Error('未找到按钮: ' + text)
+  return found
+}
+
+function selectByLabel(label: string): HTMLSelectElement {
+  const found = host.querySelector('select[aria-label="' + label + '"]') as HTMLSelectElement | null
+  if (!found) throw new Error('未找到下拉框: ' + label)
+  return found
+}
+
+function inputByLabel(label: string): HTMLInputElement {
+  const found = host.querySelector('input[aria-label="' + label + '"]') as HTMLInputElement | null
+  if (!found) throw new Error('未找到输入框: ' + label)
+  return found
+}
+
+/**
+ * 文本框赋值：React 的 value tracker 会吞掉实例级 input.value= 赋值，
+ * 必须走原型 setter 绕过，再派发 input 事件（仓库既有惯例）。
+ */
+async function setInput(input: HTMLInputElement, value: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+async function chooseStrategy() {
+  await until(() => {
+    const select = host.querySelector('select[aria-label="选择策略"]') as HTMLSelectElement | null
+    return !!select && Array.from(select.options).some(option => option.value === 'ma_cross')
+  }, '策略列表')
+  const select = selectByLabel('选择策略')
+  await act(async () => { select.value = 'ma_cross'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+}
+
+/** 选策略 → 勾 fast → 填标的 → 运行。 */
+async function setupAndRun() {
+  await chooseStrategy()
+  const checkbox = host.querySelector('input[type="checkbox"]') as HTMLInputElement
+  await act(async () => checkbox.click())
+  const symbol = inputByLabel('单资产标的')
+  await setInput(symbol, '600519.SH')
+  await until(() => !buttonByText('运行优化').hasAttribute('disabled'), '运行按钮可用')
+  await act(async () => buttonByText('运行优化').click())
+}
+
+it('表单契约：objective 默认 sortino 且仅 PRIMARY_OBJECTIVES，K 段 4、min_trades 30、未选策略禁用运行', async () => {
+  await render()
+  const objective = selectByLabel('优化目标')
+  expect(objective.value).toBe('sortino')
+  const ids = Array.from(objective.options).map(option => option.value)
+  expect(ids).toContain('sortino')
+  expect(ids).toContain('sharpe')
+  expect(ids).not.toContain('win_rate')
+  expect(ids).not.toContain('avg_holding_days')
+  expect(inputByLabel('K 段').value).toBe('4')
+  expect(inputByLabel('最小交易数').value).toBe('30')
+  expect(host.textContent).toContain('POST /api/custom/pbcio/single/optimize')
+  expect(host.textContent).toContain('spec 三种写法')
+  expect(buttonByText('运行优化').hasAttribute('disabled')).toBe(true)
+})
+
+it('组合数护栏：未勾参数提示、勾选后组合数徽标、标的含逗号禁用', async () => {
+  await render()
+  await chooseStrategy()
+  expect(host.textContent).toContain('请至少勾选一个参数')
+  expect(buttonByText('运行优化').hasAttribute('disabled')).toBe(true)
+
+  const checkbox = host.querySelector('input[type="checkbox"]') as HTMLInputElement
+  await act(async () => checkbox.click())
+  expect(host.textContent).toContain('组合数 100 / 500')
+  expect(host.textContent).toContain('共 100 组参数组合')
+  expect(host.textContent).toContain('slippage 5.0 bps')
+
+  const symbol = inputByLabel('单资产标的')
+  await setInput(symbol, '600519.SH')
+  expect(buttonByText('运行优化').hasAttribute('disabled')).toBe(false)
+
+  await setInput(symbol, '600519.SH,000001.SZ')
+  expect(buttonByText('运行优化').hasAttribute('disabled')).toBe(true)
+  expect(host.textContent).toContain('单标的（禁逗号）')
+})
+
+it('available=false：②③④整块隐藏、原位只留 reason 一行', async () => {
+  vi.mocked(api.pbcioSingleOptimize).mockResolvedValue({
+    available: false,
+    reason: '数据不足：600519.SH 窗口内有效交易日不足 120',
+  })
+  await render()
+  await setupAndRun()
+  await until(() => (host.querySelector('[role="status"]')?.textContent || '').includes('数据不足'), 'reason 行')
+  expect(host.querySelector('[role="status"]')?.textContent).toContain('600519.SH')
+  expect(host.querySelector('[aria-label="结果排名"]')).toBeNull()
+  expect(host.querySelector('[aria-label="过拟合警示"]')).toBeNull()
+  expect(host.querySelector('[aria-label="最优参数净值曲线"]')).toBeNull()
+})
+
+it('422 结构性错误走配置区下 error 行，不进结果区', async () => {
+  vi.mocked(api.pbcioSingleOptimize).mockRejectedValue(new Error('422 未知 objective'))
+  await render()
+  await setupAndRun()
+  await until(() => (host.querySelector('[role="alert"]')?.textContent || '').includes('单资产参数优化请求未通过校验'), '422 error 行')
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain('单资产参数优化请求未通过校验')
+  expect(host.querySelector('[aria-label="结果排名"]')).toBeNull()
+  expect(host.querySelector('[role="status"]')).toBeNull()
+})
+
+it('available=true：结果排名表 / 过拟合警示 / 净值曲线按契约渲染', async () => {
+  vi.mocked(api.pbcioSingleOptimize).mockResolvedValue(fullSingleResult())
+  await render()
+  await setupAndRun()
+  await until(() => host.querySelector('[aria-label="结果排名"]') !== null, '结果排名')
+  const rows = host.querySelectorAll('[aria-label="结果排名"] tbody tr')
+  expect(rows).toHaveLength(2)
+  expect(rows[0].textContent).toContain('18.60%')
+  expect(rows[0].textContent).toContain('-18.70%')
+  expect(rows[0].textContent).toContain('84')
+  expect(host.textContent).toContain('best_score')
+  expect(host.textContent).toContain('1.16')
+  expect(host.textContent).toContain('18/18')
+  expect(host.textContent).toContain('最优邻域塌陷')
+  expect(host.textContent).toContain('1 触发 / 7 码')
+  expect(host.querySelector('[aria-label="最优参数净值曲线"] svg')).not.toBeNull()
+  expect(host.textContent).toContain('n_completed 18/18')
+})

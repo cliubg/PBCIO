@@ -23,6 +23,7 @@ import pandas as pd
 from pydantic import BaseModel, Field, model_validator
 
 from .opt_data import available_symbols, returns_matrix
+from .opt_optimizer import TRADING_DAYS_PER_YEAR
 from .opt_service import (
     FRONTIER_POINTS,
     RESAMPLED_FRONTIER_POINTS,
@@ -35,6 +36,10 @@ logger = logging.getLogger(__name__)
 
 # 约束求解松弛：SLSQP/LP 数值容差内允许的越界量（权重为 0~1 小数）。
 _BOUND_SLACK = 1e-3
+
+# 随机组合背景点上限：runner 每次已采样 RANDOM_PORTFOLIOS=1000 组（Dirichlet），
+# 响应等距降采样到 500 点，够看分布形状又不撑大 payload（设计 §3.2 P3a）。
+_RANDOM_MAX = 500
 
 
 class OptimizeConstraints(BaseModel):
@@ -109,6 +114,20 @@ def _frontier_out(frontier: pd.DataFrame) -> list[dict]:
     for row in frontier.to_dict(orient="records"):
         records.append({key: _round(value) for key, value in row.items()})
     return records
+
+
+def _random_out(random_ports: pd.DataFrame | None) -> list[dict]:
+    """随机组合云 → 响应片段（超过 _RANDOM_MAX 时等距降采样，6 位小数）。"""
+    if random_ports is None or random_ports.empty:
+        return []
+    frame = random_ports
+    if len(frame) > _RANDOM_MAX:
+        stride = -(-len(frame) // _RANDOM_MAX)  # ceil：等距抽取
+        frame = frame.iloc[::stride]
+    return [
+        {key: _round(value) for key, value in row.items()}
+        for row in frame.to_dict(orient="records")
+    ]
 
 
 def _asset_groups(payload: PortfolioOptimizeRequest) -> dict | None:
@@ -230,6 +249,7 @@ def optimize_portfolio(store, payload: PortfolioOptimizeRequest) -> dict:
             "max_sharpe": None,
             "min_vol": None,
             "frontier": None,
+            "random_portfolios": None,
             "asset_stats": None,
             "note": None,
         }
@@ -266,7 +286,7 @@ def optimize_portfolio(store, payload: PortfolioOptimizeRequest) -> dict:
     # 3) 按方法分派 runner
     try:
         if payload.method in ("max-sharpe", "frontier"):
-            optimizer, selected, max_sharpe, min_vol, frontier, _random, _extra = run_mvo(
+            optimizer, selected, max_sharpe, min_vol, frontier, random_ports, _extra = run_mvo(
                 returns,
                 method="classic",
                 mode=effective_mode,
@@ -278,7 +298,7 @@ def optimize_portfolio(store, payload: PortfolioOptimizeRequest) -> dict:
             if groups is not None:
                 frontier = _constrained_frontier(optimizer, groups)
         elif payload.method == "mean-cvar":
-            optimizer, selected, max_sharpe, min_vol, frontier, _random, _extra = run_cvar(
+            optimizer, selected, max_sharpe, min_vol, frontier, random_ports, _extra = run_cvar(
                 returns,
                 mode=effective_mode,
                 allow_short=False,
@@ -286,7 +306,7 @@ def optimize_portfolio(store, payload: PortfolioOptimizeRequest) -> dict:
                 risk_free_rate=payload.risk_free_rate,
             )
         else:  # risk-parity
-            optimizer, selected, max_sharpe, min_vol, frontier, _random, _extra = (
+            optimizer, selected, max_sharpe, min_vol, frontier, random_ports, _extra = (
                 run_risk_parity(
                     returns,
                     allow_short=False,
@@ -317,7 +337,8 @@ def optimize_portfolio(store, payload: PortfolioOptimizeRequest) -> dict:
             "请改用 max-sharpe/frontier 或放宽约束"
         )
 
-    # 5) 数据位来源标注（禁止假数据文案）
+    # 5) 随机组合云（runner 已算的 Dirichlet 采样，此前被丢弃）+ 数据位来源标注
+    random_points = _random_out(random_ports)
     n_days = len(returns)
     note_parts = [
         f"收益=daily[{payload.source}] 复权比例收益，窗口 {start.isoformat()}→{end.isoformat()}，"
@@ -334,12 +355,31 @@ def optimize_portfolio(store, payload: PortfolioOptimizeRequest) -> dict:
         note_parts.append(f"风险预算={payload.constraints.risk_budget}")
     if payload.method == "mean-cvar":
         note_parts.append(f"CVaR 置信度 {payload.cvar_confidence:.0%}")
+    if random_points:
+        sampled = len(random_ports)
+        if len(random_points) < sampled:
+            note_parts.append(
+                f"随机组合背景={len(random_points)} 点"
+                f"（Dirichlet 采样 {sampled} 组等距降采样），仅作分布背景"
+            )
+        else:
+            note_parts.append(f"随机采样 {sampled} 组权重（Dirichlet），仅作分布背景")
 
+    # 资产级统计：与 PortfolioOptimizer.summary 同源（同一 returns 矩阵按 252 年化）
+    annual = returns.mean() * TRADING_DAYS_PER_YEAR
+    vol = returns.std(ddof=1) * np.sqrt(TRADING_DAYS_PER_YEAR)
     asset_stats = {
         asset: {
             "observations": n_days,
             "first_date": str(returns.index[0]),
             "last_date": str(returns.index[-1]),
+            "annual_return": _round(annual[asset]),
+            "volatility": _round(vol[asset]),
+            "sharpe": (
+                _round((annual[asset] - payload.risk_free_rate) / vol[asset])
+                if vol[asset] > 0
+                else 0.0
+            ),
         }
         for asset in payload.assets
     }
@@ -349,6 +389,7 @@ def optimize_portfolio(store, payload: PortfolioOptimizeRequest) -> dict:
         max_sharpe=_portfolio_out(max_sharpe),
         min_vol=_portfolio_out(min_vol),
         frontier=_frontier_out(frontier),
+        random_portfolios=random_points,
         asset_stats=asset_stats,
         note="；".join(note_parts) + "。",
     )
