@@ -16,6 +16,7 @@ from app.data_providers.pbcio_demo.schema import DemoSampleError
 
 from .ips_api import IpsPolicyRequest, get_ips_policy, save_ips_policy
 from .opt_api import PortfolioOptimizeRequest, optimize_portfolio, portfolio_symbols
+from .opt_single import SingleOptimizeRequest, optimize_single
 from .service import get_service
 from .store import read_json
 
@@ -420,6 +421,12 @@ def compare(request: Request, body: ComparisonRequest):
 def portfolio_optimize(request: Request, body: PortfolioOptimizeRequest):
     """组合优化（task-30）：数据不足/约束不可行 → available=false（200）。"""
     return optimize_portfolio(_service(request).store, body)
+
+
+@router.post("/single/optimize")
+def single_optimize(request: Request, body: SingleOptimizeRequest):
+    """单资产稳健优化（S1，task-71）：结构性错误 → 422；数据/执行失败 → 200 + available=false。"""
+    return optimize_single(request, body)
 
 
 @router.get("/portfolio/symbols")
