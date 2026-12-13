@@ -2971,6 +2971,13 @@ export const api = {
       body: JSON.stringify(payload),
       quiet: true,
     }),
+  // task-79 P3b 组合情景回放（契约 ux-opt-v2-spec.md §3.3；P3b 已随 #82 合入）
+  pbcioPortfolioScenario: (payload: import('./pbcioTypes').PortfolioScenarioPayload) =>
+    request<import('./pbcioTypes').PortfolioScenarioResult>('/api/custom/pbcio/portfolio/scenario', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      quiet: true,
+    }),
   pbcioIndexMarketEnvironment: (
     benchmarks?: string[],
     bondMarkets?: Array<'CN' | 'US'>,

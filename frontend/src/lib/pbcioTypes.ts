@@ -954,7 +954,78 @@ export interface PortfolioOptimizeResult {
   max_sharpe: PortfolioAllocation | null
   min_vol: PortfolioAllocation | null
   frontier: PortfolioFrontierPoint[] | null
-  asset_stats: Record<string, { observations: number; first_date: string; last_date: string }> | null
+  /** P3a（#82）：Dirichlet 采样随机组合云（1000 采样降采样 ≤500 点；未就绪时 null）。 */
+  random_portfolios?: PortfolioRandomPoint[] | null
+  asset_stats: Record<string, PortfolioAssetStat> | null
+  note: string | null
+}
+
+/** P3a 随机组合云单点（opt_api.py runner：{return,volatility,sharpe}）。 */
+export interface PortfolioRandomPoint {
+  return: number
+  volatility: number
+  sharpe: number
+}
+
+/** P3a 单资产点：annual_return/volatility/sharpe 为 #82 补充字段（旧响应可能缺）。 */
+export interface PortfolioAssetStat {
+  observations: number
+  first_date: string
+  last_date: string
+  annual_return?: number
+  volatility?: number
+  sharpe?: number
+}
+
+// task-79 P3b 组合情景回放（POST /api/custom/pbcio/portfolio/scenario，#82 已合入）。
+// 契约 ux-opt-v2-spec.md §3.3；前端仅组预设 window/shock（待决⑥首版 A），零自定义 UI。
+
+export type PortfolioScenarioSpec =
+  | { type: 'window'; name: string; start: string; end: string }
+  | { type: 'shock'; name: string; asset?: string; return_shock?: number }
+
+export interface PortfolioScenarioPayload {
+  assets: string[]
+  source?: string
+  window_days?: number
+  risk_free_rate?: number
+  /** 与 portfolio 二选一（并存或都缺 → 422）。 */
+  weights?: Record<string, number> | null
+  portfolio?: 'selected' | 'max_sharpe' | 'min_vol' | null
+  scenarios: PortfolioScenarioSpec[]
+}
+
+export interface PortfolioScenarioMetrics {
+  cum_return: number
+  max_drawdown: number
+  volatility: number
+}
+
+export interface PortfolioScenarioOutcome {
+  name: string
+  type: 'window' | 'shock'
+  window: { start: string; end: string; observations: number }
+  portfolio: PortfolioScenarioMetrics
+  benchmark: PortfolioScenarioMetrics
+  /** delta = portfolio − benchmark（逐键）。 */
+  delta: PortfolioScenarioMetrics
+}
+
+export interface PortfolioScenarioResult {
+  available: boolean
+  reason: string | null
+  params: {
+    assets: string[]
+    source: string
+    window_days: number
+    risk_free_rate: number
+    weights: Record<string, number> | null
+    portfolio: string | null
+    scenarios: PortfolioScenarioSpec[]
+    start: string
+    end: string
+  } | null
+  scenarios: PortfolioScenarioOutcome[] | null
   note: string | null
 }
 
