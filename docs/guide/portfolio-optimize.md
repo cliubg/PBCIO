@@ -62,8 +62,8 @@
 | :--- | :--- |
 | 页面组件 | `frontend/src/custom/pbcio/Optimize.tsx:115-388` |
 | 路由与导航 | `frontend/src/custom/pbcio/extension.tsx:30`、`:44` |
-| HTTP 接口 | `backend/app/custom/pbcio/routes.py:418`（优化）、`:424`（标的池） |
-| 请求模型与响应编排 | `backend/app/custom/pbcio/opt_api.py:40-80`、`:205-354` |
+| HTTP 接口 | `backend/app/custom/pbcio/routes.py:419`（优化）、`:425`（标的池） |
+| 请求模型与响应编排 | `backend/app/custom/pbcio/opt_api.py:40-81`、`:205-354` |
 | 数据入口 | `backend/app/custom/pbcio/opt_data.py:22-35`、`:83-123` |
 | 求解器 | `backend/app/custom/pbcio/opt_optimizer.py`、`opt_service.py` |
 | 前端类型 | `frontend/src/lib/pbcioTypes.ts:893-946` |

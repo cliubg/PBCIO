@@ -24,7 +24,7 @@
 
 ### 当日 API 额度
 
-数据源页在来源列表之后显示一行当日额度：「当日 API 调用 1234 / 100000 次（1%）」。数字来自 `GET /api/custom/pbcio/usage`，随数据源和覆盖一起按 30 秒刷新；额度占用达到 `quota_warn_pct` 时数字改用警示色。查询失败、没有可用上限或来源未初始化时，整行隐藏，不影响来源列表。
+数据源页在来源列表之后显示一行当日额度：「当日 API 调用 1234 / 100000 次（1%）」。数字来自 `GET /api/custom/pbcio/usage`，随数据源和覆盖一起按 30 秒刷新；额度占用百分比达到 `quota_warn_pct` 时百分比改用警示色。查询失败、没有可用上限或来源未初始化时，整行隐藏，不影响来源列表。
 
 额度按本地自然日统计，跨日清零；服务重启后同一天继续累加，计数保存在 `data_dir/user_data/pbcio/api_usage.json`。计入的是经过统一出站口的来源调用：连接测试和同步任务都算，不经过该入口的本地读取不算。
 
@@ -108,7 +108,7 @@
 - 「设置 → 数据源」面板保留，来源卡上的「配置」跳到该面板。
 - 数据管理页的大部分动作仍是已有请求；0.2.42 起数据源页额外调用 `GET /api/custom/pbcio/usage` 读取当日额度，`frontend/src/lib/api.ts` 增加对应的 `pbcioUsage`。新增前端文件都在 `frontend/src/custom/pbcio/data-mgmt/` 下，入口替换见 `SourceManagement.tsx:121` 和 `Data.tsx:38`。
 - 额度行只显示当日调用合计与合计上限；逐来源明细在接口 `sources` 字段，页面不展开。
-- 验收覆盖 8 条用例：配置键值与水位超期、状态徽章三态、空态三段、计划开关全量提交、同步 400 错误内联、作业窗口过滤与分批文案、+08 时间格式、重试仅失败行（`DataMgmt.test.tsx:108-215`）。
+- 验收覆盖 9 条用例：配置键值与水位超期、状态徽章三态、空态三段、计划开关全量提交、同步 400 错误内联、作业窗口过滤与分批文案、+08 时间格式、重试仅失败行（#63 前 8 条；`DataMgmt.test.tsx:111-239`），以及 #63 新增的额度实数组（同一测试文件 `:220`）。
 
 同步与自动更新的通用语义见[同步与自动更新](./updates.md)；来源配置、测试和套用见[配置与管理数据源](./data-sources.md)。
 
@@ -117,15 +117,15 @@
 | 内容 | 位置 |
 | :--- | :--- |
 | 共享配置与时间工具 | `frontend/src/custom/pbcio/data-mgmt/config.ts:4-34` |
-| 页面与数据集映射 | `frontend/src/custom/pbcio/data-mgmt/page_datasets.ts:12-38` |
-| 来源卡、概览、计划表、作业流、表单与容器 | `frontend/src/custom/pbcio/data-mgmt/DataMgmt.tsx:80-623` |
+| 页面与数据集映射 | `frontend/src/custom/pbcio/data-mgmt/page_datasets.ts:12-29`（`PAGE_DATASETS`） |
+| 来源卡、概览、计划表、作业流、表单与容器 | `frontend/src/custom/pbcio/data-mgmt/DataMgmt.tsx:80-625`（合入 #63 后；`QuotaBlock` 见 `:326`，挂载在 `:523`、`:557`） |
 | 挂载入口 | `frontend/src/custom/pbcio/SourceManagement.tsx:121`；`frontend/src/custom/pbcio/Data.tsx:38` |
-| 验收用例 | `frontend/src/custom/pbcio/data-mgmt/DataMgmt.test.tsx:108-215` |
-| 当日额度接口 | `backend/app/custom/pbcio/routes.py:217`（`GET /usage`） |
+| 验收用例 | `frontend/src/custom/pbcio/data-mgmt/DataMgmt.test.tsx:111-239`（合入 #63 后 9 条） |
+| 当日额度接口 | `backend/app/custom/pbcio/routes.py:218`（`GET /usage`） |
 | 额度聚合 | `backend/app/custom/pbcio/service.py:383-416` |
 | 调用计数与存储 | `backend/app/custom/pbcio/api_usage.py:18-66` |
 | 来源额度字段 | `backend/app/data_providers/pbcio/__init__.py:164-165`（Tushare 默认每日 100000、每分钟 200） |
-| 任务与计划接口 | `backend/app/custom/pbcio/routes.py:330`（作业列表）、`:344`（重试）、`:352`（计划） |
-| 计划覆盖回执 | `backend/app/custom/pbcio/service.py:427-449`（`sources()` 返回的 `plan_coverage`） |
-| 计划全量写入 | `backend/app/custom/pbcio/service.py:593` |
+| 任务与计划接口 | `backend/app/custom/pbcio/routes.py:337-338`（作业列表）、`:351-352`（重试）、`:359-360`（计划） |
+| 计划覆盖回执 | `backend/app/custom/pbcio/service.py:475-497`（`sources()` 返回的 `plan_coverage`；`def sources` 在 `:418`） |
+| 计划全量写入 | `backend/app/custom/pbcio/service.py:643`（`set_schedules`） |
 | 任务重试实现 | `backend/app/custom/pbcio/jobs.py:196` |
