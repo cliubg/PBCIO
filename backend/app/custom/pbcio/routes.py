@@ -214,6 +214,12 @@ def sources(request: Request):
     return _service(request).sources()
 
 
+@router.get("/usage")
+def usage(request: Request):
+    """QuotaBlock（task-44）：当日上游 API 调用计数与套餐上限。"""
+    return _service(request).usage()
+
+
 @router.get("/samples")
 def samples(request: Request):
     from .sample_service import catalog, error_detail, get_sample_provider

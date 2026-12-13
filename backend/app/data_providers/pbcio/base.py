@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -9,6 +10,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
@@ -140,6 +142,16 @@ class ResearchProvider:
         self._client = client
         self._lock = threading.Lock()
         self._last_request = 0.0
+        # task-44 用量计量钩子；由 service 在创建后接线，None = 不计量（默认零副作用）。
+        self.on_api_call: Callable[[str], None] | None = None
+
+    def _count_api_call(self) -> None:
+        """把一次上游出站调用记入用量计量；计量失败绝不打断取数。"""
+        hook = self.on_api_call
+        if hook is None:
+            return
+        with contextlib.suppress(Exception):
+            hook(self.name)
 
     def fetch(self, dataset: str, params: dict[str, Any] | None = None) -> FetchResult:
         if dataset not in self.datasets:
@@ -161,6 +173,7 @@ class ResearchProvider:
                 if delay > 0:
                     time.sleep(min(delay, 30.0))
                 self._last_request = time.monotonic()
+            self._count_api_call()
             try:
                 if self._client is not None:
                     response = self._client.request(

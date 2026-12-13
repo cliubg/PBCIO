@@ -130,6 +130,7 @@ class IfindHttpProvider(ResearchProvider):
 
     def _post(self, client: httpx.Client, endpoint: str, headers: dict, **kwargs) -> dict:
         _PACER.wait("ifind_http", 120)
+        self._count_api_call()
         try:
             reply = client.post(_API + endpoint, headers={"Content-Type": "application/json", "ifindlang": "cn", **headers},
                                 follow_redirects=False, **kwargs)

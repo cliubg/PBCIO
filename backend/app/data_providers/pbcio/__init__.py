@@ -20,9 +20,9 @@ from .eastmoney import EastmoneyProvider
 from .eia import EiaSpotProvider
 from .fuyao import FuyaoResearchProvider
 from .hsi import HsiProvider
-from .local_funddb import LocalFundDbProvider
 from .ifind import IfindProvider
 from .ifind_http import IfindHttpProvider
+from .local_funddb import LocalFundDbProvider
 from .macro import (
     TREASURY_CURVE_SYMBOL,
     ChinabondProvider,
@@ -35,8 +35,8 @@ from .nasdaq import NasdaqProvider
 from .sec import SecProvider
 from .shenwan import ShenwanProvider
 from .shiller import ShillerProvider
-from .sina import SinaProvider
 from .siblis import SiblisProvider
+from .sina import SinaProvider
 from .tickflow_free import TickflowFreeProvider
 from .tushare import TushareProvider
 from .wind import WindProvider
@@ -161,6 +161,8 @@ def provider_specs() -> list[dict[str, Any]]:
                 _field("token_keychain_service", "Token 钥匙串服务"),
                 _field("token_keychain_account", "Token 钥匙串账户"),
                 _field("endpoint", "官方 API 地址", default="https://api.tushare.pro"),
+                _field("daily_quota", "每日 API 调用上限（次/自然日）", default=100000),
+                _field("per_minute_quota", "每分钟 API 调用上限（次/分钟）", default=200),
             ],
         ),
         "csrc_eid": (
