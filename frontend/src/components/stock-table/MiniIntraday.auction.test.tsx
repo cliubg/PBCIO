@@ -292,7 +292,7 @@ it('固定轴按墙钟布点: 09:16:00 落在 15% 处而非 3 点中点 (50%)', 
   expect(xs[1]).toBeGreaterThan(2)
 })
 
-it('盘前 AuctionOnly: 竞价占左侧窄栏不铺满, 右侧留「暂无分时」, 价格点吸附桶中心', () => {
+it('盘前 AuctionOnly: 竞价占左侧窄栏不铺满, 右侧留白不显占位文案, 价格点吸附桶中心', () => {
   const host = render({
     rows: [],
     prevClose: 10,
@@ -303,10 +303,11 @@ it('盘前 AuctionOnly: 竞价占左侧窄栏不铺满, 右侧留「暂无分时
       match: [['09:15:50', 300]],
     },
   })
+  // aria 标签保留（非视觉、供读屏）；可见占位文案按 2026-12-13 空态定稿移除（task-61）
   expect(host.querySelector('svg')?.getAttribute('aria-label')).toBe('集合竞价 (暂无分时)')
-  // 竞价只占窄栏 (standard 30%), 右侧空白区有提示文字
+  // 竞价只占窄栏 (standard 30%), 右侧空白区不显示占位文案
   const auctionW = Math.round((146 - 4) * 0.3)
-  expect(host.textContent).toContain('暂无分时')
+  expect(host.textContent).not.toContain('暂无分时')
   const line = polylines(host)[0]
   const xs = lineXs(line)
   // 价格点全部落在窄栏内 (不再铺满整幅)

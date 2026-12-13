@@ -145,9 +145,7 @@ export function FinancialSyncPanel() {
                     <span className="mx-1 text-border">·</span>
                     <span className="font-mono tabular-nums text-secondary">{fmtBigNum(info?.symbols ?? 0)}</span> 只标的
                   </>
-                ) : (
-                  '尚无数据'
-                )}
+                ) : null /* 空态（2026-12-13 定稿, task-61）：统计位无数据整块隐藏 */}
               </span>
 
               <span className="hidden shrink-0 items-center gap-1 text-[10px] text-muted/80 sm:flex">
