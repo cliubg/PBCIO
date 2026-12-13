@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   schedules: vi.fn(),
   retry: vi.fn(),
   testSource: vi.fn(),
+  usage: vi.fn(),
 }))
 vi.mock('@/lib/api', () => ({
   api: {
@@ -42,6 +43,7 @@ vi.mock('@/lib/api', () => ({
     pbcioSchedules: mocks.schedules,
     pbcioRetry: mocks.retry,
     pbcioTestSource: mocks.testSource,
+    pbcioUsage: mocks.usage,
   },
 }))
 
@@ -94,6 +96,7 @@ async function click(text: string) {
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   Object.values(mocks).forEach((fn) => fn.mockReset())
+  mocks.usage.mockResolvedValue({ date: '2026-12-13', apiCallsToday: 0, apiQuotaLimit: 100000, sources: {} })
   qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
 })
 
@@ -212,4 +215,25 @@ it('重试按钮仅 failed 行渲染并回调任务 id', async () => {
   expect(retry).toBeTruthy()
   await act(async () => retry!.click())
   expect(onRetry).toHaveBeenCalledWith('job-fail')
+})
+
+it('task-47 额度实数：接 /usage 显示调用/上限，限额缺失时按现行为隐藏', async () => {
+  mocks.sources.mockResolvedValue({ sources: [SOURCE], routes: {}, schedules: [], generation: 1 })
+  mocks.coverage.mockResolvedValue({ datasets: [], generation: 1 })
+  mocks.usage.mockResolvedValue({
+    date: '2026-12-13',
+    apiCallsToday: 1234,
+    apiQuotaLimit: 100000,
+    sources: { tushare: { calls: 1234, dailyLimit: 100000, perMinuteLimit: 200, remaining: 98766 } },
+  })
+  await mount(<DataSourcesPage />)
+  await vi.waitFor(() => expect(node.textContent).toContain('当日 API 调用 1234 / 100000 次'))
+  expect(mocks.usage).toHaveBeenCalledTimes(1)
+
+  // 无有效额度（null）→ 整块隐藏，页面其余部分照常。
+  mocks.usage.mockResolvedValue({ date: '2026-12-13', apiCallsToday: 5, apiQuotaLimit: null, sources: {} })
+  qc.clear()
+  await mount(<DataSourcesPage />)
+  await vi.waitFor(() => expect(mocks.sources).toHaveBeenCalled())
+  expect(node.textContent).not.toContain('当日 API 调用')
 })

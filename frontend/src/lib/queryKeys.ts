@@ -40,6 +40,7 @@ export const QK = {
     ['pbcio', 'sample-observations', dataset, { data_mode: 'sample', ...params }] as const,
   pbcioSources: ['pbcio', 'sources'] as const,
   pbcioCoverage: ['pbcio', 'coverage'] as const,
+  pbcioUsage: ['pbcio', 'usage'] as const,
   pbcioJobs: ['pbcio', 'jobs'] as const,
   pbcioJob: (id: string) => ['pbcio', 'job', id] as const,
   pbcioFavorites: ['pbcio', 'favorites'] as const,

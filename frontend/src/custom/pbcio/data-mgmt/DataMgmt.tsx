@@ -501,6 +501,8 @@ export function DataSourcesPage() {
   const queryClient = useQueryClient()
   const sourcesQuery = useQuery({ queryKey: QK.pbcioSources, queryFn: api.pbcioSources, refetchInterval: DM.refresh_interval_sec * 1000 })
   const coverageQuery = useQuery({ queryKey: QK.pbcioCoverage, queryFn: api.pbcioCoverage, refetchInterval: DM.refresh_interval_sec * 1000 })
+  // task-47：额度实数独立查询，失败/未返回不挡页面（QuotaBlock 自隐藏）。
+  const usageQuery = useQuery({ queryKey: QK.pbcioUsage, queryFn: api.pbcioUsage, refetchInterval: DM.refresh_interval_sec * 1000 })
   const [actionErr, setActionErr] = useState<unknown>(null)
   const test = useMutation({
     mutationFn: api.pbcioTestSource,
@@ -518,7 +520,7 @@ export function DataSourcesPage() {
   const loading = sourcesQuery.isLoading || coverageQuery.isLoading
   const errored = sourcesQuery.error ?? coverageQuery.error ?? actionErr
   if (loading) return <Notice loading />
-  if (errored) return <><Notice error={errored} /><QuotaBlock /></>
+  if (errored) return <><Notice error={errored} /><QuotaBlock apiCallsToday={usageQuery.data?.apiCallsToday} apiQuotaLimit={usageQuery.data?.apiQuotaLimit} /></>
   if (!sources.length) return <Notice empty="数据源未初始化" />
 
   let latest: { date: string; dataset: string; updatedAt?: string | null } | null = null
@@ -552,7 +554,7 @@ export function DataSourcesPage() {
           />
         ))}
       </div>
-      <QuotaBlock />
+      <QuotaBlock apiCallsToday={usageQuery.data?.apiCallsToday} apiQuotaLimit={usageQuery.data?.apiQuotaLimit} />
     </>
   )
 }
