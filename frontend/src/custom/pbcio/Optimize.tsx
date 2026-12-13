@@ -177,6 +177,8 @@ export function Optimize() {
       <ResearchHeader
         title="组合优化"
         path="策略研究 / 组合优化"
+        // task-51: 后端 research.optimize 只读注册(allowlist 空集);
+        // /portfolio/optimize 为幂等计算、无既有动作 spec → action_ids 维持 []。
         context={{ page_id: 'research.optimize', action_ids: [], domain: '策略研究', dataset: 'daily' }}
       />
       <div className="pbcio-body space-y-5">

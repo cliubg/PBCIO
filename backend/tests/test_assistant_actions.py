@@ -1356,3 +1356,47 @@ def test_p3_legacy_tsp_pages_register_read_only_page_context(page_id: str) -> No
     assert body["rejected_action_ids"] == []
     assert body["action_context_error"] is None
 
+
+# ── task-51 — 组合优化页接入 AI 页内动作: 只读注册 + 页面专属建议 + 动作过滤 ──
+
+
+def test_optimize_page_registered_with_page_specific_suggestions() -> None:
+    """research.optimize 注册空 allowlist → page_context 解析, 建议非空且为本页专属。"""
+    body = assistant_tools.suggestions_response_for_context({
+        "page": "策略研究 / 组合优化",
+        "page_id": "research.optimize",
+        "action_ids": [],
+        "domain": "策略研究",
+        "dataset": "daily",
+    })
+    assert body["context_resolution"] == "page_context"
+    assert body["action_context_mode"] == "allowlist"
+    assert body["page_id"] == "research.optimize"
+    assert body["action_context_error"] is None
+    assert body["effective_action_ids"] == []
+    assert body["rejected_action_ids"] == []
+    # 建议非空, 本页专属 4 条优先, label 随接口下发(前端不硬编码)
+    ids = [item["id"] for item in body["suggests"]]
+    assert ids == [
+        "optimize-weights",
+        "optimize-frontier",
+        "optimize-constraints",
+        "optimize-data",
+    ]
+    assert all(item.get("label") for item in body["suggests"])
+    # 专属建议覆盖泛化建议: 不再出现策略页的 strategy-current
+    assert "strategy-current" not in ids
+
+
+def test_optimize_page_rejects_non_allowlisted_action() -> None:
+    """动作过滤: 组合优化页未登记执行动作, 提交 sync_data → page_not_allowed。"""
+    body = assistant_tools.suggestions_response_for_context({
+        "page": "策略研究 / 组合优化",
+        "page_id": "research.optimize",
+        "action_ids": ["sync_data"],
+    })
+    assert body["effective_action_ids"] == []
+    assert body["rejected_action_ids"] == [
+        {"action_id": "sync_data", "reason": "page_not_allowed"}
+    ]
+

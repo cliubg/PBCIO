@@ -30,6 +30,7 @@ const PAGE_LABELS: Record<string, string> = {
   '/research/stocks': '跨市场股票研究',
   '/research/indices': '指数研究',
   '/research/strategies': '本机策略库',
+  '/research/optimize': '组合优化',
   '/research/tracking': '本机策略跟踪',
   '/research/bonds': '债券',
   '/research/fx': '外汇',
