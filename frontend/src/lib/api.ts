@@ -3013,6 +3013,7 @@ export const api = {
       '/api/custom/pbcio/sources/credentials/migrate', { method: 'POST', body: JSON.stringify({ dry_run: dryRun }) },
     ),
   pbcioCoverage: () => request<{ datasets: import('./pbcioTypes').ResearchCoverage[]; generation: number }>('/api/custom/pbcio/coverage'),
+  pbcioUsage: () => request<import('./pbcioTypes').PbcioUsage>('/api/custom/pbcio/usage'),
   pbcioRuntime: () => request<{ product_version: string; upstream_version: string; build_id: string; pid: number; data_root_id: string; profile?: 'workbench' | 'engine-inclusive' }>('/api/custom/pbcio/runtime', { quiet: true }),
   pbcioSync: (source: string, dataset: string, params: Record<string, unknown>, priority = 1) =>
     request<{ job?: import('./pbcioTypes').ResearchJob; jobs?: import('./pbcioTypes').ResearchJob[]; symbols?: number }>(

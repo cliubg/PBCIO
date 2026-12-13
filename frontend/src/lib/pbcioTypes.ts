@@ -55,6 +55,19 @@ export interface RoutePreview extends ResearchRow {
   preview_token: string
 }
 
+/** GET /api/custom/pbcio/usage（task-44/47）：当日上游 API 调用计数与套餐上限。 */
+export interface PbcioUsage {
+  date: string
+  apiCallsToday: number
+  apiQuotaLimit: number | null
+  sources: Record<string, {
+    calls: number
+    dailyLimit: number | null
+    perMinuteLimit: number | null
+    remaining: number | null
+  }>
+}
+
 export interface ResearchCoverage extends ResearchRow {
   dataset: string
   source: string
