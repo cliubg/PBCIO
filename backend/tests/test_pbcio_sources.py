@@ -314,6 +314,27 @@ def test_tushare_price_limits_preserve_actual_reported_limits():
     assert row["limit_basis"] == "source_reported_exchange_limit"
 
 
+def test_tushare_top_list_maps_to_dragon_tiger_contract():
+    def handler(request):
+        body = json.loads(request.content)
+        assert body["api_name"] == "top_list"
+        assert body["params"]["trade_date"] == "20260828"
+        return httpx.Response(200, json={"code": 0, "data": {
+            "fields": ["trade_date", "ts_code", "name", "pct_change", "net_amount", "reason"],
+            "items": [["20260828", "600519.SH", "贵州茅台", 5.0, 1.5e8, "日涨幅偏离值达7%"]],
+        }})
+
+    source = create_provider("tushare", {"token": "test", "min_interval": 0}, client=client(handler))
+    rows = source.fetch("top_list", {"date": "2026-08-28"}).rows
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["thscode"] == "600519.SH" and row["ticker"] == "600519"
+    assert row["date"] == "2026-08-28"
+    assert row["net_value"] == 1.5e8
+    assert row["change"] == 0.05
+    assert row["reason"] == "日涨幅偏离值达7%"
+
+
 def test_ifind_date_parameters_must_not_silently_use_latest():
     payload = {"answer": "|证券代码|日期|到期收益率（单位：%）|\\n|---|---|---|\\n|019827.SH|20261204|1.5|",
                "indicators_params": {"到期收益率": {"交易日期": "最新"}}}
