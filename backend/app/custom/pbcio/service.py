@@ -241,12 +241,24 @@ _COMMODITY_SERIES_PLANS = (
 )
 
 
+# task-72：美元指数 DXY 的 yahoo 403 地域封锁替代——东财 UDI 序列默认计划。
+# 与商品序列同模式：代码默认合并、源未启用时停用、不写调度配置；重建 App 后
+# 自动出现（yahoo-series-DXY 已在配置中停用，existing 集合也不会复活它）。
+_EASTMONEY_SERIES_PLANS = (
+    ("eastmoney", "DXY", "美元指数日度更新（东方财富）", {}),
+)
+
+
 def _with_commodity_series_plans(schedules: list[dict], sources: dict) -> list[dict]:
     existing = {
         (request.get("source"), request.get("params", {}).get("symbol"))
         for plan in schedules
         if (request := plan.get("request", {})) and request.get("dataset") == "series"
     }
+    defaults = [
+        *((source, symbol, label, extra, 2) for source, symbol, label, extra in _COMMODITY_SERIES_PLANS),
+        *((source, symbol, label, extra, 1) for source, symbol, label, extra in _EASTMONEY_SERIES_PLANS),
+    ]
     return [
         *schedules,
         *(
@@ -255,11 +267,11 @@ def _with_commodity_series_plans(schedules: list[dict], sources: dict) -> list[d
                 "label": label,
                 "enabled": bool(sources.get(source, {}).get("enabled")),
                 "interval_minutes": 1440,
-                "priority": 2,
+                "priority": priority,
                 "request": {"source": source, "dataset": "series",
                             "params": {"symbol": symbol, **extra}},
             }
-            for source, symbol, label, extra in _COMMODITY_SERIES_PLANS
+            for source, symbol, label, extra, priority in defaults
             if source in sources and (source, symbol) not in existing
         ),
     ]
