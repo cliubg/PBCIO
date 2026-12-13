@@ -13,6 +13,7 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
+import { AiPageActions } from '@/custom/pbcio/AiPageActions'
 import { EmptyState } from '@/components/EmptyState'
 import { AnalysisConfigDialog, PresetFetchState, type AnalysisFieldConfig } from '@/components/analysis-shared'
 import { StockPreviewDialog } from '@/components/StockPreviewDialog'
@@ -352,9 +353,12 @@ export function ConceptAnalysis() {
           <PageHeader
             title="概念板块"
             right={
-              <button onClick={() => setShowConfig(true)} className="p-1.5 text-muted hover:bg-surface hover:text-accent" title="配置数据源">
-                <Settings2 className="h-4 w-4" />
-              </button>
+              <>
+                <button onClick={() => setShowConfig(true)} className="p-1.5 text-muted hover:bg-surface hover:text-accent" title="配置数据源">
+                  <Settings2 className="h-4 w-4" />
+                </button>
+                <AiPageActions pageId="tsp.concept_analysis" />
+              </>
             }
           />
           <PresetFetchState
@@ -398,6 +402,7 @@ export function ConceptAnalysis() {
             <button onClick={() => setShowConfig(true)} className="p-1.5 text-muted hover:bg-surface hover:text-accent" title="配置数据源">
               <Settings2 className="h-4 w-4" />
             </button>
+            <AiPageActions pageId="tsp.concept_analysis" />
           </div>
         }
       />

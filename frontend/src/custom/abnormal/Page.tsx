@@ -16,6 +16,7 @@ import { toNavItems, type NavItem } from '@/lib/listNav'
 import { fmtPrice, fmtPct, priceColorClass } from '@/lib/format'
 import { boardTag } from '@/components/stock-table/primitives'
 import { PageHeader } from '@/components/PageHeader'
+import { AiPageActions } from '@/custom/pbcio/AiPageActions'
 import { StockPreviewDialog } from '@/components/StockPreviewDialog'
 import { ExtensionSlot } from '@/extensions/ExtensionSlot'
 import { useQuoteStatus } from '@/lib/useSharedQueries'
@@ -99,14 +100,17 @@ export function AbnormalMoves() {
           title="异动监控"
           subtitle="竞价 · 盘中 · 偏移 · 全时段异动中心"
           right={
-            <Link
-              to="/monitor"
-              className="inline-flex h-7 items-center gap-1 rounded border border-border bg-base px-2 text-[11px] text-secondary transition-colors hover:text-foreground"
-              title="在监控中心创建「异动监控」规则: 后台持续评估, 触发时统一走触发记录/站内通知/外部渠道推送, 无需保持本页打开"
-            >
-              <Settings2 className="h-3 w-3" />
-              告警规则
-            </Link>
+            <>
+              <Link
+                to="/monitor"
+                className="inline-flex h-7 items-center gap-1 rounded border border-border bg-base px-2 text-[11px] text-secondary transition-colors hover:text-foreground"
+                title="在监控中心创建「异动监控」规则: 后台持续评估, 触发时统一走触发记录/站内通知/外部渠道推送, 无需保持本页打开"
+              >
+                <Settings2 className="h-3 w-3" />
+                告警规则
+              </Link>
+              <AiPageActions pageId="tsp.abnormal" />
+            </>
           }
         />
       </div>

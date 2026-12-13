@@ -10,6 +10,7 @@ import { CustomSignalDialog } from '@/components/signals/CustomSignalDialog'
 import { toast } from '@/components/Toast'
 import { Skeleton } from '@/components/data/Skeleton'
 import { PageHeader } from '@/components/PageHeader'
+import { AiPageActions } from '@/custom/pbcio/AiPageActions'
 import { AnchorWrap } from '@/lib/useCardFlash'
 import { ResourceTransferButton } from '@/components/ResourceTransferDialog'
 import { usePageContext } from '@/lib/researchContext'
@@ -30,7 +31,7 @@ export function Signals() {
 
   return (
     <div className="flex flex-col h-full">
-      <PageHeader title="信号库" subtitle="条件信号定义, 供策略 / 回测 / 监控统一使用" right={<ResourceTransferButton kind="signal" />} />
+      <PageHeader title="信号库" subtitle="条件信号定义, 供策略 / 回测 / 监控统一使用" right={<><ResourceTransferButton kind="signal" /><AiPageActions pageId="tsp.signals" /></>} />
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
         <div className="mx-auto max-w-6xl">
           <SignalsBody highlight={highlight} />

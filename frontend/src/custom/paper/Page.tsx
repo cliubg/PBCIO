@@ -27,6 +27,7 @@ import { cn } from '@/lib/cn'
 import { fmtPct, priceColorClass } from '@/lib/format'
 import { boardTag } from '@/components/stock-table/primitives'
 import { PageHeader } from '@/components/PageHeader'
+import { AiPageActions } from '@/custom/pbcio/AiPageActions'
 import { Modal } from '@/components/Modal'
 import { StrategyExecutionPanel } from './StrategyExecutionPanel'
 import { executionApi, executionListKey } from './executionClient'
@@ -1590,6 +1591,7 @@ function CompareView({ onCreateSingle }: { onCreateSingle: () => void }) {
               <RefreshCw className={cn('h-3 w-3', cmpQ.isFetching && 'animate-spin')} />
               刷新
             </button>
+            <AiPageActions pageId="tsp.paper" />
           </div>
         }
       />

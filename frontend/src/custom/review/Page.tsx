@@ -27,6 +27,7 @@ import { StockPreviewDialog } from '@/components/StockPreviewDialog'
 import { boardTag } from '@/components/stock-table/primitives'
 import { fmtBigNum } from '@/lib/format'
 import { PageHeader } from '@/components/PageHeader'
+import { AiPageActions } from '@/custom/pbcio/AiPageActions'
 import { MarkdownRenderer } from '@/components/financials/MarkdownRenderer'
 import { toast } from '@/components/Toast'
 import { usePreferences } from '@/lib/useSharedQueries'
@@ -315,6 +316,7 @@ export function ReviewPage() {
                 <><Sparkles className="h-3.5 w-3.5" />生成复盘</>
               )}
             </button>
+            <AiPageActions pageId="tsp.review" />
           </div>
         }
       />
