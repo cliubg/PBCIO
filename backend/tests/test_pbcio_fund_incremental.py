@@ -1,4 +1,6 @@
 import json
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -43,7 +45,21 @@ def read_watermark(service, params):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+# 水位推进的终点是收集当天；测试数据钉在 2026-12-10/11 两个工作日，
+# 必须把服务端的「今天」也钉在 2026-12-12（周六），否则工作日一过就会多排一天。
+FROZEN_TODAY = datetime(2026, 12, 12, 12, 0, tzinfo=ZoneInfo("Asia/Shanghai"))
+
+
+class FrozenDatetime(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        if tz is None:
+            return FROZEN_TODAY.replace(tzinfo=None)
+        return FROZEN_TODAY.astimezone(tz)
+
+
 def test_real_nav_plan_uses_watermark_and_absorbs_the_next_disclosure(tmp_path, monkeypatch):
+    monkeypatch.setattr(service_module, "datetime", FrozenDatetime)
     service = service_module.ResearchService(tmp_path)
     service.configure_source("tushare", {}, True)
     params = continuous_nav_plan(service)
