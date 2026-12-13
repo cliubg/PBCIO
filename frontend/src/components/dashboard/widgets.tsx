@@ -106,7 +106,8 @@ export function EmotionRadar({ radar, score }: { radar: OverviewMarket['radar'];
   const cy = size / 2
   const maxR = 78
   const color = scoreColorValue(score)
-  if (!radar.length) return <div className="flex h-52 items-center justify-center text-xs text-muted">暂无雷达数据</div>
+  // 空态（2026-12-13 定稿，task-61）：无数据整块隐藏，不显示占位文案（卡片壳由 registry 整卡隐藏）。
+  if (!radar.length) return null
   const points = radar.map((r, i) => {
     const angle = -Math.PI / 2 + i * 2 * Math.PI / radar.length
     const radius = maxR * Math.max(0, Math.min(100, r.value)) / 100
@@ -183,7 +184,7 @@ export function LadderMini({ limit, onStockClick, activeSymbol }: {
         <span className="text-muted">封板率</span>
         <span className="font-mono text-accent">{(limit.seal_rate ?? 0).toFixed(0)}%</span>
       </div>
-      {tiers.length === 0 && <div className="rounded border border-dashed border-border py-5 text-center text-xs text-muted">暂无 2 板以上</div>}
+      {/* 空态（2026-12-13 定稿，task-61）：无 2 板以上梯队时整块隐藏，不显示占位文案（保留封板率头部）。 */}
       {tiers.map(t => (
         <div key={t.boards} className="rounded bg-elevated/35 px-2 py-1.5">
           <div className="grid grid-cols-[42px_1fr_auto] items-center gap-2">
@@ -404,26 +405,29 @@ const _SEVERITY_BAR: Record<string, string> = {
   info: 'bg-accent/40', warn: 'bg-warning', critical: 'bg-danger',
 }
 
+/** 监控中心事件流查询（卡片壳与内容共享，react-query 同 key 去重）。
+ *  settled=true 且无事件 → 调用方整卡隐藏（2026-12-13 定稿，task-61）。 */
+export function useAlertEvents(): { events: AlertEvent[]; settled: boolean } {
+  const alerts = useQuery({
+    queryKey: QK.alerts(),
+    queryFn: () => api.alertsList({ days: 7, limit: 10 }),
+    refetchInterval: 10000,
+  })
+  return { events: alerts.data?.alerts ?? [], settled: !alerts.isLoading }
+}
+
 export function MonitorWidget({ onStockClick, activeSymbol, monitorHref }: {
   onStockClick: (event: AlertEvent, navList?: NavItem[]) => void
   activeSymbol?: string
   monitorHref?: string
 }) {
   const customNames = useCustomSignalNames()
-  const alerts = useQuery({
-    queryKey: QK.alerts(),
-    queryFn: () => api.alertsList({ days: 7, limit: 10 }),
-    refetchInterval: 10000,
-  })
-  const events: AlertEvent[] = alerts.data?.alerts ?? []
+  const { events } = useAlertEvents()
   // 板块告警进入监控中心，不参与个股切换。
   const alertNav = toNavItems(events.filter((ev): ev is AlertEvent & { symbol: string } => ev.source !== 'sector' && !!ev.symbol))
 
-  if (events.length === 0) {
-    return (
-      <div className="mt-1 py-6 text-center text-[11px] text-muted">暂无触发记录</div>
-    )
-  }
+  // 空态（2026-12-13 定稿，task-61）：无事件整块隐藏（整卡隐藏由 MonitorSection 判定）。
+  if (events.length === 0) return null
 
   return (
     <>

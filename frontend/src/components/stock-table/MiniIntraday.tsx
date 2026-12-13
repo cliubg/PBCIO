@@ -189,7 +189,7 @@ function AuctionOnly({ rows, prevClose, match, unmatched, width, height, auction
   // m/u 过滤落点 (rows 已由调用方以同一 filterAuctionPoints 过滤)
   const m = filterAuctionPoints(match)
   const u = filterAuctionPoints(unmatched)
-  // 竞价窄栏宽度 (与有分钟K时同档), 右侧留给"暂无分时"占位
+  // 竞价窄栏宽度 (与有分钟K时同档), 右侧连续竞价区无分钟数据时留白 (空态不显示占位文案, 2026-12-13 定稿)
   const paneGap = 4
   const auctionW = Math.max(24, Math.round((W - paneGap) * (AUCTION_WIDTH_RATIOS[auctionWidth] ?? AUCTION_WIDTH_RATIOS.standard)))
   const plotX0 = auctionW + paneGap
@@ -224,14 +224,7 @@ function AuctionOnly({ rows, prevClose, match, unmatched, width, height, auction
         fill="none" stroke={color} strokeWidth={1.1} strokeLinejoin="round" strokeLinecap="round"
       />
       <circle cx={xAtT(rows[rows.length - 1].t)} cy={y(last)} r={1.4} fill={color} />
-      {/* 右侧连续竞价区: 无分钟数据提示 (浅灰, 不抢视觉) */}
-      <text
-        x={plotX0 + (W - plotX0) / 2} y={H / 2}
-        textAnchor="middle" dominantBaseline="middle"
-        fill={LINE_PREV_CLOSE} fontSize={8} opacity={0.55}
-      >
-        暂无分时
-      </text>
+      {/* 右侧连续竞价区: 无分钟数据时整块留白, 不显示占位文案 (2026-12-13 定稿, task-61) */}
     </svg>
   )
 }

@@ -398,6 +398,10 @@ export function ExtDimensionAnalysis({
                   </div>
                 </div>
 
+                {/* 空态（2026-12-13 定稿，task-61）：空表整表区块隐藏 + 区块级一句；加载行（E3 豁免）仍在表内。 */}
+                {!rowsQuery.isLoading && tableRows.length === 0 ? (
+                  <p className="px-5 py-8 text-center text-xs text-muted">暂无明细数据</p>
+                ) : (
                 <div className="overflow-auto">
                   <table className="min-w-full text-left text-xs">
                     <thead className="bg-elevated/50 text-[11px] text-muted">
@@ -410,8 +414,6 @@ export function ExtDimensionAnalysis({
                     <tbody className="divide-y divide-border/70">
                       {rowsQuery.isLoading ? (
                         <tr><td className="px-4 py-8 text-center text-muted" colSpan={Math.max(displayColumns.length, 1)}>加载数据中…</td></tr>
-                      ) : tableRows.length === 0 ? (
-                        <tr><td className="px-4 py-8 text-center text-muted" colSpan={Math.max(displayColumns.length, 1)}>暂无明细数据</td></tr>
                       ) : tableRows.slice(0, 300).map((row, i) => (
                         <tr key={`${row.symbol ?? row.code ?? i}-${i}`} className="hover:bg-elevated/30">
                           {displayColumns.map(col => (
@@ -424,6 +426,7 @@ export function ExtDimensionAnalysis({
                     </tbody>
                   </table>
                 </div>
+                )}
 
                 {tableRows.length > 300 && (
                   <div className="border-t border-border px-4 py-2 text-center text-[11px] text-muted">仅展示前 300 条明细，共 {tableRows.length} 条</div>
