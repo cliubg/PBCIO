@@ -39,6 +39,7 @@ import { useAdjFactorSyncGate } from '@/components/AdjFactorSyncGate'
 import { formatScheduleDatePart, formatScheduleTimePart, isToday } from '@/lib/format'
 import { findDataSource } from '@/lib/dataSources'
 import { usePageContext } from '@/lib/researchContext'
+import { AiPageActions } from '@/custom/pbcio/AiPageActions'
 
 // 拆分出的子组件
 import { StatCard, type FieldTab, type CapLimitValue } from '@/components/data/StatCard'
@@ -710,6 +711,7 @@ export function Data() {
                 清除数据
               </button>
             </div>
+            <AiPageActions pageId="data.workspace" />
           </div>
         }
       />

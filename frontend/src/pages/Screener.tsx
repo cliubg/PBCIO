@@ -6,6 +6,7 @@ import { api, genRuleId, type ScreenerStrategy, type ScreenerResult, type KlineR
 import { useMinuteBatchQuery } from '@/lib/useMinuteBatchQuery'
 import { fetchDailyBatchChunked } from '@/lib/klineBatchChunked'
 import { L1MetricBand } from '@/custom/pbcio/L1MetricBand'
+import { AiPageActions } from '@/custom/pbcio/AiPageActions'
 import { collectionProfileMetrics, maxDrawdownAvg, momentum60Avg, position52wAvg } from '@/custom/pbcio/CollectionL1Band'
 import { DEFAULT_STRATEGY_NOTIFY_EVENTS } from '@/lib/strategyMonitorEvents'
 import { toast } from '@/components/Toast'
@@ -1139,6 +1140,7 @@ export function Screener() {
                 <SlidersHorizontal className="h-3.5 w-3.5" />
               </button>
             </div>
+            <AiPageActions pageId="research.screener" />
           </div>
         }
       />

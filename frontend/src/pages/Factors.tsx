@@ -16,6 +16,7 @@ import { FactorEditor } from './factors/FactorEditor'
 import { FactorLibrary } from './factors/FactorLibrary'
 import { ResearchCandidatesDialog } from './backtest/ResearchCandidatesDialog'
 import { usePageContext } from '@/lib/researchContext'
+import { AiPageActions } from '@/custom/pbcio/AiPageActions'
 
 type Tab = 'discover' | 'create' | 'library'
 type CreateMode = 'editor' | 'composite'
@@ -116,6 +117,7 @@ export function Factors() {
               </div>
             </nav>
             <ResourceTransferButton kind="factor" className="h-8 w-8" />
+            <AiPageActions pageId="research.factors" />
           </div>
         )}
       />
