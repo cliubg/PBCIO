@@ -5,8 +5,8 @@ import json
 
 from app.custom.pbcio.service import get_service
 from app.custom.pbcio.source_catalog import FX_SERIES_CATALOG, ResearchSourceCatalog
-from app.data_providers.pbcio import create_provider
 from app.data_providers.pbcio.chinamoney import FX_SERIES
+from app.data_providers.pbcio.eastmoney import EASTMONEY_SERIES
 from app.data_providers.pbcio.macro import FRED_SERIES
 from app.data_providers.pbcio.market import yahoo_symbol
 from app.extensions import BACKEND_EXTENSION_API_VERSION, DataSourceCatalogContext
@@ -59,7 +59,7 @@ def test_fx_catalog_returns_four_series_with_required_fields(tmp_path):
         assert entry['quote_direction'], symbol
         assert entry['unit'], symbol
         assert entry['quote_identity'], symbol
-        assert entry['source'] in {'fed_h10', 'chinamoney', 'yahoo'}, symbol
+        assert entry['source'] in {'fed_h10', 'chinamoney', 'eastmoney'}, symbol
         assert entry['source_display_name'], symbol
         assert 'latest_observation_date' in entry, symbol
         assert 'coverage' in entry, symbol
@@ -72,8 +72,9 @@ def test_fx_catalog_returns_four_series_with_required_fields(tmp_path):
     assert entries['DEXCHUS']['source'] == 'fed_h10'
     assert entries['DEXCHUS']['source_display_name'] == '美联储 H.10'
     assert entries['CFETS_USDCNY.CN']['source_display_name'] == '中国货币网'
-    assert entries['DXY']['source'] == 'yahoo'
-    assert entries['DXY']['source_display_name'] == 'Yahoo'
+    # task-72：DXY 由东财提供（yahoo 403 地域封锁后切换）
+    assert entries['DXY']['source'] == 'eastmoney'
+    assert entries['DXY']['source_display_name'] == '东方财富公开数据'
     # 既有非外汇目录登记不受影响
     eia = next(source for source in sources if source['source_name'] == 'eia')
     assert [row['symbol'] for row in eia['dataset_choices']['series']] == [
@@ -127,7 +128,8 @@ def test_fx_catalog_missing_entitlement_is_explicit_fail(tmp_path):
         'status': 'failed', 'error_category': 'permission',
         'error': 'CFETS 历史接口拒绝访问，需核对书面许可',
     })
-    service._source_health('yahoo', 'series', {
+    # task-72：DXY 归属 eastmoney，回执写到东财名下
+    service._source_health('eastmoney', 'series', {
         'status': 'failed', 'error_category': 'quota', 'error': '行情配额用尽',
     })
     entries = _fx_entries(_catalog(tmp_path))
@@ -180,8 +182,46 @@ def test_fx_catalog_metadata_matches_provider_declarations(tmp_path):
         details = FX_SERIES[symbol]
         assert entries[symbol]['frequency'] == details[2]
         assert entries[symbol]['unit'] == details[3]
-    rows = create_provider('yahoo', {'min_interval': 0}).fetch('catalog').rows
-    dxy = next(row for row in rows if row['symbol'] == 'DXY')
-    assert entries['DXY']['unit'] == dxy['unit']
-    assert entries['DXY']['frequency'] == dxy['frequency']
+    # task-72：DXY 与东财 provider 的 EASTMONEY_SERIES 声明逐字段一致
+    assert entries['DXY']['unit'] == EASTMONEY_SERIES['DXY']['unit']
+    assert entries['DXY']['frequency'] == EASTMONEY_SERIES['DXY']['frequency']
+    # yahoo 的 DXY 映射仍保留（存量 series 数据可回溯）
     assert yahoo_symbol('DXY') == 'DX-Y.NYB'
+
+
+def test_eastmoney_dxy_series_plan_defaults(tmp_path):
+    # task-72：DXY 的东财序列计划由服务端默认合并注入（仿商品序列计划模式）
+    service = get_service(tmp_path)
+
+    def dxy_plans():
+        return {
+            plan['id']: plan
+            for plan in service.effective_schedules()
+            if plan['request'].get('dataset') == 'series'
+            and plan['request'].get('params', {}).get('symbol') == 'DXY'
+        }
+
+    # 来源尚未配置时不注入计划。
+    assert dxy_plans() == {}
+
+    service.configure_source('eastmoney', {}, True)
+    plans = dxy_plans()
+    assert set(plans) == {'eastmoney-series-DXY'}
+    plan = plans['eastmoney-series-DXY']
+    assert plan['enabled'] is True
+    assert plan['interval_minutes'] == 1440
+    assert plan['request'] == {
+        'source': 'eastmoney',
+        'dataset': 'series',
+        'params': {'symbol': 'DXY'},
+    }
+
+    # 源停用 → 计划停用不消失
+    service.configure_source('eastmoney', {}, False)
+    plans = dxy_plans()
+    assert plans['eastmoney-series-DXY']['enabled'] is False
+
+    # 计划写回配置后不重复注入（existing 集合去重）
+    service.configure_source('eastmoney', {}, True)
+    service.set_schedules(list(service.effective_schedules()))
+    assert set(dxy_plans()) == {'eastmoney-series-DXY'}
