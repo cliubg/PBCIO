@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api } from '@/lib/api'
 import type { PortfolioOptimizeResult } from '@/lib/pbcioTypes'
+import { getResearchContext, setResearchContext } from '@/lib/researchContext'
 import { Optimize } from './Optimize'
 
 const POOL = [
@@ -100,6 +101,18 @@ async function renderPool() {
   await render()
   await until(() => host.querySelectorAll('button[aria-pressed]').length > 0, '标的池 chips')
 }
+
+it('task-51: 页面注册 research.optimize 上下文且 action_ids 为空', async () => {
+  setResearchContext(null)
+  await render()
+  expect(getResearchContext()).toMatchObject({
+    page: '策略研究 / 组合优化',
+    page_id: 'research.optimize',
+    action_ids: [],
+    domain: '策略研究',
+    dataset: 'daily',
+  })
+})
 
 it('标的池渲染 20 个逐代码 chips 且可多选', async () => {
   await renderPool()

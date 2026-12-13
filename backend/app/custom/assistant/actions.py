@@ -352,6 +352,9 @@ PAGE_ACTION_ALLOWLIST: dict[str, frozenset[str]] = {
     "research.watchlist": frozenset(),
     "research.screener": frozenset(),
     "research.factors": frozenset(),
+    # task-51 — 组合优化页只读注册: POST /portfolio/optimize 为幂等计算端点,
+    # 现无动作 spec/工具(登记模式之外) → action_ids 维持 [], 注册空集走正常解析。
+    "research.optimize": frozenset(),
     "strategy.backtest": frozenset({"run_backtest"}),
     "branding.workspace": frozenset(),
     "dev.workspace": frozenset(),

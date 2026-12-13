@@ -178,6 +178,7 @@ def suggestions_for_context(
     period = f"{start_date} 至 {end_date}" if start_date and end_date else ""
     object_text = symbol or "当前页面选中的对象"
     page_key = page.casefold()
+    page_id = str(context.get("page_id") or "")
     items: list[dict[str, Any]] = []
 
     def add(
@@ -230,6 +231,16 @@ def suggestions_for_context(
             add("strategy-history", "检查策略历史", "请读取当前策略的真实历史，说明收益、回撤、HALT 和失败记录，并列出证据日期。")
         else:
             add("page-analysis", "分析当前内容", f"请基于当前页面“{page}”的对象、条件和数据做分析，先给结论，再列来源、日期、缺口和下一步。")
+
+    if page_id == "research.optimize":
+        # task-51 — 组合优化页专属建议(label 随接口下发, 前端不硬编码):
+        # 权重分配 / 前沿方案对比 / 约束稳健性 / 输入数据检查; 本页专属
+        # 覆盖泛化建议后直接截断, 不再叠加 page-analysis 等重复项。
+        add("optimize-weights", "解释当前权重分配", "请解释组合优化当前的权重分配：各标的的权重依据与主要驱动因素，说明标的池、窗口与权重上下限如何塑造结果，先给结论再列数据与区间。")
+        add("optimize-frontier", "对比最优夏普与最小波动", "请对比最优夏普与最小波动方案在收益、波动、回撤与换手上的差异，说明各自适用场景，并标注计算窗口与数据来源。")
+        add("optimize-constraints", "评估约束与稳健性", "请评估当前约束与参数（标的池、窗口、无风险利率、权重上下限）对结果的影响，指出换手与对输入扰动的稳健性风险。")
+        add("optimize-data", "检查输入数据质量", "请核对优化输入的行情区间、标的覆盖与缺失值处理，指出缺数或数据落后对权重结论的影响，列出来源与截止日。")
+        return items[:6]
 
     known_asset = False
     if asset_type:
