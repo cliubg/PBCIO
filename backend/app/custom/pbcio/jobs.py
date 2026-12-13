@@ -21,6 +21,10 @@ from .store import now_iso, read_json, write_json
 
 logger = logging.getLogger(__name__)
 _ACTIVE = {"queued", "running"}
+# 瞬断类失败（network/timeout/…）的重试上限：30/60/120/240/480/960s 六档退避
+# 合计 1830s ≈ 30 分钟。旧值 3（≈2 分钟窗口）在 2026-12-12/13 的多源网络
+# 瞬断（实测分别持续 107s 与 16min）中三次尝试会全部落在故障窗内而失败。
+_MAX_TRANSIENT_ATTEMPTS = 7
 
 
 @dataclass(frozen=True)
@@ -270,14 +274,17 @@ class ResearchJobs:
         except Exception as exc:  # noqa: BLE001 -- persist every job failure without logging credential-bearing URLs
             from app.data_providers.pbcio import SourceError
 
-            logger.error("PBCIO 数据任务失败 (%s)", type(exc).__name__)
+            # SourceError 的文案由本仓库各数据源生成、不含 URL，可安全入日志；
+            # 其余异常只记类型，遵守上方不落凭据 URL 的约束。
+            detail = f": {str(exc)[:300]}" if isinstance(exc, SourceError) else ""
+            logger.error("PBCIO 数据任务失败 (%s)%s", type(exc).__name__, detail)
             message = str(exc)[:500] if isinstance(exc, (SourceError, ValueError)) else f"数据任务失败 ({type(exc).__name__})"
             job.update(status="failed", error=message, error_type=type(exc).__name__)
             if isinstance(exc, SourceError):
                 job["error_category"] = exc.category
                 if exc.details:
                     job["result"] = {"source": job["request"].get("source"), "dataset": job["request"].get("dataset"), "metadata": exc.details}
-                if exc.category in {"network", "timeout", "rate_limit", "http", "upstream", "transport"} and job["attempts"] < 3:
+                if exc.category in {"network", "timeout", "rate_limit", "http", "upstream", "transport"} and job["attempts"] < _MAX_TRANSIENT_ATTEMPTS:
                     delay = max(30 * 2 ** (job["attempts"] - 1), min(float(exc.retry_after or 0), 3600))
                     job.update(status="queued", retry_at=(datetime.now(UTC) + timedelta(seconds=delay)).isoformat())
         job["finished_at"] = now_iso()
