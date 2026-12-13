@@ -2954,6 +2954,16 @@ export const api = {
     ),
   pbcioIndexRiskMatrix: () =>
     request<import('./pbcioTypes').IndexRiskMatrix>('/api/custom/pbcio/index-risk-matrix'),
+  pbcioPortfolioSymbols: (source = 'tushare') =>
+    request<import('./pbcioTypes').PortfolioSymbols>(
+      '/api/custom/pbcio/portfolio/symbols?' + new URLSearchParams({ source }),
+    ),
+  pbcioPortfolioOptimize: (payload: import('./pbcioTypes').PortfolioOptimizePayload) =>
+    request<import('./pbcioTypes').PortfolioOptimizeResult>('/api/custom/pbcio/portfolio/optimize', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      quiet: true,
+    }),
   pbcioIndexMarketEnvironment: (
     benchmarks?: string[],
     bondMarkets?: Array<'CN' | 'US'>,

@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from app.api.auth import require_management
 from app.data_providers.pbcio_demo.schema import DemoSampleError
 
-from .opt_api import PortfolioOptimizeRequest, optimize_portfolio
+from .opt_api import PortfolioOptimizeRequest, optimize_portfolio, portfolio_symbols
 from .service import get_service
 from .store import read_json
 
@@ -413,6 +413,12 @@ def compare(request: Request, body: ComparisonRequest):
 def portfolio_optimize(request: Request, body: PortfolioOptimizeRequest):
     """组合优化（task-30）：数据不足/约束不可行 → available=false（200）。"""
     return optimize_portfolio(_service(request).store, body)
+
+
+@router.get("/portfolio/symbols")
+def portfolio_symbols_route(request: Request, source: str = "tushare"):
+    """组合优化标的池（task-42）：manifest 派生、只读。"""
+    return portfolio_symbols(_service(request).store, source)
 
 
 @router.get("/credit-spread")

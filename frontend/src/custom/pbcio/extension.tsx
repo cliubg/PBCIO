@@ -1,5 +1,5 @@
 import { lazy } from 'react'
-import { BarChart3, Landmark, Coins, ArrowLeftRight, Layers, Workflow, Activity, Database, History, Cable, FlaskConical } from 'lucide-react'
+import { BarChart3, Landmark, Coins, ArrowLeftRight, Layers, Workflow, Activity, Database, History, Cable, FlaskConical, Target } from 'lucide-react'
 import type { FrontendExtension } from '@/extensions/types'
 
 const Stocks = lazy(() => import('./Stocks').then(module => ({ default: module.Stocks })))
@@ -14,6 +14,7 @@ const Tasks = lazy(() => import('./Data').then(module => ({ default: module.Task
 const SampleData = lazy(() => import('./SampleData').then(module => ({ default: module.SampleData })))
 const SourceDetail = lazy(() => import('./SourceDetail').then(module => ({ default: module.SourceDetail })))
 const NativeResearchSourceDetail = lazy(() => import('./SourceDetail').then(module => ({ default: module.NativeResearchSourceDetail })))
+const Optimize = lazy(() => import('./Optimize').then(module => ({ default: module.Optimize })))
 
 const extension: FrontendExtension = {
   id: 'pbcio.research',
@@ -26,6 +27,7 @@ const extension: FrontendExtension = {
     { id: 'commodities', path: '/research/commodities', component: Assets },
     { id: 'funds', path: '/research/funds', component: Funds },
     { id: 'strategies', path: '/research/strategies', component: Strategies },
+    { id: 'optimize', path: '/research/optimize', component: Optimize },
     { id: 'tracking', path: '/research/tracking', component: Tracking },
     { id: 'sources', path: '/research/sources', component: Sources },
     { id: 'coverage', path: '/research/coverage', component: Coverage },
@@ -39,6 +41,7 @@ const extension: FrontendExtension = {
     { id: 'commodities', routeId: 'commodities', label: '商品', icon: Coins },
     { id: 'funds', routeId: 'funds', label: '公募基金', icon: Layers },
     { id: 'strategies', routeId: 'strategies', label: '策略库', icon: Workflow },
+    { id: 'optimize', routeId: 'optimize', label: '组合优化', icon: Target },
     { id: 'tracking', routeId: 'tracking', label: '跟踪监控', icon: Activity },
     { id: 'sources', routeId: 'sources', label: '数据源', icon: Cable },
     { id: 'coverage', routeId: 'coverage', label: '数据覆盖', icon: Database },

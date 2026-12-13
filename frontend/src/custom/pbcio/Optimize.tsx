@@ -1,0 +1,388 @@
+// 组合优化（task-42）：POST /api/custom/pbcio/portfolio/optimize 只读求解。
+// 空态按 ux-visual/optimize-plan.md §6：available=false → 结果区（四卡/前沿/权重）
+// 整块隐藏、原位只留一行 reason（原文直出）；结构性错误 422 → 配置区下 error 行。
+// 页面零假数据：四卡/图表/权重全部取自本次 API 响应，标的池来自 GET /portfolio/symbols。
+
+import { useState, type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { api } from '@/lib/api'
+import type { PortfolioFrontierPoint, PortfolioOptimizePayload, PortfolioOptimizeResult } from '@/lib/pbcioTypes'
+import { ActionableError, Button, Notice, ResearchHeader, inputClass } from './ui'
+
+const WINDOWS = [
+  { days: 250, label: '近 1 年（250 日）' },
+  { days: 1095, label: '近 3 年（1095 日）' },
+  { days: 1825, label: '近 5 年（1825 日）' },
+]
+
+const pct = (value: number) => (value * 100).toFixed(2) + '%'
+const fixed = (value: number) => value.toFixed(2)
+
+function frontierRange(points: PortfolioFrontierPoint[]) {
+  const vols = points.map(point => point.volatility)
+  const rets = points.map(point => point.return)
+  return {
+    volMin: Math.min(...vols),
+    volMax: Math.max(...vols),
+    retMin: Math.min(...rets),
+    retMax: Math.max(...rets),
+  }
+}
+
+function FrontierSpark({ frontier }: { frontier: PortfolioFrontierPoint[] }) {
+  if (frontier.length < 2) return null
+  const range = frontierRange(frontier)
+  const spanV = range.volMax - range.volMin || 1
+  const spanR = range.retMax - range.retMin || 1
+  const points = frontier
+    .map(point => ((point.volatility - range.volMin) / spanV) * 100 + ',' + (100 - ((point.return - range.retMin) / spanR) * 100))
+    .join(' ')
+  return (
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-8 w-full" aria-hidden="true">
+      <polyline points={points} fill="none" stroke="#3B82F6" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+function FrontierChart({ frontier }: { frontier: PortfolioFrontierPoint[] }) {
+  const range = frontierRange(frontier)
+  const width = 760
+  const height = 212
+  const padLeft = 52
+  const padRight = 16
+  const padTop = 18
+  const padBottom = 30
+  const spanV = range.volMax - range.volMin || 1
+  const spanR = range.retMax - range.retMin || 1
+  const x = (volatility: number) => padLeft + ((volatility - range.volMin) / spanV) * (width - padLeft - padRight)
+  const y = (ret: number) => height - padBottom - ((ret - range.retMin) / spanR) * (height - padTop - padBottom)
+  const line = frontier.map(point => x(point.volatility).toFixed(1) + ',' + y(point.return).toFixed(1)).join(' ')
+  const best = frontier.reduce((a, b) => (b.sharpe > a.sharpe ? b : a), frontier[0])
+  const leanest = frontier.reduce((a, b) => (b.volatility < a.volatility ? b : a), frontier[0])
+  const xTicks = [0, 1, 2, 3].map(i => range.volMin + (spanV * i) / 3)
+  const yTicks = [0, 1, 2, 3].map(i => range.retMin + (spanR * i) / 3)
+  return (
+    <svg viewBox={'0 0 ' + width + ' ' + height} className="h-auto w-full" role="img" aria-label="有效前沿：年化波动与年化收益散点折线">
+      {xTicks.map((tick, i) => (
+        <g key={'x' + i}>
+          <line x1={x(tick)} y1={padTop} x2={x(tick)} y2={height - padBottom} stroke="currentColor" strokeOpacity="0.12" />
+          <text x={x(tick)} y={height - padBottom + 16} textAnchor="middle" fontSize="11" fill="currentColor" fillOpacity="0.6">{pct(tick)}</text>
+        </g>
+      ))}
+      {yTicks.map((tick, i) => (
+        <g key={'y' + i}>
+          <line x1={padLeft} y1={y(tick)} x2={width - padRight} y2={y(tick)} stroke="currentColor" strokeOpacity="0.12" />
+          <text x={padLeft - 6} y={y(tick) + 4} textAnchor="end" fontSize="11" fill="currentColor" fillOpacity="0.6">{pct(tick)}</text>
+        </g>
+      ))}
+      <polyline points={line} fill="none" stroke="#3B82F6" strokeWidth="2" />
+      <circle cx={x(best.volatility)} cy={y(best.return)} r="4" fill="#3B82F6" />
+      <text x={x(best.volatility) + 8} y={y(best.return) - 6} fontSize="11" fill="#3B82F6">{'最优夏普 ' + fixed(best.sharpe)}</text>
+      <circle cx={x(leanest.volatility)} cy={y(leanest.return)} r="4" fill="#94A3B8" />
+      <text x={x(leanest.volatility) + 8} y={y(leanest.return) + 16} fontSize="11" fill="currentColor" fillOpacity="0.7">{'最小波动 ' + pct(leanest.volatility)}</text>
+    </svg>
+  )
+}
+
+function ResultCard({ label, badge, value, unit, subs, note, spark }: {
+  label: string
+  badge?: string
+  value: string
+  unit?: string
+  subs: string[]
+  note?: string
+  spark?: ReactNode
+}) {
+  return (
+    <article className="space-y-2 rounded-lg border border-border p-4" aria-label={label}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs text-secondary">{label}</span>
+        {badge && <span className="rounded border border-border px-1.5 py-0.5 text-[11px] text-secondary">{badge}</span>}
+      </div>
+      <div className="flex items-baseline gap-1">
+        <span className="text-2xl font-semibold tabular-nums">{value}</span>
+        {unit && <span className="text-xs text-secondary">{unit}</span>}
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-secondary">
+        {subs.map(item => <span key={item}>{item}</span>)}
+      </div>
+      {spark}
+      {note && <p className="text-[11px] text-secondary">{note}</p>}
+    </article>
+  )
+}
+
+export function Optimize() {
+  const symbolsQuery = useQuery({
+    queryKey: ['pbcio', 'portfolio-symbols'],
+    queryFn: () => api.pbcioPortfolioSymbols(),
+    staleTime: 300_000,
+  })
+  const pool = symbolsQuery.data?.symbols ?? []
+  const [selected, setSelected] = useState<string[]>([])
+  const [method, setMethod] = useState<'max-sharpe' | 'frontier'>('max-sharpe')
+  const [mode, setMode] = useState<'max-sharpe' | 'min-vol'>('max-sharpe')
+  const [windowDays, setWindowDays] = useState(1095)
+  const [riskFreePct, setRiskFreePct] = useState('4.50')
+  const [result, setResult] = useState<PortfolioOptimizeResult | null>(null)
+  const [runError, setRunError] = useState<unknown>(null)
+  const [running, setRunning] = useState(false)
+
+  const toggleSymbol = (symbol: string) => {
+    setSelected(previous => (previous.includes(symbol) ? previous.filter(item => item !== symbol) : [...previous, symbol]))
+  }
+
+  const run = async () => {
+    setRunning(true)
+    setRunError(null)
+    const payload: PortfolioOptimizePayload = {
+      assets: selected,
+      method,
+      mode: method === 'frontier' ? mode : 'max-sharpe',
+      window_days: windowDays,
+      risk_free_rate: (Number(riskFreePct) || 0) / 100,
+    }
+    try {
+      setResult(await api.pbcioPortfolioOptimize(payload))
+    } catch (error) {
+      setResult(null)
+      setRunError(error)
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  const exportWeights = () => {
+    const weights = result?.selected?.weights
+    if (!weights) return
+    const rows = Object.entries(weights).sort((a, b) => b[1] - a[1])
+    const csv = ['标的,权重'].concat(rows.map(row => row[0] + ',' + row[1].toFixed(6))).join('\n')
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'portfolio-weights.csv'
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const available = Boolean(result?.available)
+  const frontier = result?.frontier ?? []
+  const weightEntries = result?.selected ? Object.entries(result.selected.weights).sort((a, b) => b[1] - a[1]) : []
+  const weightSum = weightEntries.reduce((total, row) => total + row[1], 0)
+  const observations = result?.asset_stats ? Object.values(result.asset_stats)[0]?.observations : undefined
+
+  return (
+    <>
+      <ResearchHeader
+        title="组合优化"
+        path="策略研究 / 组合优化"
+        context={{ page_id: 'research.optimize', action_ids: [], domain: '策略研究', dataset: 'daily' }}
+      />
+      <div className="pbcio-body space-y-5">
+        <section className="space-y-3 rounded-lg border border-border p-4" aria-label="优化配置">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-medium">优化配置</h2>
+            <span className="text-xs text-secondary">POST /api/custom/pbcio/portfolio/optimize · assets 2-50 · window 90-3650 · rf 默认 4.50%</span>
+          </div>
+          <Notice error={symbolsQuery.error} loading={symbolsQuery.isLoading} />
+          {pool.length > 0 && (
+            <div className="space-y-3">
+              <div>
+                <div className="mb-1.5 text-xs text-secondary">标的池（{pool.length} 个 · 已选 {selected.length}）</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {pool.map(symbol => {
+                    const on = selected.includes(symbol)
+                    return (
+                      <button
+                        key={symbol}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => toggleSymbol(symbol)}
+                        className={
+                          'rounded-md border px-2 py-1 text-xs tabular-nums transition-colors ' +
+                          (on ? 'border-accent bg-accent/10 text-accent' : 'border-border text-secondary hover:border-accent hover:text-accent')
+                        }
+                      >
+                        {symbol}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-end gap-4">
+                <label className="text-sm">
+                  方法
+                  <select
+                    aria-label="优化方法"
+                    value={method}
+                    className={inputClass + ' ml-2'}
+                    onChange={event => setMethod(event.target.value as 'max-sharpe' | 'frontier')}
+                  >
+                    <option value="max-sharpe">max-sharpe 最大夏普</option>
+                    <option value="frontier">frontier 前沿点</option>
+                  </select>
+                </label>
+                <fieldset aria-label="模式" disabled={method !== 'frontier'} className="flex items-center gap-3 text-sm">
+                  <span className="text-xs text-secondary">模式（frontier 生效）</span>
+                  <label className="flex items-center gap-1">
+                    <input type="radio" name="optimize-mode" value="max-sharpe" checked={mode === 'max-sharpe'} onChange={() => setMode('max-sharpe')} />
+                    max-sharpe
+                  </label>
+                  <label className="flex items-center gap-1">
+                    <input type="radio" name="optimize-mode" value="min-vol" checked={mode === 'min-vol'} onChange={() => setMode('min-vol')} />
+                    min-vol
+                  </label>
+                </fieldset>
+                <label className="text-sm">
+                  窗口
+                  <select
+                    aria-label="优化窗口"
+                    value={windowDays}
+                    className={inputClass + ' ml-2'}
+                    onChange={event => setWindowDays(Number(event.target.value))}
+                  >
+                    {WINDOWS.map(item => <option key={item.days} value={item.days}>{item.label}</option>)}
+                  </select>
+                </label>
+                <label className="text-sm">
+                  无风险利率 %
+                  <input
+                    aria-label="无风险利率百分比"
+                    type="number"
+                    min={-5}
+                    max={20}
+                    step={0.1}
+                    value={riskFreePct}
+                    className={inputClass + ' ml-2 w-24'}
+                    onChange={event => setRiskFreePct(event.target.value)}
+                  />
+                </label>
+                <Button onClick={() => void run()} disabled={running || selected.length < 2}>
+                  {running ? '运行中…' : '运行优化'}
+                </Button>
+              </div>
+              <p className="text-xs text-secondary">
+                至少选择 2 个标的才可运行；method=max-sharpe 时模式固定为 max-sharpe；数据不足或标的不在池 → available=false + reason（结构性错误才 422）。
+              </p>
+            </div>
+          )}
+        </section>
+
+        {runError !== null && (
+          <ActionableError
+            title="组合优化请求未通过校验"
+            action="请检查入参（标的 2-50、窗口 90-3650、权重 0-1、rf -5%~20%）后重试。"
+            error={runError}
+          />
+        )}
+
+        {result && !result.available && (
+          <p className="rounded-lg border border-border p-3 text-sm text-secondary" role="status">{result.reason}</p>
+        )}
+
+        {available && result && (
+          <>
+            <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="结果概览">
+              <ResultCard
+                label="最优夏普"
+                badge="max-sharpe 点"
+                value={fixed(result.max_sharpe?.sharpe ?? 0)}
+                unit="夏普比"
+                subs={['年化收益 ' + pct(result.max_sharpe?.annual_return ?? 0), '年化波动 ' + pct(result.max_sharpe?.volatility ?? 0)]}
+                spark={<FrontierSpark frontier={frontier} />}
+              />
+              <ResultCard
+                label="最小波动"
+                badge="min-vol 对照点"
+                value={pct(result.min_vol?.volatility ?? 0)}
+                unit="年化波动"
+                subs={['年化收益 ' + pct(result.min_vol?.annual_return ?? 0), '夏普 ' + fixed(result.min_vol?.sharpe ?? 0)]}
+                spark={<FrontierSpark frontier={frontier} />}
+              />
+              <ResultCard
+                label="有效前沿"
+                badge={result.params.window_days + ' 日窗口'}
+                value={String(frontier.length)}
+                unit="个前沿点"
+                subs={
+                  frontier.length
+                    ? [
+                        '波动 ' + pct(frontierRange(frontier).volMin) + '–' + pct(frontierRange(frontier).volMax),
+                        '收益 ' + pct(frontierRange(frontier).retMin) + '–' + pct(frontierRange(frontier).retMax),
+                      ]
+                    : []
+                }
+              />
+              <ResultCard
+                label="标的池"
+                badge={'已选 ' + selected.length}
+                value={String(pool.length)}
+                unit="个可选标的"
+                subs={['观察日 ' + (observations ?? '—'), '方法 ' + result.params.method]}
+                note="daily[tushare] · manifest 派生"
+              />
+            </section>
+
+            {frontier.length > 0 && (
+              <section className="space-y-3 rounded-lg border border-border p-4" aria-label="有效前沿">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-medium">有效前沿 · 年化波动 vs 年化收益</h2>
+                  <div className="flex flex-wrap gap-1.5 text-xs text-secondary">
+                    <span className="rounded border border-border px-1.5 py-0.5">{result.params.method}</span>
+                    <span className="rounded border border-border px-1.5 py-0.5">mode {result.params.mode}</span>
+                    <span className="rounded border border-border px-1.5 py-0.5">窗口 {result.params.window_days} 日</span>
+                    <span className="rounded border border-border px-1.5 py-0.5">rf {pct(result.params.risk_free_rate)}</span>
+                  </div>
+                </div>
+                <FrontierChart frontier={frontier} />
+                <p className="text-xs text-secondary">{result.note}</p>
+              </section>
+            )}
+
+            <section className="space-y-3 rounded-lg border border-border p-4" aria-label="权重分配">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-medium">权重分配</h2>
+                <div className="flex flex-wrap gap-1.5 text-xs text-secondary">
+                  <span className="rounded border border-border px-1.5 py-0.5">权重和=1 · 不允许做空</span>
+                  <span className="rounded border border-border px-1.5 py-0.5">selected：{result.params.mode} 点</span>
+                </div>
+              </div>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs text-secondary">
+                    <th className="py-1 font-normal">标的</th>
+                    <th className="py-1 text-right font-normal">权重</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {weightEntries.map(([symbol, weight]) => (
+                    <tr key={symbol} className="border-t border-border/60">
+                      <td className="py-1.5 font-medium tabular-nums">{symbol}</td>
+                      <td className="py-1.5 text-right tabular-nums">{pct(weight)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t border-border font-medium">
+                    <td className="py-1.5">合计</td>
+                    <td className="py-1.5 text-right tabular-nums">{pct(weightSum)}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </section>
+
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4" aria-label="来源与覆盖">
+              <div className="space-y-1 text-xs text-secondary">
+                <p className="text-sm font-medium text-foreground">来源与覆盖</p>
+                <p>{result.note}</p>
+                <p>标的池 {pool.length} 个标的，manifest 派生（daily[tushare]）；窗口 {result.params.start} → {result.params.end}。</p>
+              </div>
+              <Button onClick={exportWeights} disabled={!result.selected}>导出权重 CSV</Button>
+            </section>
+          </>
+        )}
+      </div>
+    </>
+  )
+}

@@ -59,6 +59,17 @@ def optimize(client: TestClient, payload: dict) -> dict:
 # ---------------------------------------------------------------------------
 
 
+def test_portfolio_symbols_derived_from_manifest(tmp_path, monkeypatch):
+    """GET /portfolio/symbols 按 source 返回 manifest 派生池（task-42，无硬编码）。"""
+    client = make_client(monkeypatch, service_for(tmp_path))
+    data = client.get("/api/custom/pbcio/portfolio/symbols").json()
+    assert data == {"source": "tushare", "symbols": sorted(SYMBOLS)}
+    other = client.get(
+        "/api/custom/pbcio/portfolio/symbols", params={"source": "yahoo"}
+    ).json()
+    assert other == {"source": "yahoo", "symbols": []}
+
+
 def test_max_sharpe_available_with_normalized_weights(tmp_path, monkeypatch):
     client = make_client(monkeypatch, service_for(tmp_path))
     data = optimize(client, {"assets": SYMBOLS, "method": "max-sharpe"})

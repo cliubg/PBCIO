@@ -197,6 +197,11 @@ def _bounds_violation(weights: dict, payload: PortfolioOptimizeRequest) -> str |
     return None
 
 
+def portfolio_symbols(store, source: str = "tushare") -> dict:
+    """标的池清单（task-42）：manifest 派生、只读，供前端渲染可选 chips。"""
+    return {"source": source, "symbols": available_symbols(store, source=source)}
+
+
 def optimize_portfolio(store, payload: PortfolioOptimizeRequest) -> dict:
     """执行组合优化：数据不足或约束不可行 → available=false（HTTP 200）。"""
     params: dict = {

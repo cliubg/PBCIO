@@ -888,3 +888,59 @@ export interface IndexErpBand {
   }
   generation?: number
 }
+
+// task-42 组合优化（POST /api/custom/pbcio/portfolio/optimize）
+export interface PortfolioSymbols {
+  source: string
+  symbols: string[]
+}
+
+export interface PortfolioOptimizePayload {
+  assets: string[]
+  method: 'max-sharpe' | 'frontier'
+  mode?: 'max-sharpe' | 'min-vol'
+  window_days?: number
+  source?: string
+  risk_free_rate?: number
+  constraints?: { weight_min?: number; weight_max?: number } | null
+}
+
+export interface PortfolioAllocation {
+  weights: Record<string, number>
+  annual_return: number
+  volatility: number
+  sharpe: number
+  cvar?: number
+  var?: number
+  risk_contributions?: Record<string, number>
+}
+
+export interface PortfolioFrontierPoint {
+  return: number
+  volatility: number
+  sharpe: number
+  [symbol: string]: number
+}
+
+export interface PortfolioOptimizeResult {
+  available: boolean
+  reason: string | null
+  params: {
+    assets: string[]
+    method: string
+    mode: string
+    window_days: number
+    source: string
+    risk_free_rate: number
+    cvar_confidence: number
+    constraints: Record<string, unknown> | null
+    start: string
+    end: string
+  }
+  selected: PortfolioAllocation | null
+  max_sharpe: PortfolioAllocation | null
+  min_vol: PortfolioAllocation | null
+  frontier: PortfolioFrontierPoint[] | null
+  asset_stats: Record<string, { observations: number; first_date: string; last_date: string }> | null
+  note: string | null
+}
