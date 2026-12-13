@@ -194,8 +194,8 @@ export function Optimize() {
               </p>
               <p className="text-secondary">
                 {tab === 'single'
-                  ? '新增 双模式 Tab + ①参数空间配置 ②结果排名 ③best 曲线 ④过拟合警示（7 码） · POST /single/optimize（task-71 在建 · 对齐 §2.2） · available=false → ②③④隐藏只留原因行 · 不含 AI 簇/数据管理挂点'
-                  : '新增 双模式 Tab 壳；③散点层与⑤情景对比为新增但后置（P3a/P3b 未上线 → 面板隐藏不开空壳） · v1 四段沿用（配置/四卡/前沿/权重） · 对齐 §3 · 不含 AI 簇/数据管理挂点'}
+                  ? '新增 双模式 Tab + ①参数空间配置 ②结果排名 ③best 曲线 ④过拟合警示（7 码） · POST /single/optimize（S1 已上线 #77 · 对齐 §2.2 · schema 待接） · available=false → ②③④隐藏只留原因行 · 不含 AI 簇/数据管理挂点'
+                  : '新增 双模式 Tab 壳；③散点层与⑤情景对比（P3a/P3b 后端已合入 #82，前端接线随后续批次） · v1 四段沿用（配置/四卡/前沿/权重） · 对齐 §3 · 不含 AI 簇/数据管理挂点'}
               </p>
             </div>
             <span className="rounded border border-border px-1.5 py-0.5 text-secondary">规格 ux-opt-v2-spec.md</span>
@@ -204,7 +204,7 @@ export function Optimize() {
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs text-secondary">
           <span className="rounded border border-border px-1.5 py-0.5">示例数据</span>
           <span>
-            本页零示例数据位：四卡/前沿/权重取自本次 /portfolio/optimize 响应真值；单资产结果取自 POST /single/optimize 响应（task-71 后端在建，响应到达前结果区不渲染）；两套数据域禁止混用。
+            本页零示例数据位：四卡/前沿/权重取自本次 /portfolio/optimize 响应真值；单资产结果取自 POST /single/optimize 响应（S1 已上线，响应到达前结果区不渲染）；两套数据域禁止混用。
           </span>
         </div>
         <Tabs

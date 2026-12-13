@@ -1,13 +1,14 @@
 import { navPageIds, type NavLayout, type NavNode } from './navLayout'
 
-export const PBCIO_NAV_VERSION = '2'
+// '2'→'3'：数据管理组补 /research/status（task-78 DEV-1），触发 Layout/MenuSettings 的布局重建路径
+export const PBCIO_NAV_VERSION = '3'
 const STOCK_PAGES = ['/market-dashboard', '/regime', '/research/indices', '/industry-analysis', '/concept-analysis', '/limit-ladder', '/research/stocks', '/stock-analysis', '/financials', '/watchlist', '/review']
 const TRACKING_PAGES = ['/research/tracking', '/monitor', '/abnormal', '/signals', '/paper', '/lots']
 
 export const PBCIO_GROUPS = [
   { id: 'group:pbcio-assets', label: '资产研究', pages: [...STOCK_PAGES, '/research/bonds', '/research/fx', '/research/commodities', '/research/funds'] },
   { id: 'group:pbcio-strategies', label: '策略研究', pages: ['/research/strategies', '/screener', '/factors', '/backtest', '/research/optimize', '/research/engines', ...TRACKING_PAGES] },
-  { id: 'group:pbcio-data', label: '数据管理', pages: ['/research/sources', '/research/coverage', '/research/tasks', '/research/samples', '/data'] },
+  { id: 'group:pbcio-data', label: '数据管理', pages: ['/research/sources', '/research/coverage', '/research/tasks', '/research/status', '/research/samples', '/data'] },
 ] as const
 
 const LABELS: Record<string, string> = { '/': '总览', '/market-dashboard': '市场看板', '/research/stocks': '跨市场股票研究', '/research/indices': '指数研究', '/research/strategies': '本机策略库', '/screener': '选股策略', '/factors': '因子研究', '/backtest': '回测验证', '/research/optimize': '组合优化', '/research/tracking': '本机策略跟踪', '/data': '行情数据同步' }

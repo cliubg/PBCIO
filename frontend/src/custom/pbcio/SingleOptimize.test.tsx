@@ -234,3 +234,24 @@ it('available=true：结果排名表 / 过拟合警示 / 净值曲线按契约�
   expect(host.querySelector('[aria-label="最优参数净值曲线"] svg')).not.toBeNull()
   expect(host.textContent).toContain('n_completed 18/18')
 })
+
+it('task-78 DEV-4：结果排名表只显示 top5 且首行高亮，页面文案不再含在建/未上线', async () => {
+  const base = fullSingleResult()
+  base.results = Array.from({ length: 7 }, (_, i) => ({
+    rank: i + 1,
+    params: { fast: 10 + i, slow: 120 },
+    objective_raw: 1.16 - i * 0.05,
+    stats: { sharpe: 1.16 - i * 0.05, annual_return: 0.186 - i * 0.01, max_drawdown: -0.187, n_trades: 84 - i },
+  }))
+  vi.mocked(api.pbcioSingleOptimize).mockResolvedValue(base)
+  await render()
+  await setupAndRun()
+  await until(() => host.querySelector('[aria-label="结果排名"]') !== null, '结果排名')
+  const rows = host.querySelectorAll('[aria-label="结果排名"] tbody tr')
+  expect(rows).toHaveLength(5)
+  expect(rows[0].className).toContain('bg-accent/10')
+  expect(rows[1].className).not.toContain('bg-accent/10')
+  expect(host.textContent).toContain('结果排名 · top 5 / 18 组合')
+  expect(host.textContent).not.toContain('在建')
+  expect(host.textContent).not.toContain('未上线')
+})

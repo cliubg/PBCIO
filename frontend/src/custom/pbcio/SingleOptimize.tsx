@@ -1,5 +1,5 @@
 // 单资产参数优化（task-74 Tab A / ux-opt-v2-spec.md §2.1）。
-// POST /api/custom/pbcio/single/optimize —— 后端 task-71 S1 在建，字段对齐
+// POST /api/custom/pbcio/single/optimize —— S1 已随 #77 合入，字段对齐
 // optimize-capability-design.md §2.2；结果区仅在响应到达后渲染，零占位、零假数据。
 // 空态契约：200 + available=false → ②③④整块隐藏、原位只留 reason 一行（原文直出）；
 // 422 结构性错误 → 配置区下 ActionableError 行；请求中 → 运行按钮 loading 禁重复提交。
@@ -139,7 +139,7 @@ export function SingleOptimize() {
     }
   }
 
-  const rows = (result?.results ?? []).slice(0, 50)
+  const rows = (result?.results ?? []).slice(0, 5)
   const paramKeys = Object.keys(result?.best_params ?? rows[0]?.params ?? {})
   const activeObjective = result?.objective ?? objective
   const objectiveLabel = PRIMARY_OBJECTIVES.find(item => item.id === activeObjective)?.label ?? activeObjective
@@ -160,7 +160,7 @@ export function SingleOptimize() {
               POST /api/custom/pbcio/single/optimize · 单标的（禁逗号）· objective ∈ PRIMARY_OBJECTIVES · 组合数 ≤500 默认（硬上限 2000）
             </span>
             <span className="rounded border border-border px-1.5 py-0.5">{running ? '运行中' : '等待运行'}</span>
-            <span className="rounded border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-accent">task-71 后端在建 · 字段对齐 §2.2</span>
+            <span className="rounded border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-accent">S1 已上线（#77）· 字段对齐 §2.2 · schema 待接</span>
           </div>
         </div>
         <Notice error={strategiesQuery.error} loading={strategiesQuery.isLoading} />
@@ -279,18 +279,18 @@ export function SingleOptimize() {
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             <section className="space-y-3 rounded-lg border border-border p-4" aria-label="结果排名">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-medium">结果排名 · 最优参数</h2>
+                <h2 className="font-medium">结果排名 · top {rows.length} / {result.n_combinations ?? '—'} 组合</h2>
                 <div className="flex flex-wrap gap-1.5 text-xs text-secondary">
                   {chipsBest && <span className="rounded border border-border px-1.5 py-0.5">best_params {chipsBest}</span>}
                   <span className="rounded border border-border px-1.5 py-0.5">
                     best_score {objectiveLabel} {formatMetric(activeObjective, result.best_score ?? null)}
                   </span>
                   <span className="rounded border border-border px-1.5 py-0.5">
-                    results top50 · n_completed {result.n_completed ?? rows.length}/{result.n_combinations ?? '—'}
+                    results top5 · n_completed {result.n_completed ?? rows.length}/{result.n_combinations ?? '—'}
                   </span>
                 </div>
               </div>
-              <p className="text-xs text-secondary">results[] 按目标降序 · 截断 top50 · 单组失败隔离不进榜</p>
+              <p className="text-xs text-secondary">results[] 按目标降序 · 展示 top5 · 单组失败隔离不进榜</p>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
@@ -305,7 +305,7 @@ export function SingleOptimize() {
                   </thead>
                   <tbody>
                     {rows.map((row, index) => (
-                      <tr key={row.rank ?? index} className="border-t border-border/60">
+                      <tr key={row.rank ?? index} className={`border-t border-border/60${index === 0 ? ' bg-accent/10' : ''}`}>
                         <td className="py-1.5 tabular-nums">{row.rank ?? index + 1}</td>
                         {paramKeys.map(key => (
                           <td key={key} className="py-1.5 text-right tabular-nums">{String(row.params?.[key] ?? '—')}</td>

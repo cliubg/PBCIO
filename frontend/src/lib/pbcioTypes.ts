@@ -959,7 +959,7 @@ export interface PortfolioOptimizeResult {
 }
 
 // task-74 组合优化 v2 · 单资产参数优化（POST /api/custom/pbcio/single/optimize）
-// 契约 optimize-capability-design.md §2.2（后端 task-71 S1 在建，字段按契约先行对齐）。
+// 契约 optimize-capability-design.md §2.2（S1 已合入，字段按契约对齐）。
 // 结果区仅在 available=true 时渲染：页面零占位、零假数据。
 
 export interface SingleOptimizePayload {
