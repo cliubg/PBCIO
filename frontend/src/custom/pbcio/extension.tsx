@@ -1,5 +1,5 @@
 import { lazy } from 'react'
-import { BarChart3, Landmark, Coins, ArrowLeftRight, Layers, Workflow, Activity, Database, History, Cable, FlaskConical, Target } from 'lucide-react'
+import { BarChart3, Landmark, Coins, ArrowLeftRight, Layers, Workflow, Activity, Database, History, Cable, FlaskConical, Target, Gauge } from 'lucide-react'
 import type { FrontendExtension } from '@/extensions/types'
 
 const Stocks = lazy(() => import('./Stocks').then(module => ({ default: module.Stocks })))
@@ -11,6 +11,7 @@ const Tracking = lazy(() => import('./Strategies').then(module => ({ default: mo
 const Sources = lazy(() => import('./Data').then(module => ({ default: module.Sources })))
 const Coverage = lazy(() => import('./Data').then(module => ({ default: module.Coverage })))
 const Tasks = lazy(() => import('./Data').then(module => ({ default: module.Tasks })))
+const Status = lazy(() => import('./Data').then(module => ({ default: module.Status })))
 const SampleData = lazy(() => import('./SampleData').then(module => ({ default: module.SampleData })))
 const SourceDetail = lazy(() => import('./SourceDetail').then(module => ({ default: module.SourceDetail })))
 const NativeResearchSourceDetail = lazy(() => import('./SourceDetail').then(module => ({ default: module.NativeResearchSourceDetail })))
@@ -32,6 +33,7 @@ const extension: FrontendExtension = {
     { id: 'sources', path: '/research/sources', component: Sources },
     { id: 'coverage', path: '/research/coverage', component: Coverage },
     { id: 'tasks', path: '/research/tasks', component: Tasks },
+    { id: 'status', path: '/research/status', component: Status },
     { id: 'samples', path: '/research/samples', component: SampleData },
   ],
   navigation: [
@@ -46,6 +48,7 @@ const extension: FrontendExtension = {
     { id: 'sources', routeId: 'sources', label: '数据源', icon: Cable },
     { id: 'coverage', routeId: 'coverage', label: '数据覆盖', icon: Database },
     { id: 'tasks', routeId: 'tasks', label: '更新任务', icon: History },
+    { id: 'status', routeId: 'status', label: '运行状态', icon: Gauge },
     { id: 'samples', routeId: 'samples', label: '样例数据', icon: FlaskConical },
   ],
   slots: [{
