@@ -54,6 +54,7 @@ export default defineConfig({
         { text: '债券、汇率与商品', link: '/multi-asset' },
         { text: '境内公募基金', link: '/funds' },
         { text: '策略、回放与模拟', link: '/strategies' },
+        { text: '组合优化', link: '/portfolio-optimize' },
         { text: '使用 AI 助手', link: '/ai' },
       ] },
       { text: '数据与维护', items: [
