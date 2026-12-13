@@ -13,6 +13,7 @@ import {
 } from './ui'
 import { L1MetricBand } from './L1MetricBand'
 import { fxL1Metrics } from './FxL1Band'
+import { commoditiesL1Metrics } from './CommoditiesL1Band'
 
 const CURVES = [
   ['CFETS_CGB.CN', '中国国债（CFETS，含历史）'], ['CFETS_CDB.CN', '国开债（CFETS，含历史）'], ['CFETS_MTN_AAA.CN', 'AAA 中短期票据（CFETS，含历史）'],
@@ -548,6 +549,9 @@ export function Assets() {
             ariaLabel="L1 四要素指标带"
             loading={observations.isLoading}
           />
+        )}
+        {kind === 'commodities' && (
+          <L1MetricBand metrics={commoditiesL1Metrics(all, fxSummary, { start, end, asOf: fxLatestDate })} ariaLabel="L1 四要素指标带" loading={observations.isLoading} />
         )}
         <section aria-label="当前结论" className="space-y-3 rounded-lg border border-border p-3">
           <h2 className="font-medium">当前结论</h2>
