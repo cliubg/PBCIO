@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowUpRight, ChevronRight, Copy, Database, Plus, RefreshCw, RotateCcw, Square, Workflow } from 'lucide-react'
 import { EmptyState } from '@/components/EmptyState'
 import { PageHeader } from '@/components/PageHeader'
+import { AiPageActions } from '@/custom/pbcio/AiPageActions'
 import { api, ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { useEngineResearchContext } from '@/lib/engineResearchContext'
@@ -619,6 +620,7 @@ export function EngineResearch() {
                 </Button>
               </div>
             )}
+            <AiPageActions pageId="tsp.research_engines" />
           </div>
         }
       />
