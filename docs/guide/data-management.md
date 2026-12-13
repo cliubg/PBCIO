@@ -2,7 +2,7 @@
 
 「数据管理」下的数据源页和更新任务页由数据管理前端 v1 渲染（2026-12-12 合入主线，随 0.2.41 发布）。导航位置和地址不变：数据源页在 `/research/sources`，更新任务页在 `/research/tasks`。连接凭据和来源详情的完整配置仍在「设置 → 数据源」面板，见[配置与管理数据源](./data-sources.md)。
 
-两个页面调用原有的数据源、覆盖、计划和任务接口。这次合并未改后端和 `frontend/src/lib/api.ts`，页面动作提交的都是已有请求。
+数据源页和更新任务页调用原有的数据源、覆盖、计划和任务接口；数据源页另外读取当日 API 额度（见第 1 节的「当日 API 额度」）。页面动作提交的都是已有请求。
 
 ## 1. 数据源页
 
@@ -20,7 +20,15 @@
 
 「立即同步」按该来源登记的第一个数据集、优先级 1 提交一次同步，不带额外参数。要指定数据集、标的或历史区间，使用更新任务页的手动触发。
 
-页面加载失败时显示错误提示；没有数据源时显示「数据源未初始化」。额度块（当日 API 调用次数、额度上限和 80% 预警）已在组件中实现，但 0.2.41 的页面还没有传入这两个字段，当前不会显示；等后端提供字段后再接入。
+页面加载失败时显示错误提示；没有数据源时显示「数据源未初始化」。当日 API 额度行如何显示和隐藏，见下一小节。
+
+### 当日 API 额度
+
+数据源页在来源列表之后显示一行当日额度：「当日 API 调用 1234 / 100000 次（1%）」。数字来自 `GET /api/custom/pbcio/usage`，随数据源和覆盖一起按 30 秒刷新；额度占用达到 `quota_warn_pct` 时数字改用警示色。查询失败、没有可用上限或来源未初始化时，整行隐藏，不影响来源列表。
+
+额度按本地自然日统计，跨日清零；服务重启后同一天继续累加，计数保存在 `data_dir/user_data/pbcio/api_usage.json`。计入的是经过统一出站口的来源调用：连接测试和同步任务都算，不经过该入口的本地读取不算。
+
+额度上限取各来源登记的每日上限之和；没有登记上限的来源只计入调用，不参与上限合计。当前只有 Tushare 在来源配置里带每日 100000 次、每分钟 200 次的默认值，可以在来源配置中修改。逐来源的调用数、每日和每分钟上限、剩余次数在后端 `sources` 字段里；页面目前只显示合计，不展开逐来源明细。
 
 ## 2. 更新任务页
 
@@ -89,7 +97,7 @@
 | :--- | :--- | :--- |
 | `refresh_interval_sec` | 30 秒 | 数据源页和更新任务页的轮询间隔；任务详情固定 5 秒，单独实现 |
 | `stale_warn_days` | 3 日历日 | 水位日期落后超过该天数时显示「落后 N 天」 |
-| `quota_warn_pct` | 80% | 当日 API 额度占用预警阈值；0.2.41 页面尚未接入额度字段，实际不显示 |
+| `quota_warn_pct` | 80% | 当日 API 额度占用预警阈值；达到后额度行数字改用警示色 |
 | `jobs_summary_window_h` | 24 小时 | 作业流只显示该窗口内创建的任务 |
 
 这四个参数是前端常量，不在设置页开放修改。页面时间统一按北京时间显示，格式为 `MM-DD HH:mm (+08)`（`config.ts:16-23`）。
@@ -98,7 +106,8 @@
 
 - 数据覆盖页 `/research/coverage` 仍是原有覆盖表与高级同步设置，本次没有改动。
 - 「设置 → 数据源」面板保留，来源卡上的「配置」跳到该面板。
-- 数据管理页没有新增后端接口，`frontend/src/lib/api.ts` 未改；新增前端文件都在 `frontend/src/custom/pbcio/data-mgmt/` 下，入口替换见 `SourceManagement.tsx:121` 和 `Data.tsx:38`。
+- 数据管理页的大部分动作仍是已有请求；0.2.42 起数据源页额外调用 `GET /api/custom/pbcio/usage` 读取当日额度，`frontend/src/lib/api.ts` 增加对应的 `pbcioUsage`。新增前端文件都在 `frontend/src/custom/pbcio/data-mgmt/` 下，入口替换见 `SourceManagement.tsx:121` 和 `Data.tsx:38`。
+- 额度行只显示当日调用合计与合计上限；逐来源明细在接口 `sources` 字段，页面不展开。
 - 验收覆盖 8 条用例：配置键值与水位超期、状态徽章三态、空态三段、计划开关全量提交、同步 400 错误内联、作业窗口过滤与分批文案、+08 时间格式、重试仅失败行（`DataMgmt.test.tsx:108-215`）。
 
 同步与自动更新的通用语义见[同步与自动更新](./updates.md)；来源配置、测试和套用见[配置与管理数据源](./data-sources.md)。
@@ -112,6 +121,10 @@
 | 来源卡、概览、计划表、作业流、表单与容器 | `frontend/src/custom/pbcio/data-mgmt/DataMgmt.tsx:80-623` |
 | 挂载入口 | `frontend/src/custom/pbcio/SourceManagement.tsx:121`；`frontend/src/custom/pbcio/Data.tsx:38` |
 | 验收用例 | `frontend/src/custom/pbcio/data-mgmt/DataMgmt.test.tsx:108-215` |
+| 当日额度接口 | `backend/app/custom/pbcio/routes.py:217`（`GET /usage`） |
+| 额度聚合 | `backend/app/custom/pbcio/service.py:383-416` |
+| 调用计数与存储 | `backend/app/custom/pbcio/api_usage.py:18-66` |
+| 来源额度字段 | `backend/app/data_providers/pbcio/__init__.py:164-165`（Tushare 默认每日 100000、每分钟 200） |
 | 任务与计划接口 | `backend/app/custom/pbcio/routes.py:330`（作业列表）、`:344`（重试）、`:352`（计划） |
 | 计划覆盖回执 | `backend/app/custom/pbcio/service.py:427-449`（`sources()` 返回的 `plan_coverage`） |
 | 计划全量写入 | `backend/app/custom/pbcio/service.py:593` |
