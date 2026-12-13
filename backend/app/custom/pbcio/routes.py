@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from app.api.auth import require_management
 from app.data_providers.pbcio_demo.schema import DemoSampleError
 
+from .ips_api import IpsPolicyRequest, get_ips_policy, save_ips_policy
 from .opt_api import PortfolioOptimizeRequest, optimize_portfolio, portfolio_symbols
 from .service import get_service
 from .store import read_json
@@ -425,6 +426,18 @@ def portfolio_optimize(request: Request, body: PortfolioOptimizeRequest):
 def portfolio_symbols_route(request: Request, source: str = "tushare"):
     """组合优化标的池（task-42）：manifest 派生、只读。"""
     return portfolio_symbols(_service(request).store, source)
+
+
+@router.get("/ips")
+def ips_get(request: Request, policy_id: str | None = Query(None, max_length=64)):
+    """IPS 存档（task-50 Phase A）：无参=摘要列表，带 policy_id=全文+渲染文档。"""
+    return get_ips_policy(_service(request), policy_id)
+
+
+@router.post("/ips")
+def ips_post(request: Request, body: IpsPolicyRequest):
+    """IPS 校验+存档+渲染（task-50 Phase A，幂等）：结构错误 422、语义问题 400。"""
+    return save_ips_policy(_service(request), body)
 
 
 @router.get("/credit-spread")
