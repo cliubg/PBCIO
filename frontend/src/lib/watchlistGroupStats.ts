@@ -201,8 +201,8 @@ export function groupMetricValue(info: GroupPctInfo | undefined, metric: GroupMe
 }
 
 /** 悬停明细: 按当前指标给出数值 + 全套统计, 任意指标下信息完整 */
-export function groupMetricTitle(info: GroupPctInfo | undefined, metric: GroupMetric): string {
-  if (!info || info.sampled === 0) return '暂无涨跌幅数据'
+export function groupMetricTitle(info: GroupPctInfo | undefined, metric: GroupMetric): string | undefined {
+  if (!info || info.sampled === 0) return undefined
   const value = groupMetricValue(info, metric)
   const metricLabel = GROUP_METRICS.find(m => m.id === metric)?.label ?? ''
   const valueText = value == null
@@ -214,7 +214,7 @@ export function groupMetricTitle(info: GroupPctInfo | undefined, metric: GroupMe
 }
 
 /** 悬停明细: 等权平均 +1.23% · 上涨12 下跌5 平1 (格式化复用全站 fmtPct) */
-export function groupPctTitle(info: GroupPctInfo | undefined): string {
-  if (!info || info.pct == null) return '暂无涨跌幅数据'
+export function groupPctTitle(info: GroupPctInfo | undefined): string | undefined {
+  if (!info || info.pct == null) return undefined
   return `等权平均 ${fmtPct(info.pct)} · 上涨${info.up} 下跌${info.down} 平${info.flat} (共${info.sampled}只)`
 }

@@ -160,9 +160,7 @@ export function RegimeComparisonChart({ rows }: RegimeComparisonChartProps) {
   }, [preparedRows, hasMetrics, ct])
 
   const chartRef = useECharts(option, [preparedRows, ct])
-  const emptyMessage = rows.length === 0
-    ? '暂无市场状态数据'
-    : '样本不足，暂无可比较指标'
+  if (!hasMetrics) return null
 
   return (
     <div className="relative h-[304px] w-full min-w-0 overflow-hidden">
@@ -172,11 +170,6 @@ export function RegimeComparisonChart({ rows }: RegimeComparisonChartProps) {
         role="img"
         aria-label="市场状态指标比较图"
       />
-      {!hasMetrics && (
-        <div className="absolute inset-0 flex items-center justify-center bg-surface text-xs text-secondary">
-          {emptyMessage}
-        </div>
-      )}
     </div>
   )
 }

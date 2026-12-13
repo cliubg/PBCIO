@@ -33,14 +33,14 @@ function metricSummary(item: ResearchCandidate) {
     return [
       ic == null ? null : `IC ${fmtPct(ic)}`,
       ir == null ? null : `IR ${ir.toFixed(2)}`,
-    ].filter(Boolean).join(' · ') || '暂无指标摘要'
+    ].filter(Boolean).join(' · ')
   }
   const totalReturn = metric('total_return')
   const sharpe = metric('sharpe')
   return [
     totalReturn == null ? null : `收益 ${fmtPct(totalReturn)}`,
     sharpe == null ? null : `夏普 ${sharpe.toFixed(2)}`,
-  ].filter(Boolean).join(' · ') || '暂无指标摘要'
+  ].filter(Boolean).join(' · ')
 }
 
 export function ResearchCandidatesDialog({ onClose, onLoadStrategy }: {
@@ -207,7 +207,7 @@ export function ResearchCandidatesDialog({ onClose, onLoadStrategy }: {
                   <span className="truncate text-sm font-medium text-foreground">{item.name}</span>
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
-                  <span>{metricSummary(item)}</span>
+                  {metricSummary(item) ? <span>{metricSummary(item)}</span> : null}
                   {item.data_as_of && <span>数据截至 {item.data_as_of}</span>}
                   {item.kind === 'factor' && !factorSupported && !factorColumns.isLoading && (
                     <span className="text-danger">当前因子目录不支持</span>
