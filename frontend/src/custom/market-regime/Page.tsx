@@ -743,13 +743,15 @@ export function Regime() {
                 {MARKET_PHASE_GUIDE[phaseStreak.phase].action}
               </p>
             )}
-            <div className="regime-mainline-tags" aria-label="当前主线">
-              {latestMainlines.length > 0 ? latestMainlines.map(m => (
-                <span key={m.member} title={`涨停${m.limit_up_count}家 · 最高${m.max_boards}板 · 梯队${m.rungs_filled}档`}>
-                  {m.member}
-                </span>
-              )) : <span className="text-[11px] text-muted">暂无主线数据</span>}
-            </div>
+            {latestMainlines.length > 0 && (
+              <div className="regime-mainline-tags" aria-label="当前主线">
+                {latestMainlines.map(m => (
+                  <span key={m.member} title={`涨停${m.limit_up_count}家 · 最高${m.max_boards}板 · 梯队${m.rungs_filled}档`}>
+                    {m.member}
+                  </span>
+                ))}
+              </div>
+            )}
           </section>
           <div className="regime-phase-metrics">
           {([
@@ -1074,11 +1076,12 @@ export function Regime() {
               </div>
             </section>
             <section className={cardCls} aria-label="历史环境状态分布">
-              <SectionTitle icon={Gauge} title="状态分布" />
-              {states.isLoading ? <div className="regime-placeholder regime-placeholder-compact" role="status">正在加载状态分布…</div>
-                : states.isError ? <div className="regime-placeholder regime-placeholder-compact" role="alert"><p>状态分布加载失败</p><button type="button" onClick={() => states.refetch()} disabled={states.isFetching}>重试</button></div>
-                : distributionTotal === 0 ? <div className="regime-placeholder regime-placeholder-compact">所选范围内暂无状态分布</div>
-                : <>
+              {(states.isLoading || states.isError || distributionTotal > 0) && (
+                <>
+                  <SectionTitle icon={Gauge} title="状态分布" />
+                  {states.isLoading ? <div className="regime-placeholder regime-placeholder-compact" role="status">正在加载状态分布…</div>
+                    : states.isError ? <div className="regime-placeholder regime-placeholder-compact" role="alert"><p>状态分布加载失败</p><button type="button" onClick={() => states.refetch()} disabled={states.isFetching}>重试</button></div>
+                    : <>
                   <div className="regime-distribution-graphic">
                     <div ref={distributionRef} className="regime-distribution-chart" role="img" aria-label="历史环境状态占比环形图" />
                     <p className="regime-distribution-center" aria-hidden="true"><strong>{distributionTotal}</strong><span>交易日</span></p>
@@ -1092,6 +1095,8 @@ export function Regime() {
                     })}
                   </dl>
                 </>}
+                </>
+              )}
               <div className="regime-transition" aria-label="环境运行节奏">
                 <h3 className="regime-card-heading"><Repeat aria-hidden="true" />状态切换</h3>
                 <p className="regime-transition-value">{transitions.count}<small>次 · {transitions.label}</small></p>

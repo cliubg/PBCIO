@@ -123,13 +123,11 @@ export function DrawdownAnalysisCard({ data }: { data?: IndexDrawdownAnalysis })
             ? `修复日 ${data.max_drawdown_recovery_date}`
             : '峰值后尚未收复',
         },
-        {
+        ...(longest ? [{
           label: '最长水下期',
-          value: longest ? days(longest.calendar_days) : '—',
-          note: longest
-            ? `${longest.start_date} 至 ${longest.end_date}${longest.ongoing ? ' · 仍在进行' : ''}`
-            : '暂无完整水下期',
-        },
+          value: days(longest.calendar_days),
+          note: `${longest.start_date} 至 ${longest.end_date}${longest.ongoing ? ' · 仍在进行' : ''}`,
+        }] : []),
       ]} />
       <UnderwaterChart data={data} />
       {data.note && <p className="text-[10px] leading-4 text-muted">{data.note}</p>}

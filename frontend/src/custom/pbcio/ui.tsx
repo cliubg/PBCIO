@@ -411,7 +411,7 @@ export function LineChart({ rows, field = 'value', scope, unit }: {
       data: [...points].sort(([a], [b]) => a.localeCompare(b)).map(([time, value]) => ({ time, value })),
     }]
   }, [rows, field, scope])
-  if (!series[0].data.length) return <Notice empty={`暂无${scope}数据`} />
+  if (!series[0].data.length) return <Notice empty={`暂无${scope}数据 — 可调整日期区间，或在数据源同步后重试。`} />
   return <div aria-label={scope + '走势图'} className="min-w-0">
     {unit && <div className="text-xs text-secondary">{unit}</div>}
     <FinancialPlot scope={scope} series={series} height={300} paneHeights={[300]} visibleBars="all" />
@@ -428,13 +428,13 @@ export function DateRange({ start, end, onChange }: { start: string; end: string
 export function ComparisonChart({ series, scope }: { series: { symbol: string; points: { date: string; value: number }[]; price_basis?: string; currency?: string }[]; scope: string }) {
   const colors = ['#3b82f6', '#e8973c', '#16a085', '#a855f7', '#db7093', '#6b8e23', '#64748b', '#bc8f8f']
   const plots: PlotSeries[] = series.map((item, index) => ({ id: item.symbol, type: 'Line', pane: 0, color: colors[index % colors.length], data: item.points.map(point => ({ time: point.date, value: point.value })) }))
-  if (!series.length) return <Notice empty="暂无可比较数据" />
+  if (!series.length) return <Notice empty="暂无可比较数据 — 可调整日期区间，或在数据源同步后重试。" />
   return <div className="min-w-0 space-y-2"><div className="flex flex-wrap gap-4 text-xs">{series.map((item, index) => <span key={item.symbol} style={{ color: colors[index % colors.length] }}>{item.symbol}{item.price_basis ? ' · ' + basisLabel(item.price_basis) : ''}{item.currency ? ' · ' + item.currency : ''}</span>)}<span className="text-secondary">共同首日为 100</span></div><FinancialPlot scope={scope} series={plots} height={320} paneHeights={[320]} visibleBars="all" /></div>
 }
 
 export function YieldCurveChart({ rows, onSelect }: { rows: ResearchRow[]; onSelect: (term: number) => void }) {
   const points = rows.filter(row => typeof row.term_years === 'number' && typeof row.value === 'number').map(row => ({ x: Number(row.term_years), y: Number(row.value) * 100 })).sort((a, b) => a.x - b.x)
-  if (!points.length) return <Notice empty="暂无收益率曲线数据" />
+  if (!points.length) return <Notice empty="暂无收益率曲线数据 — 可选择其他观察日，或在数据源同步后重试。" />
   const maxX = Math.max(...points.map(point => point.x), 1)
   const minimum = Math.min(...points.map(point => point.y))
   const maximum = Math.max(...points.map(point => point.y))

@@ -162,19 +162,20 @@ export function StockMultiDayIntradayChart({
             <Loader2 className="h-5 w-5 animate-spin text-accent" />
             <span className="text-secondary">正在获取近 {days} 日分钟 K…</span>
           </>
+        ) : isIndex ? (
+          // 指数分钟无落库获取入口 → 空态整块隐藏
+          null
         ) : (
           <>
-            <span className="text-muted">{isIndex ? '指数暂无分钟数据' : '本地暂无可展示的分钟数据'}</span>
-            {!isIndex && (
-              <button
-                type="button"
-                onClick={() => syncMinute.mutate()}
-                className="inline-flex items-center gap-1.5 rounded-btn bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent/90"
-              >
-                <Download className="h-3.5 w-3.5" />
-                获取近 {days} 日
-              </button>
-            )}
+            <span className="text-muted">本地暂无分钟数据，点下方按钮拉取近 {days} 日。</span>
+            <button
+              type="button"
+              onClick={() => syncMinute.mutate()}
+              className="inline-flex items-center gap-1.5 rounded-btn bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent/90"
+            >
+              <Download className="h-3.5 w-3.5" />
+              获取近 {days} 日
+            </button>
           </>
         )}
         {syncMinute.isError && <span className="max-w-md text-center text-danger">{errorMessage(syncMinute.error)}</span>}
