@@ -27,6 +27,10 @@ for _logger_name in ("httpx", "httpcore"):
     if _logger.level < logging.WARNING:
         _logger.setLevel(logging.WARNING)
 
+# Yahoo 403 正文特征（地域封锁页）；只做固定串匹配（先折叠空白以容忍
+# HTML 换行），响应体其余内容不外泄。
+_GEO_BLOCK_NOTICE = b"no longer be accessible from mainland China"
+
 
 class SourceError(RuntimeError):
     """Safe, structured source failure. Credentials and response bodies stay private."""
@@ -206,8 +210,16 @@ class ResearchProvider:
             category = "permission" if status in (401, 403) else "http"
             if status == 429:
                 category = "rate_limit"
+            message = f"{self.name} 返回 HTTP {status}"
+            # Yahoo 对中国大陆出口 IP 回「sad panda」地域封锁页（页面正文含
+            # "no longer accessible from mainland China"），与 API 权限无关；
+            # 把该特征写进回执，避免排障时误判成去申请数据权限。
+            if status == 403 and _GEO_BLOCK_NOTICE in b" ".join(
+                response.content[:8192].split(),
+            ):
+                message += "（上游按出口 IP 地域封锁，需海外出口网络；非 API 权限问题）"
             raise SourceError(
-                self.name, category, f"{self.name} 返回 HTTP {status}",
+                self.name, category, message,
                 retry_after=retry_after,
             )
         raise SourceError(self.name, "network", f"{self.name} 请求未完成")
