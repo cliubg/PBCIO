@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { PortfolioFrontierPoint, PortfolioOptimizePayload, PortfolioOptimizeResult } from '@/lib/pbcioTypes'
+import type { PortfolioAssetStat, PortfolioFrontierPoint, PortfolioOptimizePayload, PortfolioOptimizeResult, PortfolioRandomPoint, PortfolioScenarioSpec } from '@/lib/pbcioTypes'
 import { ActionableError, Button, Notice, ResearchHeader, Tabs, inputClass } from './ui'
 import { SingleOptimize } from './SingleOptimize'
 
@@ -45,8 +45,39 @@ function FrontierSpark({ frontier }: { frontier: PortfolioFrontierPoint[] }) {
   )
 }
 
-function FrontierChart({ frontier }: { frontier: PortfolioFrontierPoint[] }) {
+/** P3a 网格刻度：按 6% 档（稿面 0/6/12/18%）；档数越界时退回均匀 3 档，避免固定网格裁剪数据。 */
+function percentTicks(min: number, max: number): number[] {
+  const step = 0.06
+  const ticks: number[] = []
+  for (let tick = Math.floor(min / step) * step; tick <= max + 1e-9; tick += step) {
+    if (tick >= min - 1e-9) ticks.push(Number(tick.toFixed(4)))
+  }
+  return ticks.length >= 2 && ticks.length <= 7 ? ticks : [min, (min + max) / 2, max]
+}
+
+function FrontierChart({ frontier, randomPortfolios, assetStats }: {
+  frontier: PortfolioFrontierPoint[]
+  randomPortfolios?: PortfolioRandomPoint[] | null
+  assetStats?: Record<string, PortfolioAssetStat> | null
+}) {
+  // ③散点层（P3a，#82）：随机组合云 + 单资产点，域随数据扩展；字段缺失时对应层不渲染。
+  const cloud = (randomPortfolios ?? []).filter(point => Number.isFinite(point.volatility) && Number.isFinite(point.return))
+  const assetDots = Object.entries(assetStats ?? {})
+    .filter(([, stat]) => typeof stat.annual_return === 'number' && typeof stat.volatility === 'number')
+    .map(([code, stat]) => ({ code, stat }))
   const range = frontierRange(frontier)
+  for (const point of cloud) {
+    range.volMin = Math.min(range.volMin, point.volatility)
+    range.volMax = Math.max(range.volMax, point.volatility)
+    range.retMin = Math.min(range.retMin, point.return)
+    range.retMax = Math.max(range.retMax, point.return)
+  }
+  for (const item of assetDots) {
+    range.volMin = Math.min(range.volMin, item.stat.volatility as number)
+    range.volMax = Math.max(range.volMax, item.stat.volatility as number)
+    range.retMin = Math.min(range.retMin, item.stat.annual_return as number)
+    range.retMax = Math.max(range.retMax, item.stat.annual_return as number)
+  }
   const width = 760
   const height = 212
   const padLeft = 52
@@ -60,10 +91,10 @@ function FrontierChart({ frontier }: { frontier: PortfolioFrontierPoint[] }) {
   const line = frontier.map(point => x(point.volatility).toFixed(1) + ',' + y(point.return).toFixed(1)).join(' ')
   const best = frontier.reduce((a, b) => (b.sharpe > a.sharpe ? b : a), frontier[0])
   const leanest = frontier.reduce((a, b) => (b.volatility < a.volatility ? b : a), frontier[0])
-  const xTicks = [0, 1, 2, 3].map(i => range.volMin + (spanV * i) / 3)
-  const yTicks = [0, 1, 2, 3].map(i => range.retMin + (spanR * i) / 3)
+  const xTicks = percentTicks(range.volMin, range.volMax)
+  const yTicks = percentTicks(range.retMin, range.retMax)
   return (
-    <svg viewBox={'0 0 ' + width + ' ' + height} className="h-auto w-full" role="img" aria-label="有效前沿：年化波动与年化收益散点折线">
+    <svg viewBox={'0 0 ' + width + ' ' + height} className="h-auto w-full" role="img" aria-label="有效前沿与随机组合云：年化波动与年化收益散点折线">
       {xTicks.map((tick, i) => (
         <g key={'x' + i}>
           <line x1={x(tick)} y1={padTop} x2={x(tick)} y2={height - padBottom} stroke="currentColor" strokeOpacity="0.12" />
@@ -76,13 +107,45 @@ function FrontierChart({ frontier }: { frontier: PortfolioFrontierPoint[] }) {
           <text x={padLeft - 6} y={y(tick) + 4} textAnchor="end" fontSize="11" fill="currentColor" fillOpacity="0.6">{pct(tick)}</text>
         </g>
       ))}
+      {/* 随机组合云（Dirichlet 分布背景，仅分布示意） */}
+      {cloud.map((point, index) => (
+        <circle key={'cloud' + index} data-layer="cloud" cx={x(point.volatility)} cy={y(point.return)} r="2" fill="#93C5FD" opacity="0.6" />
+      ))}
+      {/* 单资产点（黑方块 + code title） */}
+      {assetDots.map(item => (
+        <rect
+          key={item.code}
+          data-layer="asset"
+          x={x(item.stat.volatility as number) - 3}
+          y={y(item.stat.annual_return as number) - 3}
+          width="6"
+          height="6"
+          fill="#111827"
+        >
+          <title>{item.code + ' · 波动 ' + pct(item.stat.volatility as number) + ' · 收益 ' + pct(item.stat.annual_return as number)}</title>
+        </rect>
+      ))}
       <polyline points={line} fill="none" stroke="#3B82F6" strokeWidth="2" />
       <circle cx={x(best.volatility)} cy={y(best.return)} r="4" fill="#3B82F6" />
-      <text x={x(best.volatility) + 8} y={y(best.return) - 6} fontSize="11" fill="#3B82F6">{'最优夏普 ' + fixed(best.sharpe)}</text>
+      <text x={x(best.volatility) + 8} y={y(best.return) - 6} fontSize="11" fill="#3B82F6" stroke="#fff" strokeWidth="3" paintOrder="stroke" strokeLinejoin="round">{'最优夏普 ' + fixed(best.sharpe)}</text>
       <circle cx={x(leanest.volatility)} cy={y(leanest.return)} r="4" fill="#94A3B8" />
-      <text x={x(leanest.volatility) + 8} y={y(leanest.return) + 16} fontSize="11" fill="currentColor" fillOpacity="0.7">{'最小波动 ' + pct(leanest.volatility)}</text>
+      <text x={x(leanest.volatility) + 8} y={y(leanest.return) + 16} fontSize="11" fill="currentColor" fillOpacity="0.7" stroke="#fff" strokeWidth="3" paintOrder="stroke" strokeLinejoin="round">{'最小波动 ' + pct(leanest.volatility)}</text>
     </svg>
   )
+}
+
+/** 待决⑥首版 A：前端组预设 2 window + 1 shock；窗口裁剪到数据首末日（越界 → 后端 available:false）。 */
+function presetScenarios(start: string, end: string, assets: string[]): PortfolioScenarioSpec[] {
+  const back = (days: number) => {
+    const iso = new Date(new Date(end + 'T00:00:00Z').getTime() - days * 86400000).toISOString().slice(0, 10)
+    return iso > start ? iso : start
+  }
+  const shockAsset = assets[0] ?? ''
+  return [
+    { type: 'window', name: '近 1 年窗口', start: back(365), end },
+    { type: 'window', name: '近 90 日窗口', start: back(90), end },
+    { type: 'shock', name: shockAsset + ' 单日 -20%', asset: shockAsset, return_shock: -0.2 },
+  ]
 }
 
 function ResultCard({ label, badge, value, unit, subs, note, spark }: {
@@ -130,6 +193,24 @@ export function Optimize() {
   const [running, setRunning] = useState(false)
   // task-74：同一路由双模式 Tab（默认多资产，保既有测试与 v1 行为）。
   const [tab, setTab] = useState<'single' | 'multi'>('multi')
+  // task-79 P3b：⑤情景随可用结果自动拉取（预设 2 window + 1 shock，portfolio=selected 与 optimize 同源解析）。
+  const scenarioQuery = useQuery({
+    queryKey: ['pbcio', 'portfolio-scenario', result?.params.start, result?.params.end, (result?.params.assets ?? []).join(',')],
+    queryFn: () => {
+      const current = result as PortfolioOptimizeResult
+      return api.pbcioPortfolioScenario({
+        assets: current.params.assets,
+        source: current.params.source,
+        window_days: current.params.window_days,
+        risk_free_rate: current.params.risk_free_rate,
+        portfolio: 'selected',
+        scenarios: presetScenarios(current.params.start, current.params.end, current.params.assets),
+      })
+    },
+    enabled: Boolean(result?.available) && tab === 'multi',
+    staleTime: 300_000,
+    retry: false,
+  })
 
   const toggleSymbol = (symbol: string) => {
     setSelected(previous => (previous.includes(symbol) ? previous.filter(item => item !== symbol) : [...previous, symbol]))
@@ -195,7 +276,7 @@ export function Optimize() {
               <p className="text-secondary">
                 {tab === 'single'
                   ? '新增 双模式 Tab + ①参数空间配置 ②结果排名 ③best 曲线 ④过拟合警示（7 码） · POST /single/optimize（S1 已上线 #77 · 对齐 §2.2 · schema 待接） · available=false → ②③④隐藏只留原因行 · 不含 AI 簇/数据管理挂点'
-                  : '新增 双模式 Tab 壳；③散点层与⑤情景对比（P3a/P3b 后端已合入 #82，前端接线随后续批次） · v1 四段沿用（配置/四卡/前沿/权重） · 对齐 §3 · 不含 AI 簇/数据管理挂点'}
+                  : '新增 双模式 Tab；③散点层（组合云 random_portfolios + 单资产点 asset_stats）与⑤情景对比（POST /portfolio/scenario 预设 3 条）已接线（P3a/P3b 已上线 #82） · v1 四段沿用（配置/四卡/前沿/权重） · 对齐 §3 · 不含 AI 簇/数据管理挂点'}
               </p>
             </div>
             <span className="rounded border border-border px-1.5 py-0.5 text-secondary">规格 ux-opt-v2-spec.md</span>
@@ -204,7 +285,7 @@ export function Optimize() {
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs text-secondary">
           <span className="rounded border border-border px-1.5 py-0.5">示例数据</span>
           <span>
-            本页零示例数据位：四卡/前沿/权重取自本次 /portfolio/optimize 响应真值；单资产结果取自 POST /single/optimize 响应（S1 已上线，响应到达前结果区不渲染）；两套数据域禁止混用。
+            本页零示例数据位：四卡/前沿/权重/散点云与资产点取自本次 /portfolio/optimize 响应真值；情景三行取自 POST /portfolio/scenario 响应真值（P3a/P3b 已上线 #82）；单资产结果取自 POST /single/optimize 响应（S1 已上线，响应到达前结果区不渲染）；两套数据域禁止混用。
           </span>
         </div>
         <Tabs
@@ -367,7 +448,10 @@ export function Optimize() {
             {frontier.length > 0 && (
               <section className="space-y-3 rounded-lg border border-border p-4" aria-label="有效前沿">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-medium">有效前沿 · 年化波动 vs 年化收益</h2>
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-medium">有效前沿 · 年化波动 vs 年化收益</h2>
+                    <span className="rounded border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-[11px] text-accent">③ 散点层 · P3a</span>
+                  </div>
                   <div className="flex flex-wrap gap-1.5 text-xs text-secondary">
                     <span className="rounded border border-border px-1.5 py-0.5">{result.params.method}</span>
                     <span className="rounded border border-border px-1.5 py-0.5">mode {result.params.mode}</span>
@@ -375,11 +459,76 @@ export function Optimize() {
                     <span className="rounded border border-border px-1.5 py-0.5">rf {pct(result.params.risk_free_rate)}</span>
                   </div>
                 </div>
-                <FrontierChart frontier={frontier} />
+                <FrontierChart frontier={frontier} randomPortfolios={result.random_portfolios} assetStats={result.asset_stats} />
+                <p className="text-xs text-secondary">
+                  {'来源 daily[' + result.params.source + '] · 窗口 ' + result.params.window_days + ' 日 · ' + (observations ?? '—') + ' 交易日 · 组合云=Dirichlet 采样降采样（P3a 透出，仅分布背景）· 单资产点=asset_stats 补收益/波动（P3a）· 权重和=1 不做空'}
+                </p>
                 <p className="text-xs text-secondary">{result.note}</p>
               </section>
             )}
 
+            {/* task-79（spec §2.2 布局）：⑤情景对比 + 权重分配并排。 */}
+            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+            <section className="space-y-3 rounded-lg border border-border p-4" aria-label="情景对比">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h2 className="font-medium">情景对比 · 组合 vs 等权基准</h2>
+                  <span className="rounded border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-[11px] text-accent">新增 ⑤</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5 text-xs text-secondary">
+                  <span className="rounded border border-border px-1.5 py-0.5">scenario ≤ 10</span>
+                  <span className="rounded border border-border px-1.5 py-0.5">窗口 ≥ 20 交易日</span>
+                </div>
+              </div>
+              <Notice error={scenarioQuery.error} loading={scenarioQuery.isLoading} />
+              {scenarioQuery.data && !scenarioQuery.data.available && (
+                <p className="text-sm text-secondary" role="status">{scenarioQuery.data.reason}</p>
+              )}
+              {scenarioQuery.data?.available && (scenarioQuery.data.scenarios ?? []).length > 0 && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs text-secondary">
+                        <th className="py-1 font-normal">情景</th>
+                        <th className="py-1 font-normal">窗口 / 冲击</th>
+                        <th className="py-1 font-normal">组合 累计·回撤·波动</th>
+                        <th className="py-1 font-normal">等权基准</th>
+                        <th className="py-1 text-right font-normal">Δ 累计</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(scenarioQuery.data.scenarios ?? []).map((row, index) => {
+                        const spec = scenarioQuery.data?.params?.scenarios?.[index]
+                        const shock = row.type === 'shock' && spec?.type === 'shock' ? spec : null
+                        const deltaPct = row.delta.cum_return * 100
+                        return (
+                          <tr key={row.name + index} className="border-t border-border/60">
+                            <td className="py-1.5">
+                              <span className="flex items-center gap-1.5">
+                                <span className="rounded border border-border px-1 py-0.5 text-[10px] text-secondary">{row.type}</span>
+                                <span className="font-medium">{row.name}</span>
+                              </span>
+                            </td>
+                            <td className="py-1.5 tabular-nums">
+                              {shock ? '单日一次性冲击（首日收益重写）' : row.window.start + ' → ' + row.window.end}
+                            </td>
+                            <td className="py-1.5 tabular-nums">{pct(row.portfolio.cum_return)} · {pct(row.portfolio.max_drawdown)} · {pct(row.portfolio.volatility)}</td>
+                            <td className="py-1.5 tabular-nums text-secondary">{pct(row.benchmark.cum_return)} · {pct(row.benchmark.max_drawdown)} · {pct(row.benchmark.volatility)}</td>
+                            <td className={'py-1.5 text-right tabular-nums ' + (row.delta.cum_return > 0 ? 'text-bull' : row.delta.cum_return < 0 ? 'text-bear' : 'text-secondary')}>
+                              {(deltaPct > 0 ? '+' : '') + deltaPct.toFixed(1)}pp
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <p className="text-xs text-secondary">
+                {'被测组合=selected · 窗口须落数据首末日（' + result.params.start + '→' + result.params.end + '）· POST /portfolio/scenario · 等权基准=同窗口等权'
+                  + (scenarioQuery.data?.note ? ' · ' + scenarioQuery.data.note : '')}
+              </p>
+            </section>
             <section className="space-y-3 rounded-lg border border-border p-4" aria-label="权重分配">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -414,6 +563,7 @@ export function Optimize() {
                 </tfoot>
               </table>
             </section>
+            </div>
 
             <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4" aria-label="来源与覆盖">
               <div className="space-y-1 text-xs text-secondary">

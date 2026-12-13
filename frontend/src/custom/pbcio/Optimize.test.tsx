@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api } from '@/lib/api'
-import type { PortfolioOptimizeResult } from '@/lib/pbcioTypes'
+import type { PortfolioOptimizeResult, PortfolioScenarioResult } from '@/lib/pbcioTypes'
 import { getResearchContext, setResearchContext } from '@/lib/researchContext'
 import { Optimize } from './Optimize'
 
@@ -29,6 +29,13 @@ const FRONTIER = Array.from({ length: 50 }, (_, i) => ({
 
 const NOTE = '收益=daily[tushare] 复权比例收益，窗口 2023-12-14→2026-12-13，对齐后有效交易日 724；年化 252 交易日；无风险利率 4.50%；权重和=1、不允许做空。'
 
+// task-79 P3a：随机组合云（真值来自 /portfolio/optimize 响应 random_portfolios）。
+const RANDOM_PORTFOLIOS = Array.from({ length: 12 }, (_, i) => ({
+  return: 0.05 + i * 0.012,
+  volatility: 0.08 + i * 0.011,
+  sharpe: 0.3 + i * 0.05,
+}))
+
 function fullResult(): PortfolioOptimizeResult {
   const allocation = { weights: WEIGHTS, annual_return: 0.165268, volatility: 0.15204, sharpe: 0.791025 }
   return {
@@ -44,8 +51,42 @@ function fullResult(): PortfolioOptimizeResult {
     max_sharpe: allocation,
     min_vol: { weights: WEIGHTS, annual_return: 0.133505, volatility: 0.130401, sharpe: 0.678712 },
     frontier: FRONTIER,
-    asset_stats: { '000300.SH': { observations: 724, first_date: '2023-12-15', last_date: '2026-12-11' } },
+    random_portfolios: RANDOM_PORTFOLIOS,
+    asset_stats: {
+      '000300.SH': { observations: 724, first_date: '2023-12-15', last_date: '2026-12-11' },
+      '513100.SH': { observations: 724, first_date: '2023-12-15', last_date: '2026-12-11', annual_return: 0.142, volatility: 0.213, sharpe: 0.61 },
+    },
     note: NOTE,
+  }
+}
+
+// task-79 P3b：情景响应真值形状（2 window + 1 shock，对齐 backend opt_scenario.py）。
+function fullScenarioResult(): PortfolioScenarioResult {
+  const metrics = (cum: number, dd: number, vol: number) => ({ cum_return: cum, max_drawdown: dd, volatility: vol })
+  return {
+    available: true,
+    reason: null,
+    params: {
+      assets: ['000300.SH', '513100.SH'],
+      source: 'tushare',
+      window_days: 1095,
+      risk_free_rate: 0.045,
+      weights: null,
+      portfolio: 'selected',
+      scenarios: [
+        { type: 'window', name: '近 1 年窗口', start: '2025-12-13', end: '2026-12-13' },
+        { type: 'window', name: '近 90 日窗口', start: '2026-09-14', end: '2026-12-13' },
+        { type: 'shock', name: '000300.SH 单日 -20%', asset: '000300.SH', return_shock: -0.2 },
+      ],
+      start: '2023-12-14',
+      end: '2026-12-13',
+    },
+    scenarios: [
+      { name: '近 1 年窗口', type: 'window', window: { start: '2025-12-13', end: '2026-12-13', observations: 243 }, portfolio: metrics(0.0912, -0.0843, 0.151), benchmark: metrics(0.0622, -0.1271, 0.183), delta: metrics(0.029, 0.0428, -0.032) },
+      { name: '近 90 日窗口', type: 'window', window: { start: '2026-09-14', end: '2026-12-13', observations: 61 }, portfolio: metrics(0.0261, -0.0312, 0.118), benchmark: metrics(0.0188, -0.0401, 0.125), delta: metrics(0.0073, 0.0089, -0.007) },
+      { name: '000300.SH 单日 -20%', type: 'shock', window: { start: '2023-12-14', end: '2026-12-13', observations: 724 }, portfolio: metrics(-0.066, -0.241, 0.162), benchmark: metrics(0.158, -0.19, 0.149), delta: metrics(-0.224, -0.051, 0.013) },
+    ],
+    note: 'daily[tushare] · 同窗口等权基准 · 年化 252 交易日',
   }
 }
 
@@ -60,6 +101,7 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   vi.spyOn(api, 'pbcioPortfolioSymbols').mockResolvedValue({ source: 'tushare', symbols: POOL })
   vi.spyOn(api, 'pbcioPortfolioOptimize').mockResolvedValue(fullResult())
+  vi.spyOn(api, 'pbcioPortfolioScenario').mockResolvedValue(fullScenarioResult())
 })
 
 afterEach(async () => {
@@ -256,4 +298,123 @@ it('task-74: 双模式 Tab——默认多资产 v1，切单资产显示参数空
   await until(() => (host.textContent || '').includes('标的池（'), '回到多资产 Tab')
   expect(host.querySelector('[aria-label="参数空间配置"]')).toBeNull()
   expect(host.textContent).toContain('标的池（20 个 · 已选 0）')
+})
+
+it('task-79: ③散点层——请求中不渲染，响应后组合云与单资产点按真值渲染', async () => {
+  let release!: (value: PortfolioOptimizeResult) => void
+  vi.mocked(api.pbcioPortfolioOptimize).mockReturnValueOnce(new Promise(resolve => { release = resolve }))
+  await renderPool()
+  await clickSymbol('000300.SH')
+  await clickSymbol('513100.SH')
+  await act(async () => buttonByText('运行优化').click())
+  expect(buttonByText('运行中').hasAttribute('disabled')).toBe(true)
+  expect(host.querySelector('[aria-label="有效前沿"]')).toBeNull()
+
+  await act(async () => { release(fullResult()) })
+  await until(() => host.querySelector('svg [data-layer="cloud"]') !== null, '组合云渲染')
+  expect(host.querySelectorAll('svg [data-layer="cloud"]')).toHaveLength(RANDOM_PORTFOLIOS.length)
+  // asset_stats 仅 513100.SH 带收益/波动 → 1 个单资产点；000300.SH 无收益字段被过滤
+  expect(host.querySelectorAll('svg [data-layer="asset"]')).toHaveLength(1)
+  expect(host.querySelector('svg title')!.textContent).toContain('513100.SH')
+  expect(host.textContent).toContain('③ 散点层 · P3a')
+  expect(host.textContent).toContain('组合云=Dirichlet 采样降采样')
+  expect(host.textContent).toContain('单资产点=asset_stats 补收益/波动')
+})
+
+it('task-79: ③散点层字段级空态——云/收益字段缺失时层不渲染，前沿照常', async () => {
+  vi.mocked(api.pbcioPortfolioOptimize).mockResolvedValue({
+    ...fullResult(),
+    random_portfolios: null,
+    asset_stats: { '000300.SH': { observations: 724, first_date: '2023-12-15', last_date: '2026-12-11' } },
+  })
+  await renderPool()
+  await clickSymbol('000300.SH')
+  await clickSymbol('513100.SH')
+  await act(async () => buttonByText('运行优化').click())
+  await until(() => host.querySelector('[aria-label="有效前沿"]') !== null, '前沿渲染')
+  expect(host.querySelector('svg [data-layer="cloud"]')).toBeNull()
+  expect(host.querySelector('svg [data-layer="asset"]')).toBeNull()
+  expect(host.querySelector('svg polyline')).not.toBeNull()
+  expect(host.textContent).toContain('组合云=Dirichlet 采样降采样')
+})
+
+it('task-79: ⑤情景——预设 3 条随结果自动拉取，三行表与 prov 真值渲染', async () => {
+  await renderPool()
+  await clickSymbol('000300.SH')
+  await clickSymbol('513100.SH')
+  await act(async () => buttonByText('运行优化').click())
+  await until(() => host.querySelector('[aria-label="情景对比"] table') !== null, '情景表')
+
+  // payload：portfolio=selected + 预设 2 window + 1 shock，窗口按数据首末日裁剪
+  expect(api.pbcioPortfolioScenario).toHaveBeenCalledTimes(1)
+  const payload = vi.mocked(api.pbcioPortfolioScenario).mock.calls[0][0]
+  expect(payload.portfolio).toBe('selected')
+  // assets 取服务端回显 params.selected（夹具 5 只），非本地点击态
+  expect(payload.assets).toEqual(['000300.SH', '000905.SH', '510050.SH', '510880.SH', '513100.SH'])
+  expect(payload.scenarios).toHaveLength(3)
+  expect(payload.scenarios.map(spec => spec.type)).toEqual(['window', 'window', 'shock'])
+  expect(payload.scenarios[0]).toMatchObject({ type: 'window', start: '2025-12-13', end: '2026-12-13' })
+  expect(payload.scenarios[1]).toMatchObject({ type: 'window', start: '2026-09-14', end: '2026-12-13' })
+  expect(payload.scenarios[2]).toMatchObject({ type: 'shock', asset: '000300.SH', return_shock: -0.2 })
+
+  const section = host.querySelector('[aria-label="情景对比"]')!
+  const table = section.querySelector('table')!
+  expect(table.querySelectorAll('thead th')).toHaveLength(5)
+  expect(table.querySelector('thead')!.textContent).toContain('Δ 累计')
+  const rows = table.querySelectorAll('tbody tr')
+  expect(rows).toHaveLength(3)
+  expect(rows[0].textContent).toContain('近 1 年窗口')
+  expect(rows[0].textContent).toContain('9.12%')
+  expect(rows[1].textContent).toContain('近 90 日窗口')
+  expect(rows[2].textContent).toContain('单日一次性冲击')
+  // Δ 正红负绿（A 股语义）
+  expect(rows[0].querySelector('td:last-child')!.className).toContain('text-bull')
+  expect(rows[2].querySelector('td:last-child')!.className).toContain('text-bear')
+  expect(section.textContent).toContain('被测组合=selected')
+  expect(section.textContent).toContain('POST /portfolio/scenario')
+  expect(section.textContent).toContain('等权基准=同窗口等权')
+})
+
+it('task-79: ⑤情景请求中——loading 态且不渲染表', async () => {
+  vi.mocked(api.pbcioPortfolioScenario).mockReturnValueOnce(new Promise(() => {}))
+  await renderPool()
+  await clickSymbol('000300.SH')
+  await clickSymbol('513100.SH')
+  await act(async () => buttonByText('运行优化').click())
+  await until(() => host.querySelector('[aria-label="有效前沿"]') !== null, '前沿渲染')
+  const section = host.querySelector('[aria-label="情景对比"]')!
+  await until(() => section.querySelector('[role="status"]') !== null, 'scenario loading')
+  expect(section.textContent).toContain('正在读取已发布数据')
+  expect(section.querySelector('table')).toBeNull()
+})
+
+it('task-79: ⑤情景失败——section 内 role=alert，不渲染表', async () => {
+  vi.mocked(api.pbcioPortfolioScenario).mockRejectedValueOnce(new Error('503：情景服务暂不可用'))
+  await renderPool()
+  await clickSymbol('000300.SH')
+  await clickSymbol('513100.SH')
+  await act(async () => buttonByText('运行优化').click())
+  await until(() => host.querySelector('[aria-label="有效前沿"]') !== null, '前沿渲染')
+  const section = host.querySelector('[aria-label="情景对比"]')!
+  await until(() => section.querySelector('[role="alert"]') !== null, 'scenario error')
+  expect(section.querySelector('[role="alert"]')!.textContent).toContain('503：情景服务暂不可用')
+  expect(section.querySelector('table')).toBeNull()
+})
+
+it('task-79: ⑤情景 available=false——只留 reason 一行，整表隐藏', async () => {
+  vi.mocked(api.pbcioPortfolioScenario).mockResolvedValue({
+    ...fullScenarioResult(),
+    available: false,
+    reason: '窗口 2020-01-01→2020-02-01 越出数据范围（最早 2023-12-14）',
+    scenarios: null,
+  })
+  await renderPool()
+  await clickSymbol('000300.SH')
+  await clickSymbol('513100.SH')
+  await act(async () => buttonByText('运行优化').click())
+  await until(() => host.querySelector('[aria-label="有效前沿"]') !== null, '前沿渲染')
+  const section = host.querySelector('[aria-label="情景对比"]')!
+  await until(() => (section.querySelector('[role="status"]')?.textContent || '').includes('越出数据范围'), 'scenario empty reason')
+  expect(section.textContent).toContain('越出数据范围')
+  expect(section.querySelector('table')).toBeNull()
 })

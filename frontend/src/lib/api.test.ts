@@ -100,3 +100,25 @@ it('keeps timeout feedback as before', async () => {
   await rejection
   expect(toast).toHaveBeenCalledWith('请求超时（30s）· /api/financials/metrics', 'error')
 })
+
+it('task-79: pbcioPortfolioScenario POSTs /portfolio/scenario with the scenario payload', async () => {
+  const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ available: true, reason: null, params: null, scenarios: [], note: null }), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  }))
+  vi.stubGlobal('fetch', fetcher)
+
+  const payload = {
+    assets: ['000300.SH', '000905.SH'],
+    portfolio: 'selected' as const,
+    scenarios: [
+      { type: 'window' as const, name: '近 1 年窗口', start: '2025-12-13', end: '2026-12-13' },
+      { type: 'shock' as const, name: '000300.SH 单日 -20%', asset: '000300.SH', return_shock: -0.2 },
+    ],
+  }
+  await expect(api.pbcioPortfolioScenario(payload)).resolves.toMatchObject({ available: true })
+  expect(fetcher).toHaveBeenCalledWith(
+    expect.stringContaining('/api/custom/pbcio/portfolio/scenario'),
+    expect.objectContaining({ method: 'POST', body: JSON.stringify(payload) }),
+  )
+})
