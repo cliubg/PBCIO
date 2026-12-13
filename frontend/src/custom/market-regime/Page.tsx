@@ -9,6 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { AiPageActions } from '@/custom/pbcio/AiPageActions'
 import * as echarts from '@/lib/echartsRuntime'
 import {
   Activity, RefreshCw, Loader2, Gauge, TrendingUp, TrendingDown, Minus,
@@ -680,10 +681,13 @@ export function Regime() {
           <h1>市场环境</h1>
           {latest && <p>盘后数据 · <time dateTime={latest.date}>{latest.date}</time></p>}
         </div>
-        <button type="button" onClick={handleRecompute} disabled={recomputing} className="regime-action">
-          {recomputing ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : <RefreshCw aria-hidden="true" className="size-4" />}
-          {recomputing ? '重算中…' : '重算'}
-        </button>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={handleRecompute} disabled={recomputing} className="regime-action">
+            {recomputing ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : <RefreshCw aria-hidden="true" className="size-4" />}
+            {recomputing ? '重算中…' : '重算'}
+          </button>
+          <AiPageActions pageId="tsp.regime" />
+        </div>
       </header>
 
       {/* ── 视图切换: 市场环境 / 情绪周期 (两组内容 tab 隔离, 减少单页高度) ── */}
