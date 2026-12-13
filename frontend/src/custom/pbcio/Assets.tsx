@@ -14,6 +14,7 @@ import {
 import { L1MetricBand } from './L1MetricBand'
 import { fxL1Metrics } from './FxL1Band'
 import { commoditiesL1Metrics } from './CommoditiesL1Band'
+import { BondPerspectiveStrip, bondConclusion, bondL1Metrics, spreadChip } from './BondL1Band'
 
 const CURVES = [
   ['CFETS_CGB.CN', '中国国债（CFETS，含历史）'], ['CFETS_CDB.CN', '国开债（CFETS，含历史）'], ['CFETS_MTN_AAA.CN', 'AAA 中短期票据（CFETS，含历史）'],
@@ -669,6 +670,13 @@ function BondSearch({ start, end, term, sources, sourceStatusLoading = false, so
   })
   const result = spread.data
   const latest = result?.rows.at(-1)
+  // 视角条三类利差（bonds-plan.md §4）：信用=AAA 中票 vs 国债、等级=AA vs AAA、期限=CGB 10Y-1Y。
+  const creditParams = { credit_symbol: 'CFETS_MTN_AAA.CN', benchmark_symbol: 'CFETS_CGB.CN', term_years: term, benchmark_term_years: term, start_date: start, end_date: end }
+  const ratingParams = { credit_symbol: 'CFETS_MTN_AA.CN', benchmark_symbol: 'CFETS_MTN_AAA.CN', term_years: term, benchmark_term_years: term, start_date: start, end_date: end }
+  const termParams = { credit_symbol: 'CFETS_CGB.CN', benchmark_symbol: 'CFETS_CGB.CN', term_years: 10, benchmark_term_years: 1, start_date: start, end_date: end }
+  const creditSpread = useQuery({ queryKey: QK.pbcioSpread(creditParams), queryFn: () => api.pbcioSpread(creditParams), enabled: !!selected, refetchInterval: 60000 })
+  const ratingSpread = useQuery({ queryKey: QK.pbcioSpread(ratingParams), queryFn: () => api.pbcioSpread(ratingParams), enabled: !!selected, refetchInterval: 60000 })
+  const termSpread = useQuery({ queryKey: QK.pbcioSpread(termParams), queryFn: () => api.pbcioSpread(termParams), enabled: !!selected, refetchInterval: 60000 })
   const sourceName = (value: unknown) => sources.find(source => source.name === value)?.display_name ?? displayValue(value)
   const bondSource = String(details.data?.source || newestValuation?.source || '')
   const bondSourceLabel = sourceName(bondSource)
@@ -762,6 +770,22 @@ function BondSearch({ start, end, term, sources, sourceStatusLoading = false, so
     { title: '个券参考利差', error: spread.error, retry: () => { void spread.refetch() } },
     { title: '来源状态', error: sourceStatusError, retry: retrySourceStatus },
   ]
+  const spreadChips = [
+    spreadChip(creditSpread.data?.rows ?? [], '信用利差', '', 'credit'),
+    spreadChip(ratingSpread.data?.rows ?? [], '等级利差', 'AAA vs AA+'),
+    spreadChip(termSpread.data?.rows ?? [], '期限利差', '10Y-1Y'),
+  ]
+  const chipDates = spreadChips.flatMap(chip => chip ? [chip.date] : []).sort()
+  const ratingRaw = newestValuation?.rating ?? profile?.rating
+  const conclusion = bondConclusion({
+    valuations,
+    valuationSummary: details.data?.summary,
+    spreads: result?.rows ?? [],
+    rating: typeof ratingRaw === 'string' && ratingRaw ? ratingRaw : null,
+    providerLabel: newestValuation?.valuation_provider === 'CFETS' ? 'CFETS'
+      : newestValuation?.valuation_provider === 'ChinaBond' ? '中债估值'
+      : bondSourceLabel,
+  })
 
   return <div className="min-w-0 space-y-5">
     <section aria-label="研究对象与条件" className="space-y-3 rounded-lg border border-border p-3">
@@ -778,14 +802,20 @@ function BondSearch({ start, end, term, sources, sourceStatusLoading = false, so
       </dl>
     </section>
 
+    <L1MetricBand
+      metrics={bondL1Metrics({ valuations, valuationSummary: details.data?.summary, spreads: result?.rows ?? [], benchmarkLabel })}
+      ariaLabel="L1 四要素指标带"
+      loading={details.isLoading}
+      error={details.error}
+      onRetry={() => { void details.refetch() }}
+    />
+    <BondPerspectiveStrip chips={spreadChips} asOf={chipDates[0]} />
+
     <section aria-label="当前结论" className="space-y-3 rounded-lg border border-border p-3">
       <h2 className="font-medium">当前结论</h2>
       <Notice error={profileQuery.error ?? details.error} loading={details.isLoading}
         empty={!details.isLoading && !valuations.length ? details.data?.reason || '所选区间没有已发布的个券收益率。' : undefined} />
-      <WindowSummary summary={result?.summary} unit="bp" />
-      {latest ? (
-        <p className="text-xs text-secondary">最新共同观察日 {displayValue(latest.date)} · 估值/成交来源 {sourceName(latest.source)} · 基准来源 {sourceName(latest.benchmark_source)} · 数据版本 {result?.generation ?? '—'}</p>
-      ) : !loading && !error && (
+      {conclusion ? <p className="text-sm">{conclusion}</p> : !loading && !error && (
         <p className="text-sm text-secondary">{result?.gaps[0]?.reason || '当前区间尚无可计算的个券参考利差。'}</p>
       )}
     </section>

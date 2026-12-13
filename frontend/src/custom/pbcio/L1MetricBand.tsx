@@ -25,6 +25,8 @@ export interface L1Metric {
   naReason?: string
   /** true 时按数值符号加 ▲/▼ 并按红涨绿跌着色。 */
   arrow?: boolean
+  /** true 时倒序着色（债券价格方向：负值=红 ▲，正值=绿 ▼）；缺省 false 保持 A 股红涨绿跌。 */
+  invertColor?: boolean
   spark?: { date: string; value: number }[]
 }
 
@@ -73,7 +75,8 @@ export function MetricCard(metric: L1Metric) {
   const state = metric.state ?? (metric.value === null || metric.value === undefined ? 'empty' : 'ok')
   const numeric = typeof metric.value === 'number' && Number.isFinite(metric.value)
   const live = state === 'ok' || state === 'stale'
-  const positive = numeric && (metric.value as number) >= 0
+  const positive =
+    numeric && (metric.invertColor ? (metric.value as number) < 0 : (metric.value as number) >= 0)
   const showArrow = live && metric.arrow && numeric
   const main = live
     ? `${numeric ? (metric.value as number).toFixed(2) : String(metric.value)}${metric.unit ?? ''}`
