@@ -103,7 +103,7 @@ function ErpHistoryChart({ item }: { item: BroadBenchmarkEnvironment }) {
       bondDate: point.bond_observation_date,
     }))
     .filter(point => typeof point.value === 'number' && Number.isFinite(point.value))
-  if (!points.length) return <p className="text-xs text-muted">暂无可展示的股债收益差历史。</p>
+  if (!points.length) return null
   const width = 520
   const height = 150
   const left = 42
@@ -132,7 +132,7 @@ function ErpHistoryChart({ item }: { item: BroadBenchmarkEnvironment }) {
 
 function FearHistoryChart({ item }: { item: BroadBenchmarkEnvironment }) {
   const points = item.fear_greed.history.filter(point => typeof point.score === 'number' && Number.isFinite(point.score))
-  if (!points.length) return <p className="text-xs text-muted">暂无可展示的简化恐贪历史。</p>
+  if (!points.length) return null
   const width = 520
   const height = 150
   const left = 34
