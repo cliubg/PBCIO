@@ -70,9 +70,11 @@ function signed(value: number | undefined | null, digits = 1): string {
   return `${value > 0 ? '+' : ''}${value.toFixed(digits)}`
 }
 
-/** 单张指标卡（live 态渲染；na/empty 由指标带层过滤，不渲染卡壳）。 */
+/** 单张指标卡（live 态渲染；na 由带层过滤且显示 naReason，empty 直渲亦整卡隐藏）。 */
 export function MetricCard(metric: L1Metric) {
   const state = metric.state ?? (metric.value === null || metric.value === undefined ? 'empty' : 'ok')
+  // 空态（2026-12-13 定稿，task-61）：指标位无数据 → 整卡隐藏，不显示占位文案。
+  if (state === 'empty') return null
   const numeric = typeof metric.value === 'number' && Number.isFinite(metric.value)
   const live = state === 'ok' || state === 'stale'
   const positive =
@@ -80,9 +82,7 @@ export function MetricCard(metric: L1Metric) {
   const showArrow = live && metric.arrow && numeric
   const main = live
     ? `${numeric ? (metric.value as number).toFixed(2) : String(metric.value)}${metric.unit ?? ''}`
-    : state === 'na'
-      ? (metric.naReason || '当前不可用')
-      : (metric.note || '暂无已发布数据')
+    : (metric.naReason || '当前不可用')
   return (
     <article aria-label={metric.label} className="rounded-lg border border-border bg-surface p-3" data-element={metric.element} data-state={state}>
       <div className="flex items-center justify-between gap-2">
