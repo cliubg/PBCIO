@@ -127,7 +127,7 @@ class TushareProvider(ResearchProvider):
         "catalog", "daily", "fund_profiles", "fund_managers", "fund_nav",
         "fund_dividends", "fund_holdings", "fund_assets", "adj_factor",
         "futures_contracts", "futures_daily", "price_limits", "yield_curve", "series",
-        "etf_profiles",
+        "etf_profiles", "top_list",
     )
 
     def call(
@@ -446,6 +446,24 @@ class TushareProvider(ResearchProvider):
                 "time_basis": "FXCM reported GMT trading_date",
                 **({"price_basis": "spot", "currency": "USD"} if definition else {}),
             } for row in raw])
+        if dataset == "top_list":
+            # 龙虎榜每日详情 (备份源): 映射到 dragon_tiger 的 stock_items 契约,
+            # fuyao 失败/配额超限时由 get_dragon_tiger 降级使用
+            raw = self.call("top_list", values, limit=limit, offset=offset)
+            rows = []
+            for row in raw:
+                pct = numeric(row.get("pct_change"))
+                rows.append({
+                    **row,
+                    "thscode": row.get("ts_code"),
+                    "ticker": str(row.get("ts_code") or "").split(".")[0],
+                    "date": iso_date(row.get("trade_date")),
+                    "net_value": numeric(row.get("net_amount")),  # 元: 龙虎榜净额
+                    "change": None if pct is None else pct / 100,  # 比率: 契约 change 为小数
+                    "reason": row.get("reason"),
+                    "source": self.name,
+                })
+            return self.result(rows, api_name="top_list")
         raise SourceError(self.name, "unsupported", "Tushare 未声明该研究数据集")
 
 

@@ -7,6 +7,8 @@ fuyao 未配置时返回 source_unavailable 状态, 前端降级提示。
 - 三榜一次取齐: all/org 为股票表 (org 额外带机构 4 字段), hot_money 为席位表
 - 历史榜单不可变 → 按日落 JSON 缓存 (data/dragon_tiger/date=YYYY-MM-DD.json)
 - 当日榜单盘中未发布 → 自动回退上一交易日并标记 state=fallback_prev
+- fuyao 失败 (含账号级配额 4001) → 自动降级 tushare top_list 备份 (仅全市场榜,
+  state=ok + backup_source="tushare"), 备份不可用才回退上一交易日 / no_data
 
 日期解析: 接口对显式非交易日报 code=1002, 本层用本地 kline_daily 分区日期
 把目标日回退到「≤目标日的最近交易日」, 规避报错。
@@ -91,6 +93,55 @@ def _boards_of(provider, board_type: str, iso: str | None) -> dict:
         "stock_items": normalize_stock_items(data.get("stock_items") or []),
         "hot_money_items": normalize_hot_money_items(data.get("hot_money_items") or []),
     }
+
+
+def _backup_provider(data_dir: Path):
+    """tushare 备份 provider (读 research.json 的 sources.tushare)。未配置/配置异常返回 None。"""
+    from app.data_providers.pbcio import create_provider, provider_specs
+    from app.services.source_credentials import resolve_credentials
+
+    path = data_dir / "user_data" / "pbcio" / "research.json"
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8")).get("sources", {}).get("tushare", {})
+    except Exception:  # noqa: BLE001 - 缺文件/坏 JSON/结构不对都视为未配置
+        return None
+    if not isinstance(saved, dict) or not saved.get("enabled"):
+        return None
+    spec = next((item for item in provider_specs() if item.get("name") == "tushare"), None)
+    if spec is None:
+        return None
+    try:
+        return create_provider("tushare", resolve_credentials(spec, saved, data_dir))
+    except Exception as e:  # noqa: BLE001 - 备份源不可用只降级, 不影响主路径
+        logger.warning("tushare 龙虎榜备份源不可用: %s", e)
+        return None
+
+
+def _tushare_backup(data_dir: Path, iso: str) -> dict | None:
+    """fuyao 失败时的备份: tushare top_list 全市场榜 → _boards_of 同构容器。
+
+    仅 all 榜 (org/席位无对应接口, 留空); 未配置/无数据/任何失败返回 None,
+    调用方继续走既有回退链。
+    """
+    try:
+        provider = _backup_provider(data_dir)
+        if provider is None:
+            return None
+        rows = provider.fetch("top_list", {"date": iso}).rows
+        items = normalize_stock_items(rows)
+        if not items:
+            return None
+        trade = str(items[0].get("date") or iso)
+        return {
+            "trade_date": trade,
+            "count": len(items),
+            "stock_count": len({str(item.get("thscode")) for item in items}),
+            "stock_items": items,
+            "hot_money_items": [],
+        }
+    except Exception as e:  # noqa: BLE001 - 备份失败只影响降级路径
+        logger.warning("tushare 龙虎榜备份失败: %s", e)
+        return None
 
 
 _TICKER_RE = re.compile(r"^(\d{6})(?:\.[A-Za-z]{2})?$")
@@ -203,8 +254,9 @@ def _store_cache(path: Path, payload: dict) -> None:
 def get_dragon_tiger(data_dir: Path, target: date_cls | None = None) -> dict:
     """取龙虎榜 (三榜)。返回给前端的统一容器。
 
-    state: ok (正常) | fallback_prev (当日未发布, 已回退上一期并带上一期数据)
-          | source_unavailable (未配置 fuyao) | no_data (拉取失败)
+    state: ok (正常; fuyao 失败经 tushare top_list 备份成功时带 backup_source="tushare")
+          | fallback_prev (当日未发布, 已回退上一期并带上一期数据)
+          | source_unavailable (未配置 fuyao) | no_data (拉取失败, 备份也不可用)
     """
     # 无目标日 → 最近本地交易日 (走缓存判定; 本地无任何分区才让 fuyao 自取默认)
     if target is None:
@@ -245,6 +297,35 @@ def get_dragon_tiger(data_dir: Path, target: date_cls | None = None) -> dict:
                 _store_cache(_cache_path(data_dir, actual), payload)
         return payload
     except FuyaoError as e:
+        # fuyao 失败 (含账号级配额 4001) → 先试 tushare top_list 备份:
+        # 能拿到目标日榜单就直接交付 (state 仍为 ok, backup_source 标注出处),
+        # 优先于回退上一交易日 (配额死时仍给当日最新榜)
+        if trade_date is not None:
+            backup = _tushare_backup(data_dir, trade_date.isoformat())
+            if backup is not None:
+                empty = {
+                    "trade_date": backup.get("trade_date"),
+                    "stock_count": 0, "count": 0,
+                    "stock_items": [], "hot_money_items": [],
+                }
+                payload = {
+                    "state": "ok",
+                    "requested_date": explicit,
+                    "trade_date": backup.get("trade_date"),
+                    "backup_source": "tushare",
+                    "all": backup,
+                    "org": dict(empty),
+                    "hot_money": dict(empty),
+                }
+                try:
+                    backup_day = date_cls.fromisoformat(str(backup.get("trade_date")))
+                except ValueError:
+                    backup_day = None
+                if backup_day is not None and backup_day < today:
+                    with contextlib.suppress(OSError):
+                        _store_cache(_cache_path(data_dir, backup_day), payload)
+                logger.warning("龙虎榜 fuyao 失败, 已降级 tushare top_list 备份: %s", e)
+                return payload
         # 显式日期失败 (当日未发布 / 边界日) → 回退上一交易日一次
         if trade_date is not None:
             prev = _prev_trading_day(data_dir, trade_date)
