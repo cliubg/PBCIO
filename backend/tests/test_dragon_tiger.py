@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -130,6 +131,47 @@ def test_total_failure_returns_no_data(data_dir, monkeypatch):
     out = dt.get_dragon_tiger(data_dir, date(2026, 8, 28))
     assert out["state"] == "no_data"
     assert "2026-08-28" in out.get("message", "")
+
+
+def test_fuyao_failure_falls_back_to_tushare_backup(data_dir, monkeypatch):
+    # fuyao 失败 (含账号级配额 4001) → 自动降级 tushare top_list:
+    # state 仍为 ok, backup_source 标注出处, org/席位榜留空
+    provider = _use_provider(monkeypatch, _FakeProvider(fail_dates={"2026-08-28"}))
+    cfg = data_dir / "user_data" / "pbcio" / "research.json"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text(json.dumps({
+        "sources": {"tushare": {"enabled": True, "config": {"token": "test-token"}}},
+    }), encoding="utf-8")
+    backup_rows = [{
+        "ts_code": "600519.SH", "name": "贵州茅台", "trade_date": "20260828",
+        "pct_change": 5.0, "net_amount": 1.5e8, "reason": "日涨幅偏离值达7%",
+        "thscode": "600519.SH", "ticker": "600519", "date": "2026-08-28",
+        "net_value": 1.5e8, "change": 0.05,
+    }]
+    created = {}
+
+    def fake_create(name, config, **kwargs):
+        created["name"] = name
+        created["config"] = config
+        return SimpleNamespace(
+            fetch=lambda dataset, params: SimpleNamespace(rows=list(backup_rows)))
+
+    monkeypatch.setattr("app.data_providers.pbcio.create_provider", fake_create)
+    out = dt.get_dragon_tiger(data_dir, date(2026, 8, 28))
+    assert provider.calls  # 先试 fuyao
+    assert created["name"] == "tushare"
+    assert created["config"].get("token") == "test-token"
+    assert out["state"] == "ok"
+    assert out["backup_source"] == "tushare"
+    assert out["trade_date"] == "2026-08-28"
+    assert out["requested_date"] == "2026-08-28"
+    assert [i["thscode"] for i in out["all"]["stock_items"]] == ["600519.SH"]
+    assert out["org"]["stock_items"] == []
+    assert out["hot_money"]["hot_money_items"] == []
+    # 历史日 → 备份按日落缓存, 与既有缓存形状兼容
+    cached = json.loads((data_dir / "dragon_tiger" / "date=2026-08-28.json").read_text(encoding="utf-8"))
+    assert cached["state"] == "ok"
+    assert cached["backup_source"] == "tushare"
 
 
 def test_corrupt_cache_refetches(data_dir, monkeypatch):
