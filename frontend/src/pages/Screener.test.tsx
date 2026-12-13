@@ -170,7 +170,10 @@ it('clears a failed minute run when opening a counted daily card, without recalc
   expect(host.textContent).not.toContain(errorMessage)
   expect(api.screenerRunPreset).toHaveBeenCalledTimes(1)
   expect(api.screenerRunAll).not.toHaveBeenCalled()
-  expect(fetch).not.toHaveBeenCalled()
+  // P2 结果画像带需 250d 批量日K (同端点参数化): 网络仅此一类, 无策略重算、无其他原始拉取
+  const fetchUrls = vi.mocked(fetch).mock.calls.map(([input]) => String(input))
+  expect(fetchUrls.length).toBeGreaterThan(0)
+  expect(fetchUrls.every(url => url.includes('/api/kline/daily-batch'))).toBe(true)
 })
 
 it('still displays a genuine error from the currently selected strategy', async () => {
