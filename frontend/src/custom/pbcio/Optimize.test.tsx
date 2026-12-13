@@ -99,7 +99,8 @@ async function clickSymbol(symbol: string) {
 
 async function renderPool() {
   await render()
-  await until(() => host.querySelectorAll('button[aria-pressed]').length > 0, '标的池 chips')
+  // task-74：双模式 Tab 的 tab 按钮也带 aria-pressed，计数与等待只看标的池 chips。
+  await until(() => host.querySelectorAll('button[aria-pressed]:not([role="tab"])').length > 0, '标的池 chips')
 }
 
 it('task-51: 页面注册 research.optimize 上下文且 action_ids 为空', async () => {
@@ -117,7 +118,7 @@ it('task-51: 页面注册 research.optimize 上下文且 action_ids 为空', asy
 it('标的池渲染 20 个逐代码 chips 且可多选', async () => {
   await renderPool()
   expect(host.textContent).toContain('标的池（20 个 · 已选 0）')
-  expect(host.querySelectorAll('button[aria-pressed]')).toHaveLength(20)
+  expect(host.querySelectorAll('button[aria-pressed]:not([role="tab"])')).toHaveLength(20)
   await clickSymbol('000300.SH')
   await clickSymbol('513100.SH')
   expect(host.textContent).toContain('已选 2')
@@ -227,4 +228,30 @@ it('结构性错误 422 走页头 error 行不进结果区', async () => {
   const alert = host.querySelector('[role="alert"]')
   expect(alert?.textContent).toContain('组合优化请求未通过校验')
   expect(host.querySelector('[aria-label="结果概览"]')).toBeNull()
+})
+
+it('task-74: 双模式 Tab——默认多资产 v1，切单资产显示参数空间配置壳', async () => {
+  vi.spyOn(api, 'strategyList').mockResolvedValue({ strategies: [] })
+  await renderPool()
+  expect(host.querySelector('[role="tablist"]')).not.toBeNull()
+  const tabs = Array.from(host.querySelectorAll('[role="tablist"] [role="tab"]'))
+  expect(tabs).toHaveLength(2)
+  expect(tabs.map(tab => tab.textContent)).toEqual(['单资产参数优化', '多资产组合优化'])
+  expect(tabs[1].getAttribute('aria-selected')).toBe('true')
+  expect(host.textContent).toContain('优化配置')
+  expect(host.textContent).not.toContain('参数空间配置')
+  expect(host.textContent).toContain('禁止混用')
+  expect(host.textContent).toContain('v1 四段沿用')
+
+  await act(async () => buttonByText('单资产参数优化').click())
+  await until(() => (host.textContent || '').includes('参数空间配置'), '单资产 Tab 壳')
+  expect(host.querySelector('[aria-label="参数空间配置"]')).not.toBeNull()
+  expect(host.textContent).toContain('POST /api/custom/pbcio/single/optimize')
+  expect(host.textContent).toContain('task-71 后端在建')
+  expect(host.querySelector('[aria-label="结果排名"]')).toBeNull()
+
+  await act(async () => buttonByText('多资产组合优化').click())
+  await until(() => (host.textContent || '').includes('标的池（'), '回到多资产 Tab')
+  expect(host.querySelector('[aria-label="参数空间配置"]')).toBeNull()
+  expect(host.textContent).toContain('标的池（20 个 · 已选 0）')
 })

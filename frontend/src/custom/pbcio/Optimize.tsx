@@ -7,7 +7,8 @@ import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { PortfolioFrontierPoint, PortfolioOptimizePayload, PortfolioOptimizeResult } from '@/lib/pbcioTypes'
-import { ActionableError, Button, Notice, ResearchHeader, inputClass } from './ui'
+import { ActionableError, Button, Notice, ResearchHeader, Tabs, inputClass } from './ui'
+import { SingleOptimize } from './SingleOptimize'
 
 const WINDOWS = [
   { days: 250, label: '近 1 年（250 日）' },
@@ -127,6 +128,8 @@ export function Optimize() {
   const [result, setResult] = useState<PortfolioOptimizeResult | null>(null)
   const [runError, setRunError] = useState<unknown>(null)
   const [running, setRunning] = useState(false)
+  // task-74：同一路由双模式 Tab（默认多资产，保既有测试与 v1 行为）。
+  const [tab, setTab] = useState<'single' | 'multi'>('multi')
 
   const toggleSymbol = (symbol: string) => {
     setSelected(previous => (previous.includes(symbol) ? previous.filter(item => item !== symbol) : [...previous, symbol]))
@@ -182,9 +185,44 @@ export function Optimize() {
         context={{ page_id: 'research.optimize', action_ids: [], domain: '策略研究', dataset: 'daily' }}
       />
       <div className="pbcio-body space-y-5">
+        {/* task-74 chrome（ux-opt-v2-spec §2.0）：改动说明条 + 数据说明 + 双模式 Tab + 数据域隔离提示。 */}
+        <div className="rounded-lg border border-accent/40 bg-accent/5 p-3 text-xs">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="space-y-1">
+              <p className="font-medium text-foreground">
+                组合优化 · {tab === 'single' ? '单资产参数优化' : '多资产组合优化'}
+              </p>
+              <p className="text-secondary">
+                {tab === 'single'
+                  ? '新增 双模式 Tab + ①参数空间配置 ②结果排名 ③best 曲线 ④过拟合警示（7 码） · POST /single/optimize（task-71 在建 · 对齐 §2.2） · available=false → ②③④隐藏只留原因行 · 不含 AI 簇/数据管理挂点'
+                  : '新增 双模式 Tab 壳；③散点层与⑤情景对比为新增但后置（P3a/P3b 未上线 → 面板隐藏不开空壳） · v1 四段沿用（配置/四卡/前沿/权重） · 对齐 §3 · 不含 AI 簇/数据管理挂点'}
+              </p>
+            </div>
+            <span className="rounded border border-border px-1.5 py-0.5 text-secondary">规格 ux-opt-v2-spec.md</span>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs text-secondary">
+          <span className="rounded border border-border px-1.5 py-0.5">示例数据</span>
+          <span>
+            本页零示例数据位：四卡/前沿/权重取自本次 /portfolio/optimize 响应真值；单资产结果取自 POST /single/optimize 响应（task-71 后端在建，响应到达前结果区不渲染）；两套数据域禁止混用。
+          </span>
+        </div>
+        <Tabs
+          value={tab}
+          choices={[['single', '单资产参数优化'], ['multi', '多资产组合优化']]}
+          onChange={next => setTab(next as 'single' | 'multi')}
+        />
+        <p className="text-xs text-secondary">
+          同一路由 /research/optimize 双模式 Tab；数据域不相同——单=repo daily[strategy 引擎]，多=ResearchStore manifest daily[tushare]，禁止混用。
+        </p>
+        {tab === 'multi' && (
+          <>
         <section className="space-y-3 rounded-lg border border-border p-4" aria-label="优化配置">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-medium">优化配置</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="font-medium">优化配置</h2>
+              <span className="rounded border border-border px-1.5 py-0.5 text-[11px] text-secondary">v1 沿用</span>
+            </div>
             <span className="text-xs text-secondary">POST /api/custom/pbcio/portfolio/optimize · assets 2-50 · window 90-3650 · rf 默认 4.50%</span>
           </div>
           <Notice error={symbolsQuery.error} loading={symbolsQuery.isLoading} />
@@ -344,7 +382,10 @@ export function Optimize() {
 
             <section className="space-y-3 rounded-lg border border-border p-4" aria-label="权重分配">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-medium">权重分配</h2>
+                <div className="flex items-center gap-2">
+                  <h2 className="font-medium">权重分配</h2>
+                  <span className="rounded border border-border px-1.5 py-0.5 text-[11px] text-secondary">v1 沿用</span>
+                </div>
                 <div className="flex flex-wrap gap-1.5 text-xs text-secondary">
                   <span className="rounded border border-border px-1.5 py-0.5">权重和=1 · 不允许做空</span>
                   <span className="rounded border border-border px-1.5 py-0.5">selected：{result.params.mode} 点</span>
@@ -384,6 +425,9 @@ export function Optimize() {
             </section>
           </>
         )}
+          </>
+        )}
+        {tab === 'single' && <SingleOptimize />}
       </div>
     </>
   )
