@@ -6,8 +6,8 @@ import { FinancialPlot } from '@/components/charts/FinancialPlot'
 import { PageHeader } from '@/components/PageHeader'
 import { toast } from '@/components/Toast'
 import { getResearchContext, setResearchContext, usePageContext, useResearchContext } from '@/lib/researchContext'
-import type { AssistantContext } from '@/custom/assistant/client'
-import { fetchAssistantStatus } from '@/custom/assistant/client'
+import type { AssistantContext, QuickSuggest } from '@/custom/assistant/client'
+import { fetchAssistantSuggests, fetchAssistantStatus } from '@/custom/assistant/client'
 import { openAssistant, sendMessage, setPageContext, useAssistantStore } from '@/custom/assistant/store'
 import type { PlotSeries } from '@/lib/lightweight-model'
 import type { ResearchRow } from '@/lib/pbcioTypes'
@@ -102,8 +102,127 @@ export function ResearchHeader({ title, path, context }: {
       const current = getResearchContext()
       if (current?.route !== location.pathname) setResearchContext({ page: path, ...context, route: location.pathname })
       openPageAssistant('请基于当前页面选中的对象、期间、币种和已发布真实数据做研究分析，先给要点，再列关键依据、实际日期与来源，说明数据缺口。')
-    }}><span className="inline-flex items-center gap-2"><Sparkles size={15} />{assistantReady ? 'AI 分析当前内容' : '配置模型后分析'}</span></Button></div>
+    }}><span className="inline-flex items-center gap-2"><Sparkles size={15} />{assistantReady ? 'AI 分析当前内容' : '配置模型后分析'}</span></Button><PageActionsMenu context={{ page: path, ...context }} ready={assistantReady} /></div>
   } />
+}
+
+const PAGE_SUGGEST_TAGS: Record<string, string> = {
+  guide: '指南',
+  analysis: '分析',
+  compare: '对比',
+  data_health: '数据',
+  action: '动作',
+}
+
+/**
+ * chip 色标分类：接口只给动作 chip 带 intent_kind，其余按 id/group 归类。
+ * 只决定色标文案，chip 正文一律用接口 label（不覆盖接口文案）。
+ */
+export function chipIntentTag(suggest: QuickSuggest): { text: string; action: boolean } {
+  if (suggest.intent_kind === 'action' || suggest.action_id || suggest.id.startsWith('action-')) return { text: '动作', action: true }
+  if (suggest.intent_kind) return { text: PAGE_SUGGEST_TAGS[suggest.intent_kind] || '分析', action: false }
+  if (suggest.id === 'page-guide') return { text: '指南', action: false }
+  if (suggest.id.endsWith('-compare')) return { text: '对比', action: false }
+  if (suggest.id.endsWith('-coverage') || suggest.id.startsWith('data-') || suggest.id === 'source-check' || suggest.group === '数据与来源') return { text: '数据', action: false }
+  return { text: '分析', action: false }
+}
+
+/** 页头「AI 本页动作」锚定面板：POST /suggests 生成本页 chips，点选开抽屉续聊（零高度增量）。 */
+export function PageActionsMenu({ context, ready }: { context: AssistantContext; ready: boolean }) {
+  const location = useLocation()
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const contextKey = JSON.stringify(context)
+  const suggests = useQuery({
+    queryKey: ['assistant-page-suggests', contextKey],
+    queryFn: () => fetchAssistantSuggests(context),
+    enabled: open && ready,
+    staleTime: 30_000,
+    retry: false,
+  })
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    const onPointerDown = (event: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('mousedown', onPointerDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('mousedown', onPointerDown)
+    }
+  }, [open])
+  if (!ready) return null
+  const all = suggests.data ?? []
+  const items = all.filter(item => !chipIntentTag(item).action || item.available !== false)
+  const actionCount = items.filter(item => chipIntentTag(item).action).length
+  const ctxParts = [
+    context.page_id ? `page_id=${context.page_id}` : '',
+    context.page ? `page=${context.page}` : '',
+    context.symbol ? `symbol=${context.symbol}` : '',
+    context.start_date && context.end_date ? `区间 ${context.start_date} → ${context.end_date}` : '',
+  ].filter(Boolean)
+  // 空列表（0 条）只留按钮不弹面板；loading/error 保留面板内一行真实状态。
+  const panelVisible = open && (suggests.isLoading || Boolean(suggests.error) || items.length > 0)
+  return (
+    <div className="relative inline-block" ref={wrapRef}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="true"
+        title="本页可用的分析建议与允许动作"
+        onClick={() => setOpen(value => !value)}
+        className="pbcio-button min-h-9 rounded-md border border-[#2563EB] px-3 py-1.5 text-sm font-semibold text-[#2563EB] hover:bg-[#2563EB]/10 disabled:opacity-50"
+      >
+        AI 本页动作 <span aria-hidden="true">{open ? '▴' : '▾'}</span>
+      </button>
+      {panelVisible && (
+        <div role="dialog" aria-label="AI · 本页可做" className="absolute right-0 top-[calc(100%+8px)] z-40 w-[380px] rounded-[10px] border border-[#2563EB] bg-elevated p-3 text-left shadow-[0_14px_34px_rgba(15,23,42,0.20)]">
+          {suggests.isLoading ? (
+            <div className="text-xs text-secondary">正在读取本页能力…</div>
+          ) : suggests.error ? (
+            <div role="alert" className="text-xs text-danger">{suggests.error instanceof Error ? suggests.error.message : String(suggests.error)}</div>
+          ) : items.length === 0 ? null : (
+            <>
+              <div className="mb-1 flex items-center justify-between text-xs">
+                <b className="font-bold text-foreground">AI · 本页可做</b>
+                <span className="text-secondary">{items.length - actionCount} 建议 + {actionCount} 动作</span>
+              </div>
+              {ctxParts.length > 0 && <div className="mb-2 text-[10.5px] leading-normal text-secondary">{ctxParts.join(' · ')}｜chips 按本页上下文实时生成</div>}
+              <div className="flex flex-col gap-1.5">
+                {items.map(item => {
+                  const tag = chipIntentTag(item)
+                  const disabled = item.available === false
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      disabled={disabled}
+                      title={disabled ? '该建议当前不可用' : undefined}
+                      onClick={() => {
+                        const current = getResearchContext()
+                        if (current?.route !== location.pathname) setResearchContext({ ...context, route: location.pathname })
+                        setOpen(false)
+                        openPageAssistant(item.prompt)
+                      }}
+                      className={`flex items-start gap-2 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-left text-xs leading-relaxed text-foreground hover:bg-overlay disabled:opacity-50 ${disabled ? 'cursor-not-allowed' : ''}`}
+                    >
+                      <span className={`mt-0.5 shrink-0 rounded px-1 py-px text-[9.5px] font-bold leading-4 ${tag.action ? 'bg-[#FFF4ED] text-[#C2410C]' : 'bg-[#EEF2FF] text-[#2563EB]'}`}>{tag.text}</span>
+                      <span>{item.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="mt-2 border-t border-dashed border-border pt-1.5 text-[10.5px] leading-relaxed text-secondary">⌘K 打开助手｜chips 来自 POST /api/custom/assistant/suggests（按 page_id/symbol/区间生成，上限 6 条）· 动作受 PAGE_ACTION_ALLOWLIST 门禁，执行前确认</div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
 }
 
 export function AskAI({ label, prompt }: { label: string; prompt: string }) {
