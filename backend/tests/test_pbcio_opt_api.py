@@ -251,3 +251,47 @@ def test_structural_input_errors_return_422(tmp_path, monkeypatch):
     for payload in cases:
         response = client.post("/api/custom/pbcio/portfolio/optimize", json=payload)
         assert response.status_code == 422, (payload, response.status_code)
+
+
+# ---------------------------------------------------------------------------
+# P3a（task-71，设计 §3.2）：随机组合云透出 + 资产级年化统计
+# ---------------------------------------------------------------------------
+
+
+def test_random_portfolios_and_asset_stats_exposed(tmp_path, monkeypatch):
+    """optimize 响应携带 random_portfolios（Dirichlet 采样降采样≤500 点）与资产级统计。"""
+    client = make_client(monkeypatch, service_for(tmp_path))
+    data = optimize(client, {"assets": SYMBOLS, "method": "max-sharpe"})
+    assert data["available"] is True
+
+    points = data["random_portfolios"]
+    assert 100 <= len(points) <= 500  # runner 采样 1000 组，响应降采样到上限内
+    assert set(points[0]) == {"return", "volatility", "sharpe"}
+    assert all(point["volatility"] >= 0 for point in points)
+    # 采样口径进 note（设计 §3.2 文案要求：Dirichlet + 分布背景）
+    assert "Dirichlet" in data["note"]
+    assert "分布背景" in data["note"]
+
+    stats = data["asset_stats"]
+    for asset in SYMBOLS:
+        # 同一 returns 矩阵按 252 年化直算（与 PortfolioOptimizer.summary 同源）
+        assert stats[asset]["annual_return"] == pytest.approx(
+            _DRIFTS[asset] * 252, abs=0.5
+        )
+        assert stats[asset]["volatility"] == pytest.approx(0.008 * np.sqrt(252), rel=0.3)
+        assert np.isfinite(stats[asset]["sharpe"])
+    assert stats["AAA"]["annual_return"] > stats["CCC"]["annual_return"]
+
+
+def test_random_out_downsamples_to_cap():
+    """_random_out：超上限等距抽取、不超则原样、空输入回空列表。"""
+    from app.custom.pbcio.opt_api import _RANDOM_MAX, _random_out
+
+    frame = pd.DataFrame(
+        {"return": np.arange(1000.0), "volatility": np.zeros(1000), "sharpe": np.ones(1000)}
+    )
+    out = _random_out(frame)
+    assert len(out) == _RANDOM_MAX
+    assert out[0] == {"return": 0.0, "volatility": 0.0, "sharpe": 1.0}
+    assert len(_random_out(frame.iloc[:100])) == 100
+    assert _random_out(None) == []
