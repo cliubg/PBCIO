@@ -32,6 +32,7 @@ from .analytics import (
     observation_summary,
     spread_curve_points,
 )
+from .api_usage import ApiUsageTracker
 from .bond_reference import bond_reference_rows
 from .catalog_metadata import fund_operations, issuer_attributes
 from .catalog_query import CatalogQuery
@@ -61,6 +62,17 @@ from .store import ResearchStore, is_directory_dataset, now_iso, read_json, writ
 _FUTURES_BENCHMARKS = {"IF": "000300.SH", "IH": "000016.SH", "IC": "000905.SH", "IM": "000852.SH"}
 _ACTUAL_FUTURES_CONTRACT = re.compile(r"(IF|IH|IC|IM)\d{4}\.CFX")
 _CONTRACT_DATE_CONFLICT = "合约日期在不同来源之间存在冲突，核对后再计算基差。"
+
+
+def _positive_int(value: object) -> int | None:
+    """把配置值解析为正整数；空串、None、非法值一律视为未设置。"""
+    if value in (None, ""):
+        return None
+    try:
+        number = int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return number if number > 0 else None
 
 
 def _contract_dates(definitions: list[dict]) -> tuple[str, str, bool]:
@@ -337,6 +349,7 @@ class ResearchService:
         self.yield_curves = YieldCurveTable(self.store)
         self.fund_holdings = FundHoldingsTable(self.store)
         self.jobs = ResearchJobs(self.store.root, self.collect, self.effective_schedules, self._maintenance_tick)
+        self._api_usage = ApiUsageTracker(self.data_dir)
 
     def config(self) -> dict:
         data = self.store.manifest().get("_research_config")
@@ -366,6 +379,41 @@ class ResearchService:
         from app.data_providers.pbcio import provider_specs
 
         return provider_specs()
+
+    def usage(self) -> dict:
+        """QuotaBlock 数据源（task-44）：当日上游 API 调用计数与各源套餐上限。
+
+        apiCallsToday = 当日全部源出站调用合计；apiQuotaLimit = 各源每日上限合计
+        （无上限的源不计入，全无上限时为 null）。来源级明细在 sources 里。
+        """
+        config = self.config()["sources"]
+        snapshot = self._api_usage.snapshot()
+        counts = snapshot["counts"]
+        sources = {}
+        calls_total = 0
+        quota_total = 0
+        for spec in self.source_specs():
+            name = spec["name"]
+            saved = (config.get(name, {}) or {}).get("config", {}) or {}
+            defaults = {field["name"]: field.get("default") for field in spec.get("config_fields", [])}
+            daily = _positive_int(saved.get("daily_quota")) or _positive_int(defaults.get("daily_quota"))
+            per_minute = _positive_int(saved.get("per_minute_quota")) or _positive_int(defaults.get("per_minute_quota"))
+            calls = int(counts.get(name, 0))
+            calls_total += calls
+            if daily is not None:
+                quota_total += daily
+            sources[name] = {
+                "calls": calls,
+                "dailyLimit": daily,
+                "perMinuteLimit": per_minute,
+                "remaining": max(daily - calls, 0) if daily is not None else None,
+            }
+        return {
+            "date": snapshot["date"],
+            "apiCallsToday": calls_total,
+            "apiQuotaLimit": quota_total or None,
+            "sources": sources,
+        }
 
     def sources(self) -> dict:
         from app.data_providers.pbcio import configured_datasets
@@ -572,7 +620,9 @@ class ResearchService:
             if name == 'csrc_eid':
                 # The official sample tests connectivity even in an empty workspace. It is never published.
                 config['fund_share_symbols'] = {'110022': {'110022.OF'}}
-            result = create_provider(name, config).fetch(request['dataset'], request['params'])
+            provider = create_provider(name, config)
+            provider.on_api_call = self._api_usage.record
+            result = provider.fetch(request['dataset'], request['params'])
             current = self.config()['sources'].get(name, {})
             if current != saved or resolve_credentials(spec, current, self.data_dir) != connection:
                 raise SourceError(name, 'configuration_changed', '配置已改变，请按新配置重新测试')
@@ -865,6 +915,7 @@ class ResearchService:
                     archived_fund_summaries = read_archived_fund_summaries(self.store, params)
                     provider_config["archived_fund_summaries"] = archived_fund_summaries
             provider = create_provider(source, provider_config)
+            provider.on_api_call = self._api_usage.record
             result = provider.fetch(request["dataset"], params)
             if catalog_receipt:
                 result.metadata["fund_directory_refresh"] = catalog_receipt
