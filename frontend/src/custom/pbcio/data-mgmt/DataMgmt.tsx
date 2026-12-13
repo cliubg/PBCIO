@@ -2,7 +2,7 @@
 // 页面容器 + 七数据组件 + SyncFormV2 手动触发；状态色六值语义表来自规格 §6.1。
 // 本文件不 import SourceManagement（避免 SourceManagement→DataMgmt 循环），不改 api.ts / 后端。
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
@@ -11,70 +11,13 @@ import type { ResearchJob, ResearchRow, ResearchSource } from '@/lib/pbcioTypes'
 import { Button, Notice, buttonClass, initialDates, inputClass } from '../ui'
 import { DM, daysBehind, fmtPbcioTime } from './config'
 import { pagesForSource } from './page_datasets'
+import { JOB_TERMINAL, errorMessage, statusClass, statusLabel } from './shared'
+import type { JobSummary, ScheduleRow } from './shared'
+import { FailedJobsCard } from './FailedJobsCard'
+import { RunsTable } from './RunsTable'
+import { SyncFormQuick } from './SyncFormQuick'
 
-/** 计划行（PUT /schedules 全量替换的单元；行字段以规格 §4 端点契约为准）。 */
-export interface ScheduleRow extends ResearchRow {
-  id: string
-  label?: string
-  name?: string
-  enabled: boolean
-  interval_minutes: number
-  priority?: number
-  request: { source: string; dataset: string; params: ResearchRow }
-}
-
-/** 作业行（GET /jobs?summary=true 在 ResearchJob 之上的运行时补充字段）。 */
-type JobSummary = ResearchJob & {
-  rows_received?: number | null
-  error_category?: string | null
-  retry_at?: string | null
-}
-
-// 状态语义（规格 §6.1）：计划与作业同语义共用此色表。
-// bull/bear 本是价格色，此处仅复用绿值表达「成功」。
-const STATUS_CLS: Record<string, string> = {
-  succeeded: 'text-bear',
-  running: 'text-accent',
-  queued: 'text-secondary',
-  skipped: 'text-secondary',
-  partial: 'text-secondary',
-  dispatched: 'text-secondary',
-  cancelled: 'text-secondary',
-  permission_failed: 'text-danger',
-  upstream_failed: 'text-danger',
-  failed: 'text-danger',
-  not_configured: 'text-secondary',
-  not_enabled: 'text-secondary',
-  not_tested: 'text-secondary',
-  not_synced: 'text-secondary'
-}
-
-const STATUS_TEXT: Record<string, string> = {
-  succeeded: '成功',
-  running: '同步中',
-  queued: '排队中',
-  skipped: '已跳过',
-  partial: '部分成功',
-  dispatched: '分批任务已结束',
-  cancelled: '已取消',
-  permission_failed: '权限失败',
-  upstream_failed: '上游失败',
-  failed: '失败',
-  not_configured: '未配置',
-  not_enabled: '未启用',
-  not_tested: '未测试',
-  not_synced: '未同步'
-}
-
-export function statusClass(status: string): string {
-  return STATUS_CLS[status] ?? 'text-secondary'
-}
-
-export function statusLabel(status: string): string {
-  return STATUS_TEXT[status] ?? status
-}
-
-const JOB_TERMINAL = new Set(['succeeded', 'failed', 'skipped', 'partial', 'dispatched', 'cancelled'])
+// 状态语义表 / 计划与作业行类型已挪至 ./shared（task-69：新组件与本文件组装不形成循环 import）。
 
 /** 状态徽章（健康回执）：succeeded 展示「测试通过 <时间> (+08)」，失败类带原因。 */
 export function StatusBadge({ displayStatus, error, errorCategory, checkedAt }: {
@@ -338,14 +281,6 @@ export function QuotaBlock({ apiCallsToday, apiQuotaLimit }: {
   )
 }
 
-function errorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message
-  if (error && typeof error === 'object' && 'message' in error && typeof (error as { message: unknown }).message === 'string') {
-    return (error as { message: string }).message
-  }
-  return String(error)
-}
-
 /** 手动触发（设计稿模块五）：字段与 SyncForm 同构；400 中文内联直显，启用定时走全量 PUT。 */
 export function SyncFormV2({ fixedSource, sources, onDone }: {
   fixedSource?: string
@@ -567,6 +502,11 @@ export function DataPlansPage() {
   const [actionErr, setActionErr] = useState<unknown>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [togglingId, setTogglingId] = useState<string | null>(null)
+  // 运行历史：新提交高亮与扩窗状态（规格 M3）。
+  const [highlightId, setHighlightId] = useState<string | null>(null)
+  const [windowHours, setWindowHours] = useState<number>(DM.jobs_summary_window_h)
+  const jobsUpdateSeenRef = useRef(jobsQuery.dataUpdatedAt)
+  const ignoreNextJobsUpdateRef = useRef(false)
 
   const plans = (sourcesQuery.data?.schedules ?? []) as unknown as ScheduleRow[]
   const planCoverage = sourcesQuery.data?.plan_coverage ?? {}
@@ -597,6 +537,20 @@ export function DataPlansPage() {
     onError: error => setActionErr(error)
   })
 
+  // 高亮清除（规格 M3）：提交成功写入；提交引发的 invalidate 回填不计，
+  // 其后下一次 jobs 数据到达或 30 秒后清除。
+  useEffect(() => {
+    if (jobsQuery.dataUpdatedAt !== jobsUpdateSeenRef.current) {
+      const ignore = ignoreNextJobsUpdateRef.current
+      ignoreNextJobsUpdateRef.current = false
+      jobsUpdateSeenRef.current = jobsQuery.dataUpdatedAt
+      if (highlightId && !ignore) setHighlightId(null)
+    }
+    if (!highlightId) return
+    const timer = setTimeout(() => setHighlightId(null), 30_000)
+    return () => clearTimeout(timer)
+  }, [jobsQuery.dataUpdatedAt, highlightId])
+
   const loading = sourcesQuery.isLoading || jobsQuery.isLoading
   const errored = sourcesQuery.error ?? jobsQuery.error ?? actionErr
   if (loading) return <Notice loading />
@@ -604,7 +558,20 @@ export function DataPlansPage() {
   if (!sources.length) return <Notice empty="数据源未初始化" />
   return (
     <>
-      <SyncFormV2 sources={sources} onDone={() => { void queryClient.invalidateQueries({ queryKey: QK.pbcioJobs }) }} />
+      {/* v3-① 手工补数精简表单（规格 M1）；完整参数折叠其后（拍板③）。 */}
+      <SyncFormQuick
+        sources={sources}
+        onSubmitDone={jobIds => {
+          ignoreNextJobsUpdateRef.current = true
+          setHighlightId(jobIds[0] ?? null)
+        }}
+      />
+      <details className="rounded-lg border border-border p-4">
+        <summary className="cursor-pointer text-sm">完整参数（同步 / 定时更新高级表单）</summary>
+        <div className="pt-4">
+          <SyncFormV2 sources={sources} onDone={() => { void queryClient.invalidateQueries({ queryKey: QK.pbcioJobs }) }} />
+        </div>
+      </details>
       <PlanTable
         plans={plans}
         planCoverage={planCoverage}
@@ -612,13 +579,23 @@ export function DataPlansPage() {
         onRun={plan => run.mutate(plan)}
         pendingId={togglingId ?? (run.isPending ? run.variables?.id : undefined)}
       />
-      <JobFlow
+      {/* v3-② 失败任务卡（规格 M2，0 条整块隐藏）。 */}
+      <FailedJobsCard
         jobs={jobsQuery.data?.jobs ?? []}
-        windowHours={DM.jobs_summary_window_h}
         onRetry={id => retry.mutate(id)}
+        onDetail={id => setExpandedId(id)}
+      />
+      {/* v3-③ 运行历史（规格 M3）：按计划分组，替换原 JobFlow 组装位；JobFlow 组件保留。 */}
+      <RunsTable
+        jobs={jobsQuery.data?.jobs ?? []}
+        plans={plans}
+        highlightId={highlightId}
         expandedId={expandedId}
         detail={detail.data?.job ?? null}
         onExpand={setExpandedId}
+        onRetry={id => retry.mutate(id)}
+        windowHours={windowHours}
+        onViewOlder={windowHours === DM.jobs_summary_window_h ? () => setWindowHours(24 * 7) : undefined}
       />
     </>
   )
