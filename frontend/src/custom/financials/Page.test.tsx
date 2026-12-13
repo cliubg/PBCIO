@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
 import { Financials } from './Page'
@@ -23,10 +24,11 @@ vi.mock('@/components/financials/ReportHistoryPanel', () => ({ ReportHistoryPane
 
 it('explains the selected financial source and offers the existing settings entry when access is unavailable', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  const client = new QueryClient()
   const host = document.createElement('div')
   const root = createRoot(host)
   try {
-    await act(async () => root.render(<MemoryRouter><Financials /></MemoryRouter>))
+    await act(async () => root.render(<MemoryRouter><QueryClientProvider client={client}><Financials /></QueryClientProvider></MemoryRouter>))
     expect(host.textContent).toContain('当前来源为 TickFlow')
     expect(host.textContent).toContain('Fuyao')
     expect(host.querySelector('a')?.getAttribute('href')).toBe('/settings?tab=data-sources')

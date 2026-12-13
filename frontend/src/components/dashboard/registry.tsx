@@ -17,7 +17,7 @@ import { SealedBadge } from '@/components/SealedBadge'
 import { scoreColor, fmtPrice, fmtStockPct, pctClass, compactCount, SectionTitle, MiniMetric, KpiCell, StockNameButton } from './shared'
 import { EmotionScoreConfigDialog } from './EmotionScoreConfigDialog'
 import {
-  IndexTicker, BreadthBar, DistributionBars, EmotionRadar, LadderMini, StockList, HotRankCard, MonitorWidget,
+  IndexTicker, BreadthBar, DistributionBars, EmotionRadar, LadderMini, StockList, HotRankCard, MonitorWidget, useAlertEvents,
   stockListNav, rankNav,
 } from './widgets'
 import type { DashboardItem, WidgetType } from './layout'
@@ -67,6 +67,8 @@ function sectionCard(children: ReactNode, opts: { className?: string; style?: CS
  *  单独成组件是因为对话框开关是卡片级状态, 不放进全局 WidgetCtx。 */
 function EmotionRadarCard({ ctx }: { ctx: WidgetCtx }) {
   const [configOpen, setConfigOpen] = useState(false)
+  // 空态（2026-12-13 定稿，task-61）：雷达无数据整卡隐藏，不显示占位文案。
+  if (!ctx.data.radar.length) return null
   return (
     <>
       {sectionCard(
@@ -185,6 +187,9 @@ function TrendWidget({ ctx }: { ctx: WidgetCtx }) {
 
 function MonitorSection({ ctx }: { ctx: WidgetCtx }) {
   const monitorHref = ctx.hasExtensionRoute('/monitor') ? '/monitor' : undefined
+  const { events, settled } = useAlertEvents()
+  // 空态（2026-12-13 定稿，task-61）：已加载且无触发记录 → 整卡隐藏（监控有独立入口，卡内无引导价值）。
+  if (settled && events.length === 0) return null
   return (
     <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-card border border-border bg-surface/80 p-1.5">
       <SectionTitle icon={BellRing} title="监控中心" action={monitorHref ? { to: monitorHref, label: '触发记录' } : undefined} />

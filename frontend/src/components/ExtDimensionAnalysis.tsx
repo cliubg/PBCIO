@@ -261,23 +261,20 @@ export function ExtDimensionAnalysis({
             <select
               value={activeConfigId}
               onChange={(e) => { setSelectedConfigId(e.target.value); setDimensionField(''); setSelectedGroup(null) }}
+              disabled={availableConfigs.length === 0}
               className="h-8 min-w-40 rounded-btn border border-border bg-surface px-2 text-xs text-foreground focus:outline-none focus:border-accent/50"
             >
-              {availableConfigs.length === 0 ? (
-                <option value="">暂无扩展数据</option>
-              ) : availableConfigs.map(config => (
+              {availableConfigs.map(config => (
                 <option key={config.id} value={config.id}>{config.label}</option>
               ))}
             </select>
             <select
               value={activeDimensionField}
               onChange={(e) => { setDimensionField(e.target.value); setSelectedGroup(null) }}
-              disabled={!activeConfig}
+              disabled={!activeConfig || dimensionOptions.length === 0}
               className="h-8 min-w-36 rounded-btn border border-border bg-surface px-2 text-xs text-foreground disabled:opacity-50 focus:outline-none focus:border-accent/50"
             >
-              {dimensionOptions.length === 0 ? (
-                <option value="">暂无字段</option>
-              ) : dimensionOptions.map(field => (
+              {dimensionOptions.map(field => (
                 <option key={field.name} value={field.name}>{field.label || field.name}</option>
               ))}
             </select>
@@ -390,7 +387,7 @@ export function ExtDimensionAnalysis({
                       <h3 className="text-[16px] leading-6 font-semibold text-foreground">{menu?.template === 'table' || menu?.template === 'ranking' ? '明细列表' : currentGroup?.key ?? `选择${activeKindLabel}`}</h3>
                       <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[10px] text-accent">{tableRows.length} 条</span>
                     </div>
-                    <p className="mt-1 text-xs text-muted">列来自菜单 detail_columns：{displayColumns.map(f => f.label || f.field).join(' / ') || '暂无字段'}</p>
+                    {(() => { const labels = displayColumns.map(f => f.label || f.field).join(' / '); return labels ? <p className="mt-1 text-xs text-muted">列来自菜单 detail_columns：{labels}</p> : null })()}
                   </div>
                   <div className="hidden sm:flex items-center gap-2 text-[11px] text-muted">
                     <CalendarDays className="h-3.5 w-3.5" />
@@ -398,6 +395,10 @@ export function ExtDimensionAnalysis({
                   </div>
                 </div>
 
+                {/* 空态（2026-12-13 定稿，task-61）：空表整表区块隐藏 + 区块级一句；加载行（E3 豁免）仍在表内。 */}
+                {!rowsQuery.isLoading && tableRows.length === 0 ? (
+                  <p className="px-5 py-8 text-center text-xs text-muted">暂无明细数据</p>
+                ) : (
                 <div className="overflow-auto">
                   <table className="min-w-full text-left text-xs">
                     <thead className="bg-elevated/50 text-[11px] text-muted">
@@ -410,8 +411,6 @@ export function ExtDimensionAnalysis({
                     <tbody className="divide-y divide-border/70">
                       {rowsQuery.isLoading ? (
                         <tr><td className="px-4 py-8 text-center text-muted" colSpan={Math.max(displayColumns.length, 1)}>加载数据中…</td></tr>
-                      ) : tableRows.length === 0 ? (
-                        <tr><td className="px-4 py-8 text-center text-muted" colSpan={Math.max(displayColumns.length, 1)}>暂无明细数据</td></tr>
                       ) : tableRows.slice(0, 300).map((row, i) => (
                         <tr key={`${row.symbol ?? row.code ?? i}-${i}`} className="hover:bg-elevated/30">
                           {displayColumns.map(col => (
@@ -424,6 +423,7 @@ export function ExtDimensionAnalysis({
                     </tbody>
                   </table>
                 </div>
+                )}
 
                 {tableRows.length > 300 && (
                   <div className="border-t border-border px-4 py-2 text-center text-[11px] text-muted">仅展示前 300 条明细，共 {tableRows.length} 条</div>

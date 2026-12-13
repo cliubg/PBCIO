@@ -700,11 +700,10 @@ export function SectorRotationCard({ kind }: { kind: 'concept' | 'industry' }) {
           const rankPart = sector?.rank_now ? ` · 现排名 #${sector.rank_now}` : ''
           const changePart = sector?.rank_change ? ` (${sector.rank_change > 0 ? '↑' : '↓'}${Math.abs(sector.rank_change)})` : ''
           const liveHint = phase === 'live' && x === cols - 1 ? '<br/><span style="color:#f59e0b">进行中的桶 · 数据未封口</span>' : ''
-          return [
-            `<b>${name}</b>${rankPart}${changePart}`,
-            `${buckets[x]} 桶涨幅: ${v == null ? '无数据' : fmtPct(v)}`,
-            `当前涨幅 ${fmtPct(sector?.pct_now)} · 热度 ${sector?.score?.toFixed(0) ?? '—'}`,
-          ].join('<br/>') + liveHint
+          const lines = [`<b>${name}</b>${rankPart}${changePart}`]
+          if (v != null) lines.push(`${buckets[x]} 桶涨幅: ${fmtPct(v)}`)
+          lines.push(`当前涨幅 ${fmtPct(sector?.pct_now)} · 热度 ${sector?.score?.toFixed(0) ?? '—'}`)
+          return lines.join('<br/>') + liveHint
         },
       },
       xAxis: {
@@ -1329,7 +1328,7 @@ export function SectorRotationCard({ kind }: { kind: 'concept' | 'industry' }) {
                   />
                   <div ref={chart.ref} className="h-44 w-full" />
                 </div>
-                <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border/60">
+                {data.sectors.length > 0 && (<div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border/60">
                   <div className="grid grid-cols-[minmax(0,1.4fr)_64px_64px_58px_minmax(72px,1fr)] border-b border-border bg-base/50 px-2 py-1.5 text-[9px] font-medium text-muted">
                     <span>{dimLabel}</span><span className="text-right">现涨幅</span><span className="text-right">1h前</span><span className="text-right">排名变化</span><span className="text-right">{data.flow_available ? '资金流 / 综合分' : '综合分'}</span>
                   </div>
@@ -1367,9 +1366,8 @@ export function SectorRotationCard({ kind }: { kind: 'concept' | 'industry' }) {
                         </span>
                       </div>
                     ))}
-                    {!data.sectors.length && <div className="p-3 text-center text-[10px] text-muted">暂无板块数据</div>}
                   </div>
-                </div>
+                </div>)}
               </div>
             </div>
           </div>

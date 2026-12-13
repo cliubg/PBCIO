@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { RefreshCw, Download, Lock, Loader2, X, Search, FileText, Database, Clock, CheckCircle2, Hourglass, ChartPie } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
+import { AiPageActions } from '@/custom/pbcio/AiPageActions'
 import { EmptyState } from '@/components/EmptyState'
 import { useCapabilities, useCapabilityMatrix } from '@/lib/useSharedQueries'
 import { routeCapUsable } from '@/lib/capability-labels'
@@ -74,7 +75,7 @@ export function Financials() {
     const eligibleSources = route?.candidates.filter(candidate => candidate.available).map(candidate => candidate.display).join('、')
     return (
       <>
-        <PageHeader title="财务概况" subtitle="利润表 / 资负表 / 现金流 / 关键指标 / 股本 / AI分析" />
+        <PageHeader title="财务概况" subtitle="利润表 / 资负表 / 现金流 / 关键指标 / 股本 / AI分析" right={<AiPageActions pageId="tsp.financials" />} />
         <div className="px-8 py-10">
           <div className="mx-auto max-w-md rounded-card border border-warning/30 bg-warning/[0.04] p-8 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-warning/10">
@@ -184,6 +185,7 @@ export function Financials() {
                 : <RefreshCw className="h-3.5 w-3.5" />}
               {syncing ? '同步中…' : '全部同步'}
             </button>
+            <AiPageActions pageId="tsp.financials" />
           </div>
         }
       />

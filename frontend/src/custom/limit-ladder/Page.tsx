@@ -12,6 +12,7 @@ import { QK } from '@/lib/queryKeys'
 import { storage } from '@/lib/storage'
 import { fmtPct, priceColorClass } from '@/lib/format'
 import { PageHeader } from '@/components/PageHeader'
+import { AiPageActions } from '@/custom/pbcio/AiPageActions'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
 import { useTheme } from '@/lib/theme'
@@ -1620,7 +1621,7 @@ function LimitLadderView({ search }: { search: string }) {
   if (isError) {
     return (
       <div className="flex flex-col h-full">
-        <PageHeader title={direction === 'down' ? '连跌梯队' : '连板梯队'} />
+        <PageHeader title={direction === 'down' ? '连跌梯队' : '连板梯队'} right={<AiPageActions pageId="tsp.limit_ladder" />} />
         <ErrorState
           title={direction === 'down' ? '连跌数据加载失败' : '连板数据加载失败'}
           hint="行情接口暂时不可用，请重试；多次失败可检查数据源配置与网络"
@@ -1634,7 +1635,7 @@ function LimitLadderView({ search }: { search: string }) {
   if (!data || rawTiers.length === 0) {
     return (
       <div className="flex flex-col h-full">
-        <PageHeader title={direction === 'down' ? '连跌梯队' : '连板梯队'} />
+        <PageHeader title={direction === 'down' ? '连跌梯队' : '连板梯队'} right={<AiPageActions pageId="tsp.limit_ladder" />} />
         <EmptyState icon={Flame} title={direction === 'down' ? '暂无连跌数据' : '暂无连板数据'} hint={direction === 'down' ? '该日期无跌停股或 enriched 数据未就绪' : '该日期无涨停股或 enriched 数据未就绪'} />
       </div>
     )
@@ -1781,6 +1782,7 @@ function LimitLadderView({ search }: { search: string }) {
             >
               <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
             </button>
+            <AiPageActions pageId="tsp.limit_ladder" />
           </div>
         }
       />

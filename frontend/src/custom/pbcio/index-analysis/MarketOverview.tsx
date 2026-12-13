@@ -149,7 +149,9 @@ export function IndexMarketOverview() {
                   <div>
                     <Link to={`/research/indices?market=${market.market}&symbol=${encodeURIComponent(market.symbol)}`}
                       className="text-sm font-medium text-accent hover:underline">{market.name}</Link>
-                    <div className="mt-0.5 font-mono text-[10px] text-muted">{market.symbol} · {market.latest_date || '无数据'}</div>
+                    {market.latest_date ? (
+                      <div className="mt-0.5 font-mono text-[10px] text-muted">{market.symbol} · {market.latest_date}</div>
+                    ) : null}
                   </div>
                   <span className="rounded bg-elevated px-1.5 py-0.5 text-[10px] text-secondary">{market.market}</span>
                 </div>

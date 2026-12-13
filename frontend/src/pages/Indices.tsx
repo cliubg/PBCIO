@@ -273,7 +273,7 @@ export function Indices() {
                     {minute.isLoading && <div className="py-2 text-xs text-muted">分时加载中…</div>}
                     {!minute.isLoading && minuteRows.length === 0 && (
                       <div className="flex h-full items-center justify-center text-xs text-muted">
-                        暂无分时数据
+                        暂无分时数据。可选择其他交易日查看。
                       </div>
                     )}
                     {minuteRows.length > 0 && (

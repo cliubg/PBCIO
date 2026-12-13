@@ -196,7 +196,7 @@ function DataSourceHealthBadge({ matrix, failed, preview }: { matrix: Capability
     : down.length === 0 ? 'tsp-sidebar-success'
     : down.some(c => c.id === 'daily') ? 'tsp-sidebar-rise'
     : 'tsp-sidebar-warning'
-  const count = hasCapabilities ? `${usableCount}/${caps.length}` : failed ? '获取失败' : matrix ? '暂无状态' : '获取中'
+  const count = hasCapabilities ? `${usableCount}/${caps.length}` : failed ? '获取失败' : matrix ? '' : '获取中'
 
   // 预览挂载到缩放层根节点，避开侧栏滚动区的裁剪。
   const linkRef = useRef<HTMLAnchorElement>(null)
@@ -277,12 +277,13 @@ function DataSourceHealthBadge({ matrix, failed, preview }: { matrix: Capability
                 A 股接口状态
               </span>
               <span className={`text-[11px] font-semibold ${countCls}`}>
-                {hasCapabilities ? `${count} 可用` : count}
+                {count ? (hasCapabilities ? `${count} 可用` : count) : null}
               </span>
             </div>
             <div className="space-y-1.5 border-t border-border/60 pt-2">
               {!hasCapabilities ? (
-                <div className="tsp-sidebar-note py-0.5 text-[11px]">{failed ? '暂时无法读取接口状态。' : count}</div>
+                failed ? <div className="tsp-sidebar-note py-0.5 text-[11px]">暂时无法读取接口状态。</div>
+                  : count ? <div className="tsp-sidebar-note py-0.5 text-[11px]">{count}</div> : null
               ) : caps.map(c => (
                 <div key={c.id} className="flex min-w-0 items-center gap-2">
                   <span className={`h-2 w-2 shrink-0 rounded-[2px] ${capSquareCls(c)}`} />

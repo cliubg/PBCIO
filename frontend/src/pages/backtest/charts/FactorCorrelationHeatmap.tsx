@@ -172,6 +172,7 @@ export function FactorCorrelationHeatmap({
 
   const chartRef = useECharts(option, [prepared, ct])
   const isEmpty = prepared.data.length === 0
+  if (isEmpty) return null
 
   return (
     <div className="relative h-[360px] w-full min-w-0 overflow-hidden">
@@ -181,11 +182,6 @@ export function FactorCorrelationHeatmap({
         role="img"
         aria-label="因子相关性热力图"
       />
-      {isEmpty && (
-        <div className="absolute inset-0 flex items-center justify-center bg-surface text-xs text-secondary">
-          暂无相关性数据
-        </div>
-      )}
     </div>
   )
 }

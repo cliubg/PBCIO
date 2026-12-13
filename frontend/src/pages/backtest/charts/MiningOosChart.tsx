@@ -179,9 +179,7 @@ export function MiningOosChart({ folds }: MiningOosChartProps) {
   }, [preparedFolds, hasDisplayData, ct])
 
   const chartRef = useECharts(option, [preparedFolds, ct])
-  const emptyMessage = folds.length === 0
-    ? '暂无样本外验证数据'
-    : '暂无可展示的样本外指标'
+  if (!hasDisplayData) return null
 
   return (
     <div className="relative h-[304px] w-full min-w-0 overflow-hidden">
@@ -191,11 +189,6 @@ export function MiningOosChart({ folds }: MiningOosChartProps) {
         role="img"
         aria-label="逐折样本外收益和 Sharpe 图"
       />
-      {!hasDisplayData && (
-        <div className="absolute inset-0 flex items-center justify-center bg-surface text-xs text-secondary">
-          {emptyMessage}
-        </div>
-      )}
     </div>
   )
 }
