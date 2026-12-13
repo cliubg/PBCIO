@@ -16,6 +16,7 @@ from app.data_providers.pbcio_demo.schema import DemoSampleError
 
 from .ips_api import IpsPolicyRequest, get_ips_policy, save_ips_policy
 from .opt_api import PortfolioOptimizeRequest, optimize_portfolio, portfolio_symbols
+from .opt_scenario import ScenarioRequest, run_scenario
 from .opt_single import SingleOptimizeRequest, optimize_single
 from .service import get_service
 from .store import read_json
@@ -433,6 +434,12 @@ def single_optimize(request: Request, body: SingleOptimizeRequest):
 def portfolio_symbols_route(request: Request, source: str = "tushare"):
     """组合优化标的池（task-42）：manifest 派生、只读。"""
     return portfolio_symbols(_service(request).store, source)
+
+
+@router.post("/portfolio/scenario")
+def portfolio_scenario(request: Request, body: ScenarioRequest):
+    """组合情景回放（P3b，task-71）：结构性错误 → 422；数据/窗口问题 → available=false。"""
+    return run_scenario(_service(request).store, body)
 
 
 @router.get("/ips")
