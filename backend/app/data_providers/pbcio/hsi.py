@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
+import io
 import re
+import xml.etree.ElementTree as ET
+import zipfile
+from datetime import date, timedelta
 from typing import Any
 
 from .base import FetchResult, ResearchProvider, SourceError, iso_date, numeric
 
 _API = "https://www.hsi.com.hk/api/wsit-hsi-ddoc-ea-public-website-proxy/v1/product-data/pub/indexes/metadata/v2"
 _SITE = "https://www.hsi.com.hk/en-hk/indexes/all-indexes/index-details/"
+# Publisher's month-end weighted-average P/E workbooks (rolling 12 observations).
+_PE_URL = "https://www.hsi.com.hk/content/dam/wpb/hsil/index_operation/historical_pe/en_hk/{slug}/{slug}.xlsx"
+_VALUATION_SLUGS = {"HSI.HK": "hsi", "HSCEI.HK": "hscei"}
+_VALUATION_NATIVE = {"HSI.HK": "00001.00", "HSCEI.HK": "00014.00"}
+_XLSX = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _KNOWN = {
     "00001.00": "HSI.HK", "00001.01": "HSF.HK", "00001.02": "HSU.HK",
     "00001.03": "HSP.HK", "00001.04": "HSC.HK", "00014.00": "HSCEI.HK",
@@ -91,10 +100,73 @@ def normalize_hsi_history(
     return sorted(output, key=lambda row: row["date"])
 
 
+def normalize_hsi_valuation(
+    content: bytes, symbol: str, *, start_date: str | None = None, end_date: str | None = None,
+) -> list[dict[str, Any]]:
+    """Parse the publisher's month-end weighted-average P/E workbook.
+
+    The official file keeps a rolling 12 month-end observations per index;
+    rows outside the requested window are dropped, never backfilled.
+    """
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as book:
+            shared: list[str] = []
+            if "xl/sharedStrings.xml" in book.namelist():
+                strings = ET.fromstring(book.read("xl/sharedStrings.xml"))
+                shared = [
+                    "".join(text.text or "" for text in item.iter(f"{_XLSX}t"))
+                    for item in strings.findall(f"{_XLSX}si")
+                ]
+            sheet_name = next(
+                name for name in sorted(book.namelist())
+                if name.startswith("xl/worksheets/sheet") and name.endswith(".xml")
+            )
+            sheet = ET.fromstring(book.read(sheet_name))
+    except (zipfile.BadZipFile, ET.ParseError, KeyError, StopIteration, OSError):
+        raise SourceError("hsi", "invalid_data", "恒生官方估值工作簿无法解析") from None
+    output: list[dict[str, Any]] = []
+    index_name = ""
+    for row in sheet.iter(f"{_XLSX}row"):
+        cells: dict[str, str] = {}
+        for cell in row.findall(f"{_XLSX}c"):
+            column = "".join(char for char in str(cell.get("r") or "") if char.isalpha())
+            value = cell.find(f"{_XLSX}v")
+            if column and value is not None and value.text is not None:
+                cells[column] = shared[int(value.text)] if cell.get("t") == "s" else value.text
+        raw_stamp, raw_pe = cells.get("A"), cells.get("B")
+        if raw_stamp is None or raw_pe is None:
+            if raw_pe and not raw_stamp:
+                index_name = raw_pe  # column header row
+            continue
+        try:
+            stamp = (date(1899, 12, 30) + timedelta(days=int(float(raw_stamp)))).isoformat()
+            pe = float(raw_pe)
+        except ValueError:
+            continue
+        if pe <= 0:
+            continue
+        if start_date and stamp < start_date:
+            continue
+        if end_date and stamp > end_date:
+            continue
+        output.append({
+            "symbol": symbol, "date": stamp,
+            "index_code": _VALUATION_NATIVE.get(symbol, ""), "index_name": index_name,
+            "pe": pe, "date_role": "index_valuation_date", "frequency": "monthly",
+            "asset_type": "index", "currency": "HKD", "source": "hsi",
+            "valuation_field": "hsi.historical_pe",
+            "source_url": _PE_URL.format(slug=_VALUATION_SLUGS.get(symbol, "")),
+            "record_id": f"hsi|{symbol}|{stamp}",
+        })
+    if not output:
+        raise SourceError("hsi", "invalid_data", "恒生官方估值表未解析出有效记录")
+    return sorted(output, key=lambda row: row["date"])
+
+
 class HsiProvider(ResearchProvider):
     name = "hsi"
     minimum_interval = 0.4
-    datasets = ("catalog", "daily", "series")
+    datasets = ("catalog", "daily", "series", "index_valuation")
 
     def _data(self, **params: Any) -> list[dict[str, Any]]:
         payload = self.get_json(_API, params={"language": "eng", **params})
@@ -105,10 +177,43 @@ class HsiProvider(ResearchProvider):
             raise SourceError(self.name, "invalid_data", "恒生公开指数列表格式无效")
         return records
 
+    def _valuation(self, params: dict[str, Any]) -> FetchResult:
+        wanted = params.get("symbols") or (
+            [params["symbol"]] if params.get("symbol") else list(_VALUATION_SLUGS)
+        )
+        start = iso_date(params.get("start_date"))
+        end = iso_date(params.get("end_date"))
+        if start and end and start > end:
+            raise SourceError(self.name, "input", "估值开始日期晚于结束日期")
+        output: list[dict[str, Any]] = []
+        failures: list[dict[str, str]] = []
+        for symbol in dict.fromkeys(str(value) for value in wanted):
+            slug = _VALUATION_SLUGS.get(symbol)
+            if slug is None:
+                failures.append({"symbol": symbol, "category": "unknown_symbol"})
+                continue
+            try:
+                response = self.request("GET", _PE_URL.format(slug=slug))
+                output.extend(normalize_hsi_valuation(
+                    response.content, symbol, start_date=start, end_date=end,
+                ))
+            except SourceError as error:
+                failures.append({"symbol": symbol, "category": error.category})
+        if not output:
+            category = failures[0]["category"] if failures else "invalid_data"
+            raise SourceError(self.name, category, "恒生官方估值表未获取到有效记录")
+        return self.result(
+            output, failed_symbols=failures, partial=bool(failures),
+            frequency="monthly", valuation_field="hsi.historical_pe",
+            valuation_scope="publisher_monthly_observations",
+        )
+
     def fetch(self, dataset: str, params: dict[str, Any] | None = None) -> FetchResult:
         params = dict(params or {})
         if dataset not in self.datasets:
-            raise SourceError(self.name, "unsupported", "恒生来源提供指数目录和日收盘历史")
+            raise SourceError(self.name, "unsupported", "恒生来源提供指数目录、日收盘历史和月末估值")
+        if dataset == "index_valuation":
+            return self._valuation(params)
         catalog = normalize_hsi_catalog(
             self._data(data="allIndexes"),
             include_return_indexes=bool(params.get("include_return_indexes")),
