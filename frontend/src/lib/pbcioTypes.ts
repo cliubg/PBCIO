@@ -957,3 +957,63 @@ export interface PortfolioOptimizeResult {
   asset_stats: Record<string, { observations: number; first_date: string; last_date: string }> | null
   note: string | null
 }
+
+// task-74 组合优化 v2 · 单资产参数优化（POST /api/custom/pbcio/single/optimize）
+// 契约 optimize-capability-design.md §2.2（后端 task-71 S1 在建，字段按契约先行对齐）。
+// 结果区仅在 available=true 时渲染：页面零占位、零假数据。
+
+export interface SingleOptimizePayload {
+  /** 单标的（禁逗号，多标的 → 422）。 */
+  symbol: string
+  strategy_id: string
+  /** spec 三种写法：list / {values} / {min,max,step}；空网格 → 422。 */
+  param_grid: Record<string, boolean[] | string[] | { min: number; max: number; step: number }>
+  objective: string
+  window: { start: string; end: string }
+  constraints?: {
+    min_trades_total?: number
+    k_segments?: number
+    stage2_top_n?: number
+    backtest_kwargs?: { slippage_bps?: number; fees_pct?: number; holding_days?: number; mapping?: string }
+  }
+  include_curve?: boolean
+}
+
+/** results[] 单行：optimizer.py _run_one 返回 + rank（截断 top50，单组失败隔离不进榜）。 */
+export interface SingleOptimizeRow {
+  rank?: number
+  params: Record<string, string | number | boolean | null>
+  objective_raw: number | null
+  stats?: Record<string, number | string | null>
+  error?: string
+}
+
+export interface SingleOverfitWarning {
+  code: string
+  level: string
+  message: string
+  evidence?: string
+}
+
+/** best_backtest 终跑（optimizer.py:261-285）；equity_curve 元素 {date,value}（strategy.py:2694）。 */
+export interface SingleBestBacktest {
+  stats?: Record<string, number | string | null>
+  equity_curve?: { date: string; value: number; positions?: number }[]
+}
+
+export interface SingleOptimizeResult {
+  available: boolean
+  reason: string | null
+  objective?: string
+  direction?: string
+  params?: Record<string, unknown>
+  best_params?: Record<string, string | number | boolean | null> | null
+  best_score?: number | null
+  windows?: { start?: string; end?: string; [key: string]: unknown }[]
+  results?: SingleOptimizeRow[]
+  n_completed?: number
+  n_combinations?: number
+  best_backtest?: SingleBestBacktest | null
+  overfit_warnings?: SingleOverfitWarning[]
+  note?: string | null
+}
