@@ -126,6 +126,16 @@ def resolve_secret(config: dict[str, Any], field_name: str) -> str:
     return ""
 
 
+def _network_cause(exc: BaseException) -> str:
+    """把传输异常的类型与摘要并入错误消息，供回执与日志定位根因。
+
+    凭据只可能藏在 URL 查询串里：先拆掉查询串，再折叠空白并截断，
+    仍保持 raise ... from None（不保留异常链，避免上下文泄露）。
+    """
+    text = " ".join(str(exc).split()).split("?", 1)[0].strip()
+    return f"{type(exc).__name__}: {text[:200]}" if text else type(exc).__name__
+
+
 class ResearchProvider:
     """Common HTTP behavior only; dataset meaning is defined by each provider."""
 
@@ -190,11 +200,13 @@ class ResearchProvider:
                 else:
                     with httpx.Client(timeout=timeout, follow_redirects=True) as session:
                         response = session.request(method, url, headers=headers, **kwargs)
-            except httpx.HTTPError:
+            except httpx.HTTPError as exc:
                 if attempt < retries:
                     time.sleep(min(2.0 ** attempt, 8))
                     continue
-                raise SourceError(self.name, "network", f"{self.name} 网络请求失败") from None
+                raise SourceError(
+                    self.name, "network", f"{self.name} 网络请求失败: {_network_cause(exc)}"
+                ) from None
             status = response.status_code
             if 200 <= status < 300:
                 return response
