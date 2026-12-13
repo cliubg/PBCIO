@@ -25,6 +25,10 @@ vi.mock('@/lib/api', async importOriginal => {
     minuteRefreshStatus: vi.fn(async () => ({ enabled: false, running: false })),
   } }
 })
+vi.mock('@/custom/assistant/client', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/custom/assistant/client')>()),
+  fetchAssistantStatus: vi.fn(async () => ({ configured: false, provider: '', model: '', supports_tools: false })),
+}))
 vi.mock('@/lib/useSharedQueries', () => ({
   usePreferences: () => ({ data: state.prefs }),
   useDataStatus: () => ({ data: state.status }),

@@ -11,6 +11,7 @@ import type { SnapshotPriceBasis } from '@/lib/engineJobTypes'
 import { isEngineDigest, useEngineResearchContext } from '@/lib/engineResearchContext'
 import { QK } from '@/lib/queryKeys'
 import { usePageContext } from '@/lib/researchContext'
+import { AiPageActions } from '@/custom/pbcio/AiPageActions'
 
 type Tab = 'strategy' | 'robustness'
 
@@ -183,6 +184,7 @@ export function Backtest() {
                 })}
               </div>
             </nav>
+            <AiPageActions pageId="strategy.backtest" />
           </div>
         )}
       />

@@ -21,6 +21,7 @@ import { useDashboardLayout } from '@/components/dashboard/useDashboardLayout'
 import { DEFAULT_LAYOUT, widgetDef, type DashboardPreviewSource, type WidgetCtx } from '@/components/dashboard/registry'
 import { cloneItems, GRID_COLS, type WidgetType } from '@/components/dashboard/layout'
 import { usePageContext } from '@/lib/researchContext'
+import { AiPageActions } from '@/custom/pbcio/AiPageActions'
 
 /** 兼容旧后端的预热标志; 同步/自动修复也会使统计暂不可用。 */
 export function isDataStatusPending(ds?: DataStatus): boolean {
@@ -329,6 +330,7 @@ export function Dashboard() {
               </button>
             </>
           )}
+          <AiPageActions pageId="asset.market.environment" />
         </div>
       </div>
 

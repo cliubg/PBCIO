@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
+import { AiPageActions } from '@/custom/pbcio/AiPageActions'
 import { api, type AnalysisColumn, type ExtDataConfig, type ExtDataField } from '@/lib/api'
 import { QK } from '@/lib/queryKeys'
 
@@ -280,6 +281,7 @@ export function ExtDimensionAnalysis({
                 <option key={field.name} value={field.name}>{field.label || field.name}</option>
               ))}
             </select>
+            <AiPageActions pageId="research.analysis" />
           </div>
         }
       />

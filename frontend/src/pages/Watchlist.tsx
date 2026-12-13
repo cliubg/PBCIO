@@ -55,6 +55,7 @@ import { resolveCandleConfig, resolveIntradayConfig, resolveChartLink } from '@/
 import { useAuctionConfig, useAuctionSeries } from '@/lib/intraday-auction'
 import { useQuoteStatus, useCapabilities, usePreferences } from '@/lib/useSharedQueries'
 import { usePageContext } from '@/lib/researchContext'
+import { AiPageActions } from '@/custom/pbcio/AiPageActions'
 import {
   type ColumnConfig,
   BUILTIN_COLUMNS,
@@ -1618,6 +1619,7 @@ export function Watchlist() {
                 refresh: () => enriched.refetch(),
               }}
             />
+            <AiPageActions pageId="research.watchlist" />
           </div>
         }
       />
