@@ -247,7 +247,9 @@ it('task-74: 双模式 Tab——默认多资产 v1，切单资产显示参数空
   await until(() => (host.textContent || '').includes('参数空间配置'), '单资产 Tab 壳')
   expect(host.querySelector('[aria-label="参数空间配置"]')).not.toBeNull()
   expect(host.textContent).toContain('POST /api/custom/pbcio/single/optimize')
-  expect(host.textContent).toContain('task-71 后端在建')
+  expect(host.textContent).toContain('S1 已上线 #77')
+  expect(host.textContent).not.toContain('在建')
+  expect(host.textContent).not.toContain('未上线')
   expect(host.querySelector('[aria-label="结果排名"]')).toBeNull()
 
   await act(async () => buttonByText('多资产组合优化').click())

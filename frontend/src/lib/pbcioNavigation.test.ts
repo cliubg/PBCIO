@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PBCIO_GROUPS, pbcioNavigationEntries, pbcioNavLayout, pbcioNavPath } from './pbcioNavigation'
+import { PBCIO_GROUPS, PBCIO_NAV_VERSION, pbcioNavigationEntries, pbcioNavLayout, pbcioNavPath } from './pbcioNavigation'
 import { navPageIds } from './navLayout'
 
 describe('PBCIO research navigation', () => {
@@ -32,5 +32,23 @@ describe('PBCIO research navigation', () => {
     const stocks = tree.items.flatMap(node => node.type === 'group' ? node.children : []).find(node => node.id === 'group:pbcio-stocks')
     expect(stocks?.type).toBe('group')
     if (stocks) expect(navPageIds(stocks)).toEqual(expect.arrayContaining(['/stock-analysis', '/limit-ladder', '/concept-analysis', '/industry-analysis', '/financials', '/regime']))
+  })
+
+  it('task-78 DEV-1: /research/status 归入数据管理组（tasks 与 samples 之间）且 NAV_VERSION 升 3 触发重建', () => {
+    expect(PBCIO_NAV_VERSION).toBe('3')
+    const data = PBCIO_GROUPS.find(group => group.id === 'group:pbcio-data')
+    expect(data).toBeDefined()
+    const pages: readonly string[] = data!.pages
+    expect(pages.indexOf('/research/status')).toBeGreaterThan(pages.indexOf('/research/tasks'))
+    expect(pages.indexOf('/research/status')).toBeLessThan(pages.indexOf('/research/samples'))
+
+    const available = ['/', ...PBCIO_GROUPS.flatMap(group => [...group.pages]), '/analysis/user']
+    const tree = pbcioNavLayout({ v: 1, items: [{ type: 'page', id: '/analysis/user' }] }, available)
+    const dataGroup = tree.items.find(node => node.id === 'group:pbcio-data')
+    expect(dataGroup?.type).toBe('group')
+    if (dataGroup?.type === 'group') expect(navPageIds(dataGroup)).toContain('/research/status')
+    // 不落自定义研究组：状态页全树只出现一次
+    const all = tree.items.flatMap(navPageIds)
+    expect(all.filter(id => id === '/research/status')).toHaveLength(1)
   })
 })

@@ -2964,7 +2964,7 @@ export const api = {
       body: JSON.stringify(payload),
       quiet: true,
     }),
-  // task-74 Tab A 单资产参数优化（契约 optimize-capability-design.md §2.2；后端 task-71 在建）
+  // task-74 Tab A 单资产参数优化（契约 optimize-capability-design.md §2.2；S1 已随 #77 合入）
   pbcioSingleOptimize: (payload: import('./pbcioTypes').SingleOptimizePayload) =>
     request<import('./pbcioTypes').SingleOptimizeResult>('/api/custom/pbcio/single/optimize', {
       method: 'POST',
