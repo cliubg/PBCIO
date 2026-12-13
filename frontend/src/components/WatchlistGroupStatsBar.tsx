@@ -13,6 +13,7 @@ import {
 import { resolveWatchlistGroupColor } from '@/lib/watchlist-group-colors'
 import { GroupStatsSettings } from '@/components/GroupStatsSettings'
 import type { WatchlistGroupFilter } from '@/components/WatchlistGroups'
+import { L1MetricBand, type L1Metric } from '@/custom/pbcio/L1MetricBand'
 
 /**
  * 自选「分组统计条」— 页面顶部的图形化分组涨跌概览。
@@ -42,6 +43,8 @@ export function WatchlistGroupStatsBar({
   onSelect,
   config,
   onConfigChange,
+  metrics,
+  metricsLoading,
 }: {
   groups: WatchlistGroup[]
   counts: Record<string, number>
@@ -50,6 +53,9 @@ export function WatchlistGroupStatsBar({
   onSelect: (group: WatchlistGroupFilter) => void
   config: GroupStatsConfig
   onConfigChange: (patch: GroupStatsConfigPatch) => void
+  /** P2 分组画像 3 卡 (可选; 加载中出骨架, 全空整卡隐藏) */
+  metrics?: L1Metric[]
+  metricsLoading?: boolean
 }) {
   const rows: Row[] = groups.map(group => {
     const color = resolveWatchlistGroupColor(group.color)
@@ -94,6 +100,11 @@ export function WatchlistGroupStatsBar({
         <div className="text-[10px] uppercase tracking-wider text-muted">分组涨跌 · {metricLabel}</div>
         <GroupStatsSettings config={config} onChange={onConfigChange} />
       </div>
+      {(metricsLoading || (metrics?.length ?? 0) > 0) && (
+        <div className="mb-2">
+          <L1MetricBand metrics={metrics ?? []} ariaLabel="L1 四要素指标带" loading={metricsLoading} />
+        </div>
+      )}
       <div className="flex flex-col gap-px">
         {ordered.map(r => {
           const info = pcts[r.key]

@@ -2,9 +2,11 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import { ScanSearch, Clock, TrendingUp, Star, Filter, Layers, Network, Sparkles, RefreshCw, Settings2, Store, RotateCcw, X, SlidersHorizontal } from 'lucide-react'
-import { api, genRuleId, type ScreenerStrategy, type ScreenerResult } from '@/lib/api'
+import { api, genRuleId, type ScreenerStrategy, type ScreenerResult, type KlineRow } from '@/lib/api'
 import { useMinuteBatchQuery } from '@/lib/useMinuteBatchQuery'
 import { fetchDailyBatchChunked } from '@/lib/klineBatchChunked'
+import { L1MetricBand } from '@/custom/pbcio/L1MetricBand'
+import { collectionProfileMetrics, maxDrawdownAvg, momentum60Avg, position52wAvg } from '@/custom/pbcio/CollectionL1Band'
 import { DEFAULT_STRATEGY_NOTIFY_EVENTS } from '@/lib/strategyMonitorEvents'
 import { toast } from '@/components/Toast'
 import { useDataStatus, usePreferences, useCapabilities, useQuoteStatus } from '@/lib/useSharedQueries'
@@ -643,6 +645,36 @@ export function Screener() {
     placeholderData: previousData => previousData,
   })
   const klineData = dailyKVisible ? (klineBatch.data?.data ?? {}) : {}
+
+  // 结果画像带 (P2): 52周位置/区间最大回撤按 days=250 批量日K (同端点参数化, 分块复用)
+  const profileBatch = useQuery({
+    queryKey: QK.screenerKlineBatch(`${resultSymbolsKey}|250`),
+    queryFn: () => fetchDailyBatchChunked(dailyKSymbols, 250),
+    enabled: dailyKSymbols.length > 0,
+    staleTime: 5 * 60_000,
+    placeholderData: previousData => previousData,
+  })
+  const profileKline = useMemo(() => {
+    const all = profileBatch.data?.data ?? {}
+    const map: Record<string, KlineRow[]> = {}
+    for (const symbol of dailyKSymbols) {
+      if (all[symbol]) map[symbol] = all[symbol]
+    }
+    return map
+  }, [profileBatch.data, dailyKSymbols])
+  const profileMetrics = useMemo(
+    () => collectionProfileMetrics({
+      position: position52wAvg(profileKline),
+      trend: momentum60Avg(displayRows),
+      risk: maxDrawdownAvg(profileKline),
+      asOf: asOf || null,
+      positionSub: `命中 ${displayRows.length} 只 · 等权平均`,
+      trendSub: '命中集合 · 等权平均',
+      riskSub: '近 1 年 · 等权平均',
+      trendSource: 'enriched 现有字段 · 零新增请求',
+    }),
+    [profileKline, displayRows, asOf],
+  )
 
   // 分时列是否启用 → 决定是否加载批量分时数据 (需 kline.minute.batch 能力)
   const intradayColumn = useMemo(() =>
@@ -1295,6 +1327,12 @@ export function Screener() {
                   )}
                 </div>
               </div>
+
+              {(profileBatch.isLoading || profileMetrics.length > 0) && (
+                <div className="mb-2">
+                  <L1MetricBand metrics={profileMetrics} ariaLabel="L1 四要素指标带" loading={profileBatch.isLoading} />
+                </div>
+              )}
 
               {/* 筛选面板: 只要原始结果有数据就显示 (哪怕筛完后为空, 用户才能改条件) */}
               {showFilter && (showAll ? allRows.length > 0 : !!result?.rows.length) && (

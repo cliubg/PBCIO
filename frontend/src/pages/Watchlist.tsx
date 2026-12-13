@@ -37,6 +37,7 @@ import {
 } from '@/components/WatchlistGroups'
 import { WatchlistGroupCards } from '@/components/WatchlistGroupCards'
 import { WatchlistGroupStatsBar } from '@/components/WatchlistGroupStatsBar'
+import { collectionProfileMetrics, maxDrawdownAvg, momentum60Avg, position52wAvg } from '@/custom/pbcio/CollectionL1Band'
 import { ExtensionSlot } from '@/extensions/ExtensionSlot'
 
 // 分时列开放排序 (StockDataTable 实例级白名单; 表头眼睛/刷新按钮已 stopPropagation)
@@ -705,7 +706,7 @@ export function Watchlist() {
   // 分组卡片总览: 临时整页模式, 不持久化; 关闭(含刷新)后回到原视图设置
   const [groupCardsOpen, setGroupCardsOpen] = useState(false)
   // 分组统计条: 顶部图形化分组涨跌概览, 会话内开关, 不影响个股视图设置
-  const [groupStatsOpen, setGroupStatsOpen] = useState(false)
+  const [groupStatsOpen, setGroupStatsOpen] = useState(true)
   const [dailyKChartVisible, setDailyKChartVisible] = useState(() => {
     return storage.watchlistCandle.get(true)
   })
@@ -896,6 +897,8 @@ export function Watchlist() {
 
   // 批量日k数据 (天数由列配置决定; 分组卡片视图不展示蜡烛, 挂起请求)。
   const klineBatch = useWatchlistDailyBatch(symbols, candleDays, dailyKVisible && !groupCardsOpen)
+  // 分组画像带 (P2): 52周位置/区间最大回撤按 days=250 批量日K (同端点参数化, 分块复用)
+  const profileBatch = useWatchlistDailyBatch(symbols, 250, groupStatsOpen)
 
   // 当日蜡烛实时修补: 历史 K 线按 staleTime 周期拉取 (见 queryKeys 注释), 最后一根
   // 蜡烛用每 tick 刷新的 enriched 当日 OHLC 前端覆盖/追加, 蜡烛随实时行情跳动, 零额外请求。
@@ -1111,6 +1114,28 @@ export function Watchlist() {
       new Map(rows.map((r: any) => [r.symbol as string, r])),
     ),
     [listEntries, rows],
+  )
+  // 分组画像 3 卡 (P2): 位置/风险来自 days=250 批量日K, 趋势用 enriched 现有 60D 动量字段
+  const profileKline = useMemo(() => {
+    const all = profileBatch.data?.data ?? {}
+    const map: Record<string, KlineRow[]> = {}
+    for (const symbol of symbols) {
+      if (all[symbol]) map[symbol] = all[symbol]
+    }
+    return map
+  }, [profileBatch.data, symbols])
+  const profileMetrics = useMemo(
+    () => collectionProfileMetrics({
+      position: position52wAvg(profileKline),
+      trend: momentum60Avg(rows),
+      risk: maxDrawdownAvg(profileKline),
+      asOf: enriched.data?.as_of ?? null,
+      positionSub: `等权平均 · 全部 ${rows.length} 只`,
+      trendSub: 'enriched 60D动量字段 · 等权平均',
+      riskSub: '近 1 年 · 组内等权平均',
+      trendSource: '现有字段 · 零新增请求',
+    }),
+    [profileKline, rows, enriched.data?.as_of],
   )
   // 分组「指标 + 排序 + 卡片显示项」配置: 分组统计条与分组卡片共享同一份持久化设置
   const [groupStatsConfig, setGroupStatsConfig] = useState(loadGroupStatsConfig)
@@ -1606,6 +1631,8 @@ export function Watchlist() {
           onSelect={handleGroupSelect}
           config={groupStatsConfig}
           onConfigChange={updateGroupStatsConfig}
+          metrics={profileMetrics}
+          metricsLoading={profileBatch.isLoading}
         />
       )}
 

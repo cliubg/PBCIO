@@ -95,7 +95,11 @@ it.each([1, 65])('loads both charts after a quick add to %i existing rows while 
   await settle()
   expect(counts(added)).toEqual(['2', '2'])
   expect(counts(existing)).toEqual(['2', '2'])
-  expect(dailyRequest.mock.calls.map(([symbols]) => symbols)).toEqual([[added]])
+  // 蜡烛列(12d)与分组画像带(250d, P2) 各补拉一次新增标的
+  const dailyCalls = dailyRequest.mock.calls.map(([symbols, days]) => [days, symbols])
+  expect(dailyCalls).toHaveLength(2)
+  expect(dailyCalls).toContainEqual([12, [added]])
+  expect(dailyCalls).toContainEqual([250, [added]])
 })
 
 it('fills the latest daily scope after an older request finishes and retries empty results on explicit refresh', async () => {
