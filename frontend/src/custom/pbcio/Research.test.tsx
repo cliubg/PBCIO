@@ -72,6 +72,7 @@ beforeEach(() => {
   vi.mocked(toast).mockClear()
   vi.spyOn(api, 'pbcioCatalog').mockResolvedValue({ items: [], total: 0, categories: ['债券型-中短债'] })
   vi.spyOn(api, 'pbcioObservations').mockResolvedValue({ symbol: '', dataset: '', rows: [], summary: {}, generation: 1 })
+  vi.spyOn(api, 'pbcioSpread').mockResolvedValue({ rows: [], summary: {}, generation: 1 })
   vi.spyOn(api, 'pbcioSources').mockResolvedValue({ sources: [], routes: {}, schedules: [], generation: 1 })
   vi.spyOn(api, 'pbcioCoverage').mockResolvedValue({ datasets: [], generation: 1 })
   vi.spyOn(api, 'pbcioTechnical').mockResolvedValue({ levels: { sr: [], pivot: [], extreme: [], boll: [], keltner_s: [], keltner_m: [], keltner_l: [], atr_stop: [], gap: [], fib: [], round: [] }, summary: '', series: {}, dates: [] })
@@ -2349,6 +2350,75 @@ it('shows a matched individual-bond reference and clears it when the selected be
   expect(panel.textContent).not.toContain('1.6000%')
   expect(getResearchContext()).toMatchObject({ filters: { benchmark_symbol: 'CFETS_CDB.CN' } })
 })
+
+it('renders the L1 four-element band, three spread chips and the dynamic conclusion on the bond tab', async () => {
+  vi.mocked(api.pbcioObservations).mockImplementation(async dataset => ({
+    symbol: 'SAMPLE.IB', dataset, generation: 5,
+    summary: dataset === 'bond_valuation' ? { count: 3, change: -0.0008 } : {},
+    source: 'ifind',
+    rows: dataset === 'bond_profiles'
+      ? [{ name: '合成中票', issuer: '合成发行人', type: '中期票据', coupon_rate_ratio: .023, rating: 'AAA' }]
+      : dataset === 'bond_valuation'
+        ? [
+          { date: '2026-01-05', value: .0162, unit: 'ratio', valuation_kind: 'valuation', valuation_provider: 'ChinaBond', source: 'ifind' },
+          { date: '2026-01-06', value: .0235, unit: 'ratio', valuation_kind: 'valuation', valuation_provider: 'ChinaBond', source: 'ifind' },
+          { date: '2026-01-07', value: .0172, unit: 'ratio', valuation_kind: 'valuation', valuation_provider: 'ChinaBond', source: 'ifind' },
+        ]
+        : [],
+  }))
+  vi.spyOn(api, 'pbcioBondSpread').mockResolvedValue({
+    symbol: 'SAMPLE.IB', benchmark_symbol: 'CGB.CN', generation: 4, summary: {},
+    rows: [
+      { date: '2026-01-06', value: 4, unit: 'bp', source: 'ifind', benchmark_source: 'chinabond' },
+      { date: '2026-01-07', value: 3, unit: 'bp', source: 'ifind', benchmark_source: 'chinabond' },
+    ],
+    gaps: [],
+  })
+  vi.spyOn(api, 'pbcioSpread').mockImplementation(async params => ({
+    rows: [
+      { date: '2026-01-05', value: params.credit_symbol === 'CFETS_MTN_AA.CN' ? 17 : params.credit_symbol === 'CFETS_CGB.CN' ? 54 : 41 },
+      { date: '2026-01-06', value: params.credit_symbol === 'CFETS_MTN_AA.CN' ? 18 : params.credit_symbol === 'CFETS_CGB.CN' ? 55 : 42 },
+    ],
+    summary: {}, generation: 6,
+  }))
+  await mount(<Assets />, '/research/bonds?tab=bond&bond=SAMPLE.IB&start=2026-01-05&end=2026-01-07')
+  await act(async () => new Promise(resolve => setTimeout(resolve, 20)))
+
+  // 四要素带：估值 3bp/50% 分位、位置 −63bp、风险年化波动；趋势样本不足整卡隐藏。
+  const band = host.querySelector('section[aria-label="L1 四要素指标带"]')!
+  expect(band).not.toBeNull()
+  expect(cardText(band, 'valuation')).toContain('3.00bp 个券参考利差')
+  expect(cardText(band, 'valuation')).toContain('区间 50% 分位 · 基准 中国国债（中债）')
+  expect(cardText(band, 'position')).toContain('-63.00bp 距区间高点')
+  expect(cardText(band, 'position')).toContain('区间 1.62% – 2.35% · 最新 1.72%')
+  expect(band.querySelector('[data-element="trend"]')).toBeNull()
+  expect(cardText(band, 'risk')).toContain('bp 年化波动')
+
+  // 视角条三类利差 chip 与查询参数（信用/等级/期限）。
+  expect(host.textContent).toContain('信用利差 42bp')
+  expect(host.textContent).toContain('等级利差 18bp')
+  expect(host.textContent).toContain('期限利差 55bp')
+  expect(host.textContent).toContain('最新共同观察日 2026-01-06')
+  const spreadWindow = { term_years: 3, benchmark_term_years: 3, start_date: '2026-01-05', end_date: '2026-01-07' }
+  expect(api.pbcioSpread).toHaveBeenCalledWith({ credit_symbol: 'CFETS_MTN_AAA.CN', benchmark_symbol: 'CFETS_CGB.CN', ...spreadWindow })
+  expect(api.pbcioSpread).toHaveBeenCalledWith({ credit_symbol: 'CFETS_MTN_AA.CN', benchmark_symbol: 'CFETS_MTN_AAA.CN', ...spreadWindow })
+  expect(api.pbcioSpread).toHaveBeenCalledWith({ credit_symbol: 'CFETS_CGB.CN', benchmark_symbol: 'CFETS_CGB.CN', term_years: 10, benchmark_term_years: 1, start_date: '2026-01-05', end_date: '2026-01-07' })
+
+  // 结论由真实数据动态拼装（§4 句式），无硬编码数字。
+  const conclusion = host.querySelector('[aria-label="当前结论"]')!
+  expect(conclusion.textContent).toContain('债券看利率风险与信用利差。')
+  expect(conclusion.textContent).toContain('收益率 1.72%')
+  expect(conclusion.textContent).toContain('距区间高点 -63bp')
+  expect(conclusion.textContent).not.toContain('近 20 日')
+  expect(conclusion.textContent).toContain('年化波动')
+  expect(conclusion.textContent).toContain('参考利差 3bp 处区间 50% 分位')
+  expect(conclusion.textContent).toContain('债项评级 AAA')
+  expect(conclusion.textContent).toContain('口径：中债估值，截至 2026-01-07')
+})
+
+function cardText(scope: Element, element: string): string {
+  return scope.querySelector(`[data-element="${element}"]`)?.textContent ?? ''
+}
 
 function installBondCurveFixture({ configured = true }: { configured?: boolean } = {}) {
   assistantClient.status = { configured, provider: configured ? 'test' : '', model: configured ? 'test' : '', supports_tools: configured }
