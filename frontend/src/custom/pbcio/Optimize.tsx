@@ -524,6 +524,22 @@ export function Optimize() {
                     <tbody>
                       {(scenarioQuery.data.scenarios ?? []).map((row, index) => {
                         const spec = scenarioQuery.data?.params?.scenarios?.[index]
+                        if (row.skipped) {
+                          // task-88：跳过行渲染「已跳过+原因」（含数据截止日），不留空行
+                          return (
+                            <tr key={row.name + index} className="border-t border-border/60">
+                              <td className="py-1.5">
+                                <span className="flex items-center gap-1.5">
+                                  <span className="rounded border border-border px-1 py-0.5 text-[10px] text-secondary">{row.type}</span>
+                                  <span className="font-medium">{row.name}</span>
+                                </span>
+                              </td>
+                              <td className="py-1.5 text-secondary" colSpan={4}>
+                                {'已跳过 · ' + (row.skip_reason || '数据不足')}
+                              </td>
+                            </tr>
+                          )
+                        }
                         const shock = row.type === 'shock' && spec?.type === 'shock' ? spec : null
                         const deltaPct = row.delta.cum_return * 100
                         return (

@@ -6,6 +6,8 @@ note 来源标注、portfolio= 点位解析。全部使用合成 parquet（tmp_p
 不依赖生产数据；HTTP 层用 FastAPI+TestClient（routes._service monkeypatch 范式）。
 """
 
+from datetime import date
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -183,39 +185,100 @@ def test_shock_scenario_known_values(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# 护栏分支：越界 / 短窗 / 标的不在池
+# 护栏分支：越界 / 短窗逐条跳过（task-88）+ 标的不在池
 # ---------------------------------------------------------------------------
 
 
-def test_window_out_of_range_and_short_window(tmp_path, monkeypatch):
+def test_out_of_range_and_short_window_skip_per_row(tmp_path, monkeypatch):
+    """task-88：越界/短窗单条只跳过该条（skipped=true + 原因含数据截止），不再整体失败。"""
     service, dates, _paths = service_for(tmp_path)
     client = make_client(monkeypatch, service)
-    base = {"assets": SYMBOLS, "weights": {"AAA": 1.0}}
-    out_of_range = scenario(
+    data = scenario(
         client,
         {
-            **base,
+            "assets": SYMBOLS,
+            "weights": {"AAA": 1.0},
             "scenarios": [
-                {"type": "window", "name": "old", "start": "2020-01-01", "end": "2020-02-01"}
+                {"type": "window", "name": "old", "start": "2020-01-01", "end": "2020-02-01"},
+                {"type": "window", "name": "tiny", "start": dates[20], "end": dates[24]},
             ],
         },
     )
-    assert out_of_range["available"] is False
-    assert "越出数据范围" in out_of_range["reason"]
-    assert out_of_range["scenarios"] is None
+    assert data["available"] is True  # 整体不再因单条情景失败
+    assert data["reason"] is None
+    rows = data["scenarios"]
+    assert [row["name"] for row in rows] == ["old", "tiny"]
 
-    short = scenario(
+    out_of_range, short = rows
+    assert out_of_range["skipped"] is True
+    assert "越出数据范围" in out_of_range["skip_reason"]
+    assert f"数据截止 {dates[-1]}" in out_of_range["skip_reason"]
+    assert out_of_range["portfolio"] is None
+    assert out_of_range["benchmark"] is None
+    assert out_of_range["delta"] is None
+    assert out_of_range["window"] is None
+
+    assert short["skipped"] is True
+    assert "有效交易日" in short["skip_reason"]
+    assert "< 20" in short["skip_reason"]
+    assert f"数据截止 {dates[-1]}" in short["skip_reason"]
+    assert short["portfolio"] is None
+
+
+def test_mixed_scenarios_skip_only_invalid_rows(tmp_path, monkeypatch):
+    """混合情景：合法 window/shock 照常出指标，仅越界条跳过，顺序与入参一致。"""
+    service, dates, _paths = service_for(tmp_path)
+    client = make_client(monkeypatch, service)
+    data = scenario(
         client,
         {
-            **base,
+            "assets": SYMBOLS,
+            "weights": {"AAA": 1.0},
             "scenarios": [
-                {"type": "window", "name": "tiny", "start": dates[20], "end": dates[24]}
+                {
+                    "type": "window",
+                    "name": "quiet",
+                    "start": dates[20],
+                    "end": dates[39],
+                },
+                {"type": "window", "name": "old", "start": "2020-01-01", "end": "2020-02-01"},
+                {"type": "shock", "name": "crash", "asset": "AAA", "return_shock": -0.20},
             ],
         },
     )
-    assert short["available"] is False
-    assert "有效交易日" in short["reason"]
-    assert "< 20" in short["reason"]
+    assert data["available"] is True
+    rows = data["scenarios"]
+    assert [row["name"] for row in rows] == ["quiet", "old", "crash"]
+    assert rows[0]["skipped"] is False
+    assert rows[0]["skip_reason"] is None
+    assert rows[0]["window"]["observations"] == 20
+    assert rows[0]["portfolio"]["cum_return"] is not None
+    assert rows[1]["skipped"] is True
+    assert rows[1]["skip_reason"] is not None
+    assert rows[2]["skipped"] is False
+    assert rows[2]["window"]["observations"] == len(dates) - 1
+    assert "跳过 1" in data["note"]
+
+
+def test_window_end_derived_from_data_cutoff(tmp_path, monkeypatch):
+    """task-88 W3：params.end=数据实际截止日（不再是今天），shock 窗口同口径。"""
+    service, dates, _paths = service_for(tmp_path)
+    client = make_client(monkeypatch, service)
+    data = scenario(
+        client,
+        {
+            "assets": SYMBOLS,
+            "weights": {"AAA": 1.0},
+            "scenarios": [
+                {"type": "shock", "name": "crash", "asset": "AAA", "return_shock": -0.20}
+            ],
+        },
+    )
+    assert data["available"] is True, data["reason"]
+    assert data["params"]["end"] == dates[-1]
+    assert data["params"]["end"] != date.today().isoformat()  # 夹具数据止于 2025 年中
+    assert data["scenarios"][0]["window"]["end"] == dates[-1]
+    assert "终点=数据实际截止日" in data["note"]
 
 
 def test_unknown_symbol_reports_unavailable(tmp_path, monkeypatch):

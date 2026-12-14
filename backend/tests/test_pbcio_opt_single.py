@@ -10,6 +10,7 @@ test_optimizer_run 范式）。全部使用进程内夹具，不依赖生产数�
 from __future__ import annotations
 
 from dataclasses import asdict
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -366,3 +367,115 @@ def test_warning_walk_degradation_only_with_walkforward_field():
     assert _codes(derive_overfit_warnings(inconsistent, 30)) == ["walk_degradation"]
     healthy = _result(_best(), walkforward={"degradation": 0.1, "consistency": 0.9})
     assert _codes(derive_overfit_warnings(healthy, 30)) == []
+
+
+# ---------------------------------------------------------------------------
+# task-87 契约（W1 契约钉字段）：constraints.backtest_kwargs 与后端白名单对齐
+# ---------------------------------------------------------------------------
+
+# 与 frontend/src/custom/pbcio/SingleOptimize.tsx 实际 payload 逐键一致。
+_FRONTEND_BACKTEST_KWARGS = {
+    "slippage_bps": 5.0,
+    "fees_pct": 0.0002,
+    "holding_days": 5,
+    "matching": "open_t+1",
+}
+
+
+def test_frontend_backtest_kwargs_pass_validate_and_config():
+    """① 前端实际 payload 四键过 _validate_backtest_kwargs + StrategyBacktestConfig。"""
+    from app.backtest.optimizer import _validate_backtest_kwargs
+    from app.backtest.strategy import StrategyBacktestConfig
+
+    kwargs = dict(_FRONTEND_BACKTEST_KWARGS)
+    _validate_backtest_kwargs(kwargs)  # 不抛 = 白名单通过
+    cfg = StrategyBacktestConfig(
+        strategy_id="ma_cross",
+        symbols=["000001.SZ"],
+        start=date(2024, 1, 1),
+        end=date(2024, 6, 30),
+        **kwargs,
+    )
+    assert cfg.matching == "open_t+1"
+    assert cfg.entry_fill == "open_t+1"
+    assert cfg.exit_fill == "open_t+1"
+    assert cfg.slippage_bps == 5.0
+    assert cfg.fees_pct == 0.0002
+    assert cfg.holding_days == 5
+
+
+def test_frontend_payload_cost_keys_accepted_http(tmp_path, monkeypatch):
+    """四键走完整 HTTP 路径（含 best_backtest 的 StrategyBacktestConfig 构造）→ 200。"""
+    engine = _FakeStrategyEngine(PARAMS_META)
+    client = make_client(tmp_path, engine=engine)
+    _patch_inprocess(monkeypatch, engine)
+    response = post(
+        client,
+        constraints={
+            "k_segments": 2,
+            "min_trades_total": 30,
+            "backtest_kwargs": dict(_FRONTEND_BACKTEST_KWARGS),
+        },
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["available"] is True
+    assert "matching=open_t+1" in data["note"]  # 成本参数回显（sorted items）
+    assert "slippage_bps=5.0" in data["note"]
+
+
+def test_422_mapping_typo_key_rejected(tmp_path):
+    """② 旧键 mapping（matching 拼写漂移）→ 422，且合法列表含正确键 matching。"""
+    from app.backtest.optimizer import _validate_backtest_kwargs
+
+    with pytest.raises(ValueError, match="mapping"):
+        _validate_backtest_kwargs({"mapping": "open_t+1"})
+
+    client = make_client(tmp_path)
+    response = post(
+        client,
+        constraints={
+            "k_segments": 2,
+            "min_trades_total": 30,
+            "backtest_kwargs": {"mapping": "open_t+1"},
+        },
+    )
+    assert response.status_code == 422
+    detail = str(response.json()["detail"])
+    assert "mapping" in detail
+    assert "matching" in detail
+
+
+def test_opt_bt_fields_aligns_with_strategy_config():
+    """③ _OPT_BT_FIELDS 透传字段 ⊆ StrategyBacktestConfig，matching 枚举一致。"""
+    from dataclasses import fields
+    from typing import get_args, get_type_hints
+
+    from app.api.backtest import _OPT_BT_FIELDS, _opt_backtest_kwargs
+    from app.backtest.optimizer import _RESERVED_BT_KEYS
+    from app.backtest.strategy import StrategyBacktestConfig
+
+    valid = {f.name for f in fields(StrategyBacktestConfig)} - _RESERVED_BT_KEYS
+    assert set(_OPT_BT_FIELDS) <= valid
+    assert "matching" in _OPT_BT_FIELDS
+
+    matching_values = set(get_args(get_type_hints(
+        StrategyBacktestConfig, localns={"DailySnapshotRef": object}
+    )["matching"]))
+    assert matching_values == {"close_t", "open_t+1"}
+    for value in matching_values:
+        cfg = StrategyBacktestConfig(
+            strategy_id="ma_cross",
+            symbols=["000001.SZ"],
+            start=date(2024, 1, 1),
+            end=date(2024, 6, 30),
+            matching=value,
+        )
+        assert cfg.matching == value
+
+    # 透传函数产出键集 = _OPT_BT_FIELDS，matching 取值不越出枚举
+    kwargs = _opt_backtest_kwargs(
+        "open_t+1", 0.0002, None, None, 5.0, 10, 1.0, 1_000_000.0, "equal", "position", 5
+    )
+    assert set(kwargs) == set(_OPT_BT_FIELDS)
+    assert kwargs["matching"] in matching_values
