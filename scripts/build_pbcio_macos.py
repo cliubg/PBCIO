@@ -186,7 +186,50 @@ def build(output: Path) -> tuple[Path, Path]:
     artifact = output / f"PBCIO-workbench-macos-{platform.machine()}-{version}.dmg"
     evidence = artifact.with_suffix(".json")
     if artifact.exists() or evidence.exists():
-        raise FileExistsError(f"目标目录已有当前版本产物：{artifact.name}")
+        # task-85 守卫改「存在则校验复用」：同版本重跑（auto-update 循环对同一 target
+        # 的第二次构建、或上轮残留产物）不再直接判失败；先校验，通过则复用并跳过构建。
+        problems: list[str] = []
+        if not (artifact.exists() and evidence.exists()):
+            problems.append("产物不完整（dmg 与 json 必须同时存在）")
+        else:
+            verify = subprocess.run(
+                ["hdiutil", "verify", str(artifact)], capture_output=True, text=True
+            )
+            if verify.returncode != 0:
+                detail = (verify.stderr or verify.stdout).strip().replace("\n", " ")[:200]
+                problems.append(f"hdiutil verify 失败：{detail}")
+            try:
+                info = json.loads(evidence.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                problems.append(f"evidence json 无法解析：{exc}")
+            else:
+                if info.get("version") != version:
+                    problems.append(
+                        f"evidence 版本与 PBCIO_VERSION 不一致：{info.get('version')!r} != {version!r}"
+                    )
+                if info.get("artifact") != artifact.name:
+                    problems.append(f"evidence 产物名不一致：{info.get('artifact')!r}")
+                file_count = info.get("demo_file_count")
+                if not isinstance(file_count, int) or file_count <= 0:
+                    problems.append(f"evidence 文件数缺失或非法：{file_count!r}")
+                try:
+                    with artifact.open("rb") as stream:
+                        digest = file_digest(stream, "sha256").hexdigest()
+                except OSError as exc:
+                    problems.append(f"dmg 无法读取：{exc}")
+                else:
+                    if info.get("dmg_sha256") != digest:
+                        problems.append("evidence dmg_sha256 与实际文件不符")
+        if problems:
+            raise FileExistsError(
+                f"目标目录已有当前版本产物但校验未通过：{artifact.name}"
+                f"（{'；'.join(problems)}；请清理目标目录后重跑）"
+            )
+        print(
+            f"[skip-build] {time.strftime('%F %T')} 产物已存在且校验通过，复用现有构建：{artifact.name}",
+            flush=True,
+        )
+        return artifact, evidence
 
     front = ROOT / "frontend"
     subprocess.run(["pnpm", "install", "--frozen-lockfile"], cwd=front, check=True)
