@@ -159,11 +159,17 @@ export function PageActionsMenu({ context, ready }: { context: AssistantContext;
   const all = suggests.data ?? []
   const items = all.filter(item => !chipIntentTag(item).action || item.available !== false)
   const actionCount = items.filter(item => chipIntentTag(item).action).length
+  // 整改批次 4：上下文行改中文短语去 ·/｜ 装饰；page_id 等内部字段收进页脚「技术细节」折叠。面板查询与 chips 生成不动。
   const ctxParts = [
+    context.page ? String(context.page) : '',
+    context.symbol ? `标的 ${context.symbol}` : '',
+    context.start_date && context.end_date ? `区间 ${context.start_date} 至 ${context.end_date}` : '',
+  ].filter(Boolean)
+  const ctxTech = [
     context.page_id ? `page_id=${context.page_id}` : '',
     context.page ? `page=${context.page}` : '',
     context.symbol ? `symbol=${context.symbol}` : '',
-    context.start_date && context.end_date ? `区间 ${context.start_date} → ${context.end_date}` : '',
+    context.start_date && context.end_date ? `start_date=${context.start_date}、end_date=${context.end_date}` : '',
   ].filter(Boolean)
   // 空列表（0 条）只留按钮不弹面板；loading/error 保留面板内一行真实状态。
   const panelVisible = open && (suggests.isLoading || Boolean(suggests.error) || items.length > 0)
@@ -180,7 +186,7 @@ export function PageActionsMenu({ context, ready }: { context: AssistantContext;
         AI 本页动作 <span aria-hidden="true">{open ? '▴' : '▾'}</span>
       </button>
       {panelVisible && (
-        <div role="dialog" aria-label="AI · 本页可做" className="absolute right-0 top-[calc(100%+8px)] z-40 w-[380px] rounded-[10px] border border-[#2563EB] bg-elevated p-3 text-left shadow-[0_14px_34px_rgba(15,23,42,0.20)]">
+        <div role="dialog" aria-label="AI 本页可做" className="absolute right-0 top-[calc(100%+8px)] z-40 w-[380px] rounded-[10px] border border-[#2563EB] bg-elevated p-3 text-left shadow-[0_14px_34px_rgba(15,23,42,0.20)]">
           {suggests.isLoading ? (
             <div className="text-xs text-secondary">正在读取本页能力…</div>
           ) : suggests.error ? (
@@ -188,10 +194,10 @@ export function PageActionsMenu({ context, ready }: { context: AssistantContext;
           ) : items.length === 0 ? null : (
             <>
               <div className="mb-1 flex items-center justify-between text-xs">
-                <b className="font-bold text-foreground">AI · 本页可做</b>
+                <b className="font-bold text-foreground">AI 本页可做</b>
                 <span className="text-secondary">{items.length - actionCount} 建议 + {actionCount} 动作</span>
               </div>
-              {ctxParts.length > 0 && <div className="mb-2 text-[10.5px] leading-normal text-secondary">{ctxParts.join(' · ')}｜chips 按本页上下文实时生成</div>}
+              {ctxParts.length > 0 && <div className="mb-2 text-[10.5px] leading-normal text-secondary">{ctxParts.join('，')}。建议按本页上下文实时生成</div>}
               <div className="flex flex-col gap-1.5">
                 {items.map(item => {
                   const tag = chipIntentTag(item)
@@ -220,7 +226,7 @@ export function PageActionsMenu({ context, ready }: { context: AssistantContext;
                 ⌘K 打开助手。建议按本页内容生成，最多 6 条；动作执行前会先确认。
                 <details aria-label="技术细节" className="mt-0.5">
                   <summary className="cursor-pointer">技术细节</summary>
-                  <span className="mt-1 block">建议来自 POST /api/custom/assistant/suggests（按 page_id/symbol/区间生成）；动作受 PAGE_ACTION_ALLOWLIST 门禁。</span>
+                  <span className="mt-1 block">建议来自 POST /api/custom/assistant/suggests（按 page_id/symbol/区间生成）；动作受 PAGE_ACTION_ALLOWLIST 门禁。{ctxTech.length > 0 && <>当前上下文 {ctxTech.join('、')}。</>}</span>
                 </details>
               </div>
             </>

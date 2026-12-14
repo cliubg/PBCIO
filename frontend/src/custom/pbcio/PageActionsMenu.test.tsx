@@ -97,12 +97,12 @@ it('展开面板显示头行、计数、上下文行、chips 与来源脚注', a
   const dialog = host.querySelector('[role="dialog"]')
   expect(dialog).not.toBeNull()
   const text = dialog?.textContent || ''
-  expect(text).toContain('AI · 本页可做')
+  expect(text).toContain('AI 本页可做')
   expect(text).toContain('3 建议 + 1 动作')
   expect(text).toContain('page_id=asset.index.detail')
   expect(text).toContain('symbol=000300.SH')
-  expect(text).toContain('区间 2025-12-11 → 2026-12-11')
-  expect(text).toContain('chips 按本页上下文实时生成')
+  expect(text).toContain('区间 2025-12-11 至 2026-12-11')
+  expect(text).toContain('建议按本页上下文实时生成')
   expect(text).toContain('解释当前指数')
   expect(text).toContain('比较当前指数')
   expect(text).toContain('检查指数数据覆盖')
@@ -115,6 +115,27 @@ it('展开面板显示头行、计数、上下文行、chips 与来源脚注', a
   expect(actionChip?.querySelector('span')?.className).toContain('#C2410C')
   const normalChip = chips.find(chip => chip.textContent?.includes('解释当前指数'))
   expect(normalChip?.querySelector('span')?.className).toContain('#EEF2FF')
+})
+
+it('整改4 标题与上下文行去装饰，内部字段收进技术细节折叠', async () => {
+  await renderMenu()
+  await openPanel()
+  const dialog = host.querySelector('[role="dialog"]')!
+  // 标题与上下文行只留中文短语：无 ·/｜ 装饰、无 k=v 内部字段
+  expect(dialog.querySelector('b')?.textContent).toBe('AI 本页可做')
+  const ctxLine = [...dialog.querySelectorAll('div')].find(el => el.textContent?.endsWith('建议按本页上下文实时生成'))!
+  expect(ctxLine?.textContent).toBe('指数研究，标的 000300.SH，区间 2025-12-11 至 2026-12-11。建议按本页上下文实时生成')
+  expect(ctxLine?.textContent).not.toContain('page_id=')
+  expect(ctxLine?.textContent).not.toContain('symbol=')
+  // 内部字段真值收在技术细节折叠，不丢口径
+  const tech = host.querySelector('[aria-label="技术细节"]')!
+  expect(tech.textContent).toContain('page_id=asset.index.detail')
+  expect(tech.textContent).toContain('symbol=000300.SH')
+  expect(tech.textContent).toContain('start_date=2025-12-11')
+  // 全面板无 ｜ 与 · 装饰（chips 生成逻辑不受影响）
+  expect(dialog.textContent).not.toContain('｜')
+  expect(dialog.textContent).not.toContain('·')
+  expect(mocks.fetchSuggests).toHaveBeenCalledTimes(1)
 })
 
 it('页脚主句无装饰符号与接口路径，技术细节折叠保留真值', async () => {
