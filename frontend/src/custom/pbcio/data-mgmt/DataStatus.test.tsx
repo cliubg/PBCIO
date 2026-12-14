@@ -182,6 +182,35 @@ it('用例4 水位落后置顶加橙左缘；无 last_date 行不渲染', async 
   expect(node.textContent).not.toContain('index_valuation')
 })
 
+it('整改5 水位表数据集列走 dataset_labels 中文标签，缺词条回退原键，补数链接留原始键', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-14T02:00:00Z'))
+  mocks.sources.mockResolvedValue({
+    sources: [{
+      ...sourceWith([
+        { dataset: 'fund_nav', last_date: '2026-09-01', rows: 50 },
+        { dataset: 'top_list', last_date: '2026-12-13', rows: 30 },
+      ]),
+      dataset_labels: { fund_nav: '基金净值' },
+    }],
+    routes: {},
+    schedules: [],
+    generation: 1,
+  })
+  mocks.jobs.mockResolvedValue({ jobs: [] })
+  await mount(<DataStatusPage />)
+  await vi.waitFor(() => expect(node.querySelectorAll('[data-element="water-row"]').length).toBe(2))
+  const rows = [...node.querySelectorAll('[data-element="water-row"]')]
+  // 落后的 fund_nav 置顶：数据集列显示中文标签
+  expect(rows[0]!.textContent).toContain('基金净值')
+  expect(rows[0]!.textContent).not.toContain('fund_nav')
+  // 缺词条回退原键（top_list 不在该源 dataset_labels）
+  expect(rows[1]!.textContent).toContain('top_list')
+  // 补数链接仍用原始键（功能参数不译）
+  const link = rows[0]!.querySelector('a')
+  expect(link?.getAttribute('href')).toContain('dataset=fund_nav')
+})
+
 it('task-91 API 失败：错误态给原因 + 重试按钮，点重试重新拉取；组件级 retry:false 立即出错', async () => {
   // 故意用默认客户端（retry=3, 首次退避 1s）：若组件未覆盖 retry:false，
   // 错误要 ~3s 后才出现，下面固定 60 轮微秒冲刷内出不来错误就会失败。

@@ -9,7 +9,9 @@ max_sharpe/min_vol/frontier/asset_stats 骨架，BL/surplus 不在本单）：
   方法不匹配、重复标的、method/mode 枚举）→ pydantic 422；
 - 数据不足 / 标的不在池 / 求解未收敛 / 约束不可行 → HTTP 200 +
   {"available": false, "reason": ...}（前端据此隐藏，不显示占位文案）；
-- note 固定回显数据来源参数与窗口（数据位标注来源，禁止假数据文案）。
+- note 固定回显数据来源参数与窗口（数据位标注来源，禁止假数据文案）；
+- 窗口终点=数据实际截止日（批次 5，同 opt_scenario task-88 口径，不再
+  =date.today()），起点按 window_days 回推，params/note 同口径。
 """
 
 from __future__ import annotations
@@ -222,7 +224,11 @@ def portfolio_symbols(store, source: str = "tushare") -> dict:
 
 
 def optimize_portfolio(store, payload: PortfolioOptimizeRequest) -> dict:
-    """执行组合优化：数据不足或约束不可行 → available=false（HTTP 200）。"""
+    """执行组合优化：数据不足或约束不可行 → available=false（HTTP 200）。
+
+    批次 5：窗口终点从数据实际截止日推导（不再 =date.today()，同 opt_scenario
+    task-88 口径），起点按 window_days 回推，params/note 同口径。
+    """
     params: dict = {
         "assets": list(payload.assets),
         "method": payload.method,
@@ -235,6 +241,8 @@ def optimize_portfolio(store, payload: PortfolioOptimizeRequest) -> dict:
             payload.constraints.model_dump() if payload.constraints is not None else None
         ),
     }
+    # 终点先取今天占位建矩阵，拿到对齐收益后按数据实际截止日改写窗口（批次 5，
+    # 同 opt_scenario task-88 口径）。
     end = date.today()
     start = end - timedelta(days=payload.window_days)
     params["start"] = start.isoformat()
@@ -278,6 +286,14 @@ def optimize_portfolio(store, payload: PortfolioOptimizeRequest) -> dict:
         )
     except ValueError as exc:
         return _fail(f"数据不足：{exc}")
+
+    # 2b) 窗口终点=数据实际截止日（批次 5，同 opt_scenario task-88：不再 =今天），
+    # 起点按 window_days 回推并回切矩阵，使 params/note/资产统计同口径。
+    end = date.fromisoformat(str(returns.index[-1]))
+    start = end - timedelta(days=payload.window_days)
+    returns = returns.loc[start.isoformat():]
+    params["start"] = start.isoformat()
+    params["end"] = end.isoformat()
 
     groups = _asset_groups(payload)
     effective_mode = "max-sharpe" if payload.method == "max-sharpe" else payload.mode
@@ -340,9 +356,10 @@ def optimize_portfolio(store, payload: PortfolioOptimizeRequest) -> dict:
     # 5) 随机组合云（runner 已算的 Dirichlet 采样，此前被丢弃）+ 数据位来源标注
     random_points = _random_out(random_ports)
     n_days = len(returns)
+    last_date = str(returns.index[-1])
     note_parts = [
         f"收益=daily[{payload.source}] 复权比例收益，窗口 {start.isoformat()}→{end.isoformat()}，"
-        f"对齐后有效交易日 {n_days}",
+        f"对齐后有效交易日 {n_days}（终点=数据实际截止日 {last_date}）",
         "年化 252 交易日",
         f"无风险利率 {payload.risk_free_rate:.2%}",
         "权重和=1、不允许做空",

@@ -83,12 +83,15 @@ export function DataStatusPage() {
   planRows.sort((a, b) => STATE_RANK[a.state] - STATE_RANK[b.state] || a.index - b.index)
 
   // 数据水位表（规格 M5）：无 last_date 整行不渲染；落后置顶加橙左缘。
+  // 整改批次 5：数据集列走批次 1 的 dataset_labels 中文标签口径（与 PlanTable/
+  // 数据源卡同一表达式，缺词条回退原键），补数链接仍用原始键。
   const waterRows = sources
     .flatMap((source, sourceIndex) =>
       (source.coverage ?? []).map((coverage, coverageIndex) => ({
         key: `${source.name}:${coverage.dataset}`,
         source: source.name,
         dataset: coverage.dataset,
+        datasetLabel: source.dataset_labels?.[coverage.dataset] || coverage.dataset,
         lastDate: coverage.last_date,
         rows: coverage.rows,
         behind: daysBehind(coverage.last_date),
@@ -235,7 +238,7 @@ export function DataStatusPage() {
                     <tr key={row.key} data-element="water-row">
                       <td className={`px-2 py-1 ${stale ? 'shadow-[inset_2.5px_0_0_#F79009]' : ''}`}>
                         <span className="font-medium">{row.source}</span>{' '}
-                        <span className="text-secondary">{row.dataset}</span>
+                        <span className="text-secondary">{row.datasetLabel}</span>
                       </td>
                       <td className={`px-2 py-1 font-semibold ${stale ? 'text-[#B54708]' : ''}`}>{row.lastDate}</td>
                       <td className="px-2 py-1 text-right tabular-nums">
