@@ -134,16 +134,25 @@ function FrontierChart({ frontier, randomPortfolios, assetStats }: {
   )
 }
 
-/** 待决⑥首版 A：前端组预设 2 window + 1 shock；窗口裁剪到数据首末日（越界 → 后端 available:false）。 */
-function presetScenarios(start: string, end: string, assets: string[]): PortfolioScenarioSpec[] {
+/** 待决⑥首版 A：前端组预设 2 window + 1 shock；窗口钳到所选标的 asset_stats 实际首末日（越界 → 后端 available:false，task-88）。 */
+function presetScenarios(
+  start: string,
+  end: string,
+  assets: string[],
+  dataStart?: string | null,
+  dataEnd?: string | null,
+): PortfolioScenarioSpec[] {
+  // task-88：终点=所选标的 last_date 最小值、起点地板=first_date 最大值（对齐交集）；缺 asset_stats 时退回 params 窗口。
+  const effEnd = dataEnd && dataEnd < end ? dataEnd : end
+  const floor = dataStart && dataStart > start ? dataStart : start
   const back = (days: number) => {
-    const iso = new Date(new Date(end + 'T00:00:00Z').getTime() - days * 86400000).toISOString().slice(0, 10)
-    return iso > start ? iso : start
+    const iso = new Date(new Date(effEnd + 'T00:00:00Z').getTime() - days * 86400000).toISOString().slice(0, 10)
+    return iso > floor ? iso : floor
   }
   const shockAsset = assets[0] ?? ''
   return [
-    { type: 'window', name: '近 1 年窗口', start: back(365), end },
-    { type: 'window', name: '近 90 日窗口', start: back(90), end },
+    { type: 'window', name: '近 1 年窗口', start: back(365), end: effEnd },
+    { type: 'window', name: '近 90 日窗口', start: back(90), end: effEnd },
     { type: 'shock', name: shockAsset + ' 单日 -20%', asset: shockAsset, return_shock: -0.2 },
   ]
 }
@@ -198,13 +207,19 @@ export function Optimize() {
     queryKey: ['pbcio', 'portfolio-scenario', result?.params.start, result?.params.end, (result?.params.assets ?? []).join(',')],
     queryFn: () => {
       const current = result as PortfolioOptimizeResult
+      // task-88：预设窗口按所选标的 asset_stats 实际首末日钳制（终点 last_date 最小值、起点 first_date 最大值；缺项退回 params 窗口）。
+      const stats = current.asset_stats
+      const lastDates = current.params.assets.map(a => stats?.[a]?.last_date).filter((d): d is string => Boolean(d))
+      const firstDates = current.params.assets.map(a => stats?.[a]?.first_date).filter((d): d is string => Boolean(d))
+      const dataEnd = lastDates.length ? lastDates.reduce((m, d) => (d < m ? d : m)) : null
+      const dataStart = firstDates.length ? firstDates.reduce((m, d) => (d > m ? d : m)) : null
       return api.pbcioPortfolioScenario({
         assets: current.params.assets,
         source: current.params.source,
         window_days: current.params.window_days,
         risk_free_rate: current.params.risk_free_rate,
         portfolio: 'selected',
-        scenarios: presetScenarios(current.params.start, current.params.end, current.params.assets),
+        scenarios: presetScenarios(current.params.start, current.params.end, current.params.assets, dataStart, dataEnd),
       })
     },
     enabled: Boolean(result?.available) && tab === 'multi',

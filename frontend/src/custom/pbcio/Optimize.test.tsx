@@ -353,8 +353,9 @@ it('task-79: ⑤情景——预设 3 条随结果自动拉取，三行表与 pro
   expect(payload.assets).toEqual(['000300.SH', '000905.SH', '510050.SH', '510880.SH', '513100.SH'])
   expect(payload.scenarios).toHaveLength(3)
   expect(payload.scenarios.map(spec => spec.type)).toEqual(['window', 'window', 'shock'])
-  expect(payload.scenarios[0]).toMatchObject({ type: 'window', start: '2025-12-13', end: '2026-12-13' })
-  expect(payload.scenarios[1]).toMatchObject({ type: 'window', start: '2026-09-14', end: '2026-12-13' })
+  // task-88：窗口终点钳到 asset_stats.last_date=2026-12-11（params.end=2026-12-13 为运行日，越出数据范围）
+  expect(payload.scenarios[0]).toMatchObject({ type: 'window', start: '2025-12-11', end: '2026-12-11' })
+  expect(payload.scenarios[1]).toMatchObject({ type: 'window', start: '2026-09-12', end: '2026-12-11' })
   expect(payload.scenarios[2]).toMatchObject({ type: 'shock', asset: '000300.SH', return_shock: -0.2 })
 
   const section = host.querySelector('[aria-label="情景对比"]')!

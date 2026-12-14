@@ -10,7 +10,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { api, type StrategyDetail } from '@/lib/api'
+import { api, type DataStatus, type StrategyDetail } from '@/lib/api'
 import type { SingleOptimizeResult } from '@/lib/pbcioTypes'
 import { SingleOptimize } from './SingleOptimize'
 
@@ -81,6 +81,8 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   vi.spyOn(api, 'strategyList').mockResolvedValue({ strategies: [STRATEGY] })
   vi.spyOn(api, 'pbcioSingleOptimize').mockResolvedValue({ available: true, reason: null })
+  // 默认无数据范围可钳（enriched/daily 皆空）→ 走原窗口，保持既有用例语义不变。
+  vi.spyOn(api, 'dataStatus').mockResolvedValue({ stats_pending: false } as DataStatus)
 })
 
 afterEach(async () => {
@@ -190,6 +192,47 @@ it('组合数护栏：未勾参数提示、勾选后组合数徽标、标的含�
   await setInput(symbol, '600519.SH,000001.SZ')
   expect(buttonByText('运行优化').hasAttribute('disabled')).toBe(true)
   expect(host.textContent).toContain('单标的（禁逗号）')
+})
+
+it('task-87：backtest_kwargs 用后端契约字段 matching（禁发 mapping，旧键 422）', async () => {
+  await render()
+  await setupAndRun()
+  expect(api.pbcioSingleOptimize).toHaveBeenCalledTimes(1)
+  const payload = vi.mocked(api.pbcioSingleOptimize).mock.calls[0][0]
+  const kwargs = payload.constraints?.backtest_kwargs
+  expect(kwargs).toMatchObject({ matching: 'open_t+1' })
+  expect(kwargs).not.toHaveProperty('mapping')
+})
+
+it('task-87/88：窗口钳到数据实际范围且 K 段按窗口长度自适应（输入框同步回显）', async () => {
+  vi.spyOn(api, 'dataStatus').mockResolvedValue({
+    stats_pending: false,
+    daily: null,
+    enriched: { rows: 253, earliest_date: '2025-11-28', latest_date: '2026-12-14', symbols_covered: 5578, trading_days: 253 },
+  } as unknown as DataStatus)
+  await render()
+  await setupAndRun()
+  await until(() => vi.mocked(api.pbcioSingleOptimize).mock.calls.length > 0, 'optimize 请求')
+  const payload = vi.mocked(api.pbcioSingleOptimize).mock.calls[0][0]
+  expect(payload.window.start).toBe('2025-11-28')
+  // 结束日不越过数据止日（默认 end=今天，可能晚于 latest_date）
+  expect(payload.window.end <= '2026-12-14').toBe(true)
+  expect(payload.constraints?.k_segments).toBe(2)
+  // 输入框回显 = 实际发送的窗口与 K 段
+  expect(inputByLabel('窗口起始').value).toBe('2025-11-28')
+  expect(inputByLabel('窗口结束').value).toBe(payload.window.end)
+  expect(inputByLabel('K 段').value).toBe('2')
+})
+
+it('task-87：数据状态取不到时不钳制、K 段不降级，请求照发', async () => {
+  vi.spyOn(api, 'dataStatus').mockRejectedValue(new Error('data/status down'))
+  await render()
+  await setupAndRun()
+  await until(() => vi.mocked(api.pbcioSingleOptimize).mock.calls.length > 0, 'optimize 请求')
+  const payload = vi.mocked(api.pbcioSingleOptimize).mock.calls[0][0]
+  expect(payload.window.start).toBe('2022-01-01')
+  expect(payload.constraints?.k_segments).toBe(4)
+  expect(payload.constraints?.backtest_kwargs).toMatchObject({ matching: 'open_t+1' })
 })
 
 it('available=false：②③④整块隐藏、原位只留 reason 一行', async () => {

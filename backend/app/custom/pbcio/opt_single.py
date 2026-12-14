@@ -191,7 +191,7 @@ def derive_overfit_warnings(result: dict, min_trades_total: int) -> list[dict]:
 def _run_robust(rcfg: RobustOptimizeConfig, data_dir) -> dict:
     """稳健优化执行缝: worker 子进程跑 RobustOptimizeService (与 SSE 端点同域)。"""
     from app.backtest.worker import make_worker_task, run_worker_task
-    from app.services import workload
+    from app.services.workload import workload
     from app.services.heavy_job_limiter import shared_heavy_job_limiter
 
     task = make_worker_task("robust_optimize", data_dir, rcfg)
@@ -203,7 +203,7 @@ def _run_robust(rcfg: RobustOptimizeConfig, data_dir) -> dict:
 def _run_best_backtest(bcfg: StrategyBacktestConfig, data_dir) -> dict:
     """最优参数全窗终跑缝: worker 子进程回测, 返回 asdict(StrategyBacktestResult)。"""
     from app.backtest.worker import make_worker_task, run_worker_task
-    from app.services import workload
+    from app.services.workload import workload
     from app.services.heavy_job_limiter import shared_heavy_job_limiter
 
     task = make_worker_task("backtest", data_dir, bcfg)

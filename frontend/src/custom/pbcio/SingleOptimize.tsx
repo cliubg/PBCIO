@@ -6,7 +6,7 @@
 
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { api, type StrategyDetail } from '@/lib/api'
+import { api, type DataStatus, type StrategyDetail } from '@/lib/api'
 import { QK } from '@/lib/queryKeys'
 import type { SingleOptimizePayload, SingleOptimizeResult } from '@/lib/pbcioTypes'
 import {
@@ -116,16 +116,40 @@ export function SingleOptimize() {
   const run = async () => {
     setRunning(true)
     setRunError(null)
+    // task-87/88：窗口钳到已发布日K的实际范围（enriched 优先、daily 兜底），
+    // 并按窗口长度自适应 K 段——每段至少约 182 个自然日，给指标预热与首个
+    // 信号留出空间（后端 K_SEGMENTS_MIN=2；1 年数据跑 k=4 会让首段零信号、全表失败）。
+    let effStart = start
+    let effEnd = end
+    try {
+      const status: DataStatus = await api.dataStatus()
+      const range = status.enriched ?? status.daily
+      if (range?.earliest_date && range?.latest_date) {
+        const clampStart = start < range.earliest_date ? range.earliest_date : start
+        const clampEnd = end > range.latest_date ? range.latest_date : end
+        if (clampStart <= clampEnd) {
+          effStart = clampStart
+          effEnd = clampEnd
+        }
+      }
+    } catch {
+      // 数据状态取不到时不钳制，由后端按契约回 200 + available=false。
+    }
+    const spanDays = (Date.parse(effEnd) - Date.parse(effStart)) / 86_400_000
+    const effK = spanDays > 0 ? Math.min(kSegments, Math.max(2, Math.floor(spanDays / 182))) : kSegments
+    if (effStart !== start) setStart(effStart)
+    if (effEnd !== end) setEnd(effEnd)
+    if (effK !== kSegments) setKSegments(effK)
     const payload: SingleOptimizePayload = {
       symbol: trimmed,
       strategy_id: sweep.strategyId,
       param_grid: sweep.buildGrid(),
       objective,
-      window: { start, end },
+      window: { start: effStart, end: effEnd },
       constraints: {
         min_trades_total: minTrades,
-        k_segments: kSegments,
-        backtest_kwargs: { slippage_bps: 5.0, fees_pct: 0.0002, holding_days: 5, mapping: 'open_t+1' },
+        k_segments: effK,
+        backtest_kwargs: { slippage_bps: 5.0, fees_pct: 0.0002, holding_days: 5, matching: 'open_t+1' },
       },
       include_curve: true,
     }
