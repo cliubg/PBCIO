@@ -423,7 +423,9 @@ it('defaults to named oil series and submits the selected series without typing 
   const root = createRoot(host)
   try {
     await act(async () => root.render(<MemoryRouter><QueryClientProvider client={client}><SourceDetail source={source} refresh={vi.fn()} /></QueryClientProvider></MemoryRouter>))
-    expect(host.querySelector('[role="status"]')?.textContent).toContain('测试范围 日度指标 · 收到 3 条样本')
+    // 整改批次 1：连接回执短语分行渲染，不再用 · 装饰分隔（文本拼接后仍连续可断言）。
+    expect(host.querySelector('[role="status"]')?.textContent).toContain('测试范围 日度指标')
+    expect(host.querySelector('[role="status"]')?.textContent).toContain('收到 3 条样本')
     expect(host.querySelector<HTMLSelectElement>('[aria-label="同步内容"]')?.value).toBe('series')
     const choice = host.querySelector<HTMLSelectElement>('[aria-label="选择指标"]')!
     expect(choice.selectedOptions[0].text).toBe('WTI 库欣现货')
