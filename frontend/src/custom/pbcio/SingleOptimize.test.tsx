@@ -301,3 +301,85 @@ it('task-78 DEV-4：结果排名表只显示 top5 且首行高亮，页面文案
   expect(host.textContent).not.toContain('在建')
   expect(host.textContent).not.toContain('未上线')
 })
+
+it('批次8 W1：输入三组分区（标的/方法/窗口）+ 「更多参数」折叠 K 段与 min_trades，字段一个不删', async () => {
+  await render()
+  const symbol = inputByLabel('单资产标的')
+  expect(symbol.closest('details')).toBeNull()
+  const objective = selectByLabel('优化目标')
+  expect(objective.closest('details')).toBeNull()
+  expect(inputByLabel('窗口起始').closest('details')).toBeNull()
+  expect(inputByLabel('窗口结束').closest('details')).toBeNull()
+  const details = Array.from(host.querySelectorAll('details')).find(item => (item.querySelector('summary')?.textContent || '').includes('更多参数'))
+  expect(details).toBeTruthy()
+  expect(details!.querySelector('input[aria-label="K 段"]')).not.toBeNull()
+  expect(details!.querySelector('input[aria-label="最小交易数"]')).not.toBeNull()
+  expect(host.textContent).toContain('更多参数')
+})
+
+it('批次8 W4/W5：生效参数回显行——标的/策略/目标/窗口/约束/成本 + 被改写标记', async () => {
+  vi.spyOn(api, 'dataStatus').mockResolvedValue({
+    stats_pending: false,
+    daily: null,
+    enriched: { rows: 253, earliest_date: '2025-11-28', latest_date: '2026-12-14', symbols_covered: 5578, trading_days: 253 },
+  } as unknown as DataStatus)
+  await render()
+  await setupAndRun()
+  await until(() => host.querySelector('[aria-label="生效参数回显"]') !== null, '参数回显行')
+  const echo = host.querySelector('[aria-label="生效参数回显"]')!
+  expect(echo.textContent).toContain('生效参数')
+  expect(echo.textContent).toContain('标的 600519.SH')
+  expect(echo.textContent).toContain('策略 ma_cross')
+  expect(echo.textContent).toContain('目标函数')
+  expect(echo.textContent).toContain('窗口 2025-11-28 →')
+  expect(echo.textContent).toContain('约束 K 2 段、门槛 min_trades 30')
+  expect(echo.textContent).toContain('成本 slippage 5.0 bps')
+  // 被改写参数标出：窗口钳制 + K 段自适应
+  expect(echo.textContent).toContain('窗口已钳制到数据范围')
+  expect(echo.textContent).toContain('K 段按窗口长度自适应')
+})
+
+it('批次8 W4：无钳制时不标改写；available=false 时回显保留', async () => {
+  vi.mocked(api.pbcioSingleOptimize).mockResolvedValue({
+    available: false,
+    reason: '数据不足：600519.SH 窗口内有效交易日不足 120',
+  })
+  await render()
+  await setupAndRun()
+  await until(() => host.querySelector('[aria-label="生效参数回显"]') !== null, '参数回显行')
+  const echo = host.querySelector('[aria-label="生效参数回显"]')!
+  expect(echo.textContent).toContain('窗口 2022-01-01 →')
+  expect(echo.textContent).not.toContain('已钳制')
+  expect(echo.textContent).not.toContain('自适应')
+  expect(host.querySelector('[aria-label="结果排名"]')).toBeNull()
+})
+
+it('批次8 W6 退化分级：无参数组合通过门槛 → 无解 + 固定动作', async () => {
+  vi.mocked(api.pbcioSingleOptimize).mockResolvedValue({
+    available: false,
+    reason: '无参数组合通过门槛: K 段合计交易数不足',
+  })
+  await render()
+  await setupAndRun()
+  await until(() => (host.querySelector('[role="status"]')?.textContent || '').includes('无参数组合通过门槛'), 'reason 行')
+  const status = host.querySelector('[role="status"]')!
+  expect(status.textContent).toContain('无解')
+  expect(status.textContent).toContain('重新运行')
+  expect(status.textContent).toContain('K 段合计交易数不足')
+})
+
+it('批次8 W8：回测最优参数——URL 参数带标的/策略/窗口', async () => {
+  vi.mocked(api.pbcioSingleOptimize).mockResolvedValue(fullSingleResult())
+  await render()
+  await setupAndRun()
+  await until(() => host.querySelector('a[href^="/backtest"]') !== null, '回测入口')
+  const link = host.querySelector('a[href^="/backtest"]') as HTMLAnchorElement
+  expect(link.textContent).toContain('回测最优参数')
+  const url = new URL(link.href, 'http://localhost')
+  expect(url.pathname).toBe('/backtest')
+  expect(url.searchParams.get('tab')).toBe('strategy')
+  expect(url.searchParams.get('from')).toBe('optimize-single')
+  expect(url.searchParams.get('symbols')).toBe('600519.SH')
+  expect(url.searchParams.get('strategy_id')).toBe('ma_cross')
+  expect(url.searchParams.get('window_start')).toBe('2022-01-01')
+})
