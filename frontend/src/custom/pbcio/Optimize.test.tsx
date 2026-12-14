@@ -82,9 +82,9 @@ function fullScenarioResult(): PortfolioScenarioResult {
       end: '2026-12-13',
     },
     scenarios: [
-      { name: '近 1 年窗口', type: 'window', window: { start: '2025-12-13', end: '2026-12-13', observations: 243 }, portfolio: metrics(0.0912, -0.0843, 0.151), benchmark: metrics(0.0622, -0.1271, 0.183), delta: metrics(0.029, 0.0428, -0.032) },
-      { name: '近 90 日窗口', type: 'window', window: { start: '2026-09-14', end: '2026-12-13', observations: 61 }, portfolio: metrics(0.0261, -0.0312, 0.118), benchmark: metrics(0.0188, -0.0401, 0.125), delta: metrics(0.0073, 0.0089, -0.007) },
-      { name: '000300.SH 单日 -20%', type: 'shock', window: { start: '2023-12-14', end: '2026-12-13', observations: 724 }, portfolio: metrics(-0.066, -0.241, 0.162), benchmark: metrics(0.158, -0.19, 0.149), delta: metrics(-0.224, -0.051, 0.013) },
+      { name: '近 1 年窗口', type: 'window', skipped: false, window: { start: '2025-12-13', end: '2026-12-13', observations: 243 }, portfolio: metrics(0.0912, -0.0843, 0.151), benchmark: metrics(0.0622, -0.1271, 0.183), delta: metrics(0.029, 0.0428, -0.032) },
+      { name: '近 90 日窗口', type: 'window', skipped: false, window: { start: '2026-09-14', end: '2026-12-13', observations: 61 }, portfolio: metrics(0.0261, -0.0312, 0.118), benchmark: metrics(0.0188, -0.0401, 0.125), delta: metrics(0.0073, 0.0089, -0.007) },
+      { name: '000300.SH 单日 -20%', type: 'shock', skipped: false, window: { start: '2023-12-14', end: '2026-12-13', observations: 724 }, portfolio: metrics(-0.066, -0.241, 0.162), benchmark: metrics(0.158, -0.19, 0.149), delta: metrics(-0.224, -0.051, 0.013) },
     ],
     note: 'daily[tushare] · 同窗口等权基准 · 年化 252 交易日',
   }
@@ -418,4 +418,37 @@ it('task-79: ⑤情景 available=false——只留 reason 一行，整表隐藏'
   await until(() => (section.querySelector('[role="status"]')?.textContent || '').includes('越出数据范围'), 'scenario empty reason')
   expect(section.textContent).toContain('越出数据范围')
   expect(section.querySelector('table')).toBeNull()
+})
+
+it('task-88: ⑤情景跳过行——渲染「已跳过+原因」（含数据截止），不留空行', async () => {
+  const metrics = (cum: number, dd: number, vol: number) => ({ cum_return: cum, max_drawdown: dd, volatility: vol })
+  vi.mocked(api.pbcioPortfolioScenario).mockResolvedValue({
+    ...fullScenarioResult(),
+    scenarios: [
+      { name: '近 1 年窗口', type: 'window', skipped: false, window: { start: '2025-12-13', end: '2026-12-13', observations: 243 }, portfolio: metrics(0.0912, -0.0843, 0.151), benchmark: metrics(0.0622, -0.1271, 0.183), delta: metrics(0.029, 0.0428, -0.032) },
+      {
+        name: '近 90 日窗口', type: 'window', skipped: true,
+        skip_reason: '窗口 2026-09-14~2026-12-13 越出数据范围 2023-12-14~2026-12-11（数据截止 2026-12-11）',
+        window: null, portfolio: null, benchmark: null, delta: null,
+      },
+      { name: '000300.SH 单日 -20%', type: 'shock', skipped: false, window: { start: '2023-12-14', end: '2026-12-13', observations: 724 }, portfolio: metrics(-0.066, -0.241, 0.162), benchmark: metrics(0.158, -0.19, 0.149), delta: metrics(-0.224, -0.051, 0.013) },
+    ],
+    note: 'daily[tushare] · 情景数 3（跳过 1）',
+  })
+  await renderPool()
+  await clickSymbol('000300.SH')
+  await clickSymbol('513100.SH')
+  await act(async () => buttonByText('运行优化').click())
+  await until(() => host.querySelector('[aria-label="情景对比"] table') !== null, '情景表')
+
+  const rows = host.querySelector('[aria-label="情景对比"] table')!.querySelectorAll('tbody tr')
+  expect(rows).toHaveLength(3)  // 跳过行也占一行，不留空行
+  expect(rows[0].textContent).toContain('近 1 年窗口')
+  expect(rows[0].textContent).toContain('9.12%')
+  expect(rows[1].textContent).toContain('已跳过')
+  expect(rows[1].textContent).toContain('越出数据范围')
+  expect(rows[1].textContent).toContain('数据截止 2026-12-11')
+  // 跳过行不渲染指标占位
+  expect(rows[1].textContent).not.toContain('%')
+  expect(rows[2].textContent).toContain('单日一次性冲击')
 })
