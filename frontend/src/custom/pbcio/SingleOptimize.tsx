@@ -23,7 +23,7 @@ const SYNC_MAX_COMBINATIONS = 500
 const OVERFIT_CODE_TOTAL = 7 // ux-opt-v2-spec.md §2.1④：overfit_warnings 7 码全集，未触发不显示
 const COST_CHIPS = ['slippage 5.0 bps', 'fees 0.02%', 'holding_days 5', 'open_t+1']
 const SPEC_HINT =
-  'spec 三种写法 list/{values}/{min,max,step} · 越界→422 · 数据不足→200 available:false · >500 组合走 /optimize-robust/stream SSE'
+  '勾选参数并设置取值范围与步长，系统按网格逐组回测；同步运行最多 500 组，超出请增大步长或缩小范围。'
 
 const PCT_METRICS = new Set(['annual_return', 'total_return', 'max_drawdown', 'mc_maxdd_p95'])
 
@@ -181,10 +181,9 @@ export function SingleOptimize() {
           <h2 className="font-medium">参数空间配置</h2>
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-secondary">
             <span className="rounded border border-border px-1.5 py-0.5">
-              POST /api/custom/pbcio/single/optimize · 单标的（禁逗号）· objective ∈ PRIMARY_OBJECTIVES · 组合数 ≤500 默认（硬上限 2000）
+              单标的（禁逗号）· 参数组合同步运行最多 500 组
             </span>
             <span className="rounded border border-border px-1.5 py-0.5">{running ? '运行中' : '等待运行'}</span>
-            <span className="rounded border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-accent">S1 已上线（#77）· 字段对齐 §2.2 · schema 待接</span>
           </div>
         </div>
         <Notice error={strategiesQuery.error} loading={strategiesQuery.isLoading} />
@@ -278,7 +277,7 @@ export function SingleOptimize() {
             <CombosHint show combos={combos} gridError={sweep.gridError} />
             {combos > SYNC_MAX_COMBINATIONS && (
               <p className="text-xs text-red-400">
-                超过 {SYNC_MAX_COMBINATIONS} 组合：同步 REST 不接，请走 /optimize-robust/stream SSE。
+                超过 {SYNC_MAX_COMBINATIONS} 组合：请增大步长或缩小范围后再运行。
               </p>
             )}
           </div>
@@ -289,7 +288,7 @@ export function SingleOptimize() {
       {runError !== null && (
         <ActionableError
           title="单资产参数优化请求未通过校验"
-          action="请检查入参（单标的禁逗号、objective ∈ PRIMARY_OBJECTIVES、窗口起止、网格越界/空网格）后重试。"
+          action="请按提示修改后重试：标的只填一个代码（不含逗号）；目标函数从下拉中选择；窗口开始早于结束且为有效日期；参数网格非空且取值在允许范围内。出错字段见下方技术详情。"
           error={runError}
         />
       )}
@@ -305,16 +304,16 @@ export function SingleOptimize() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-medium">结果排名 · top {rows.length} / {result.n_combinations ?? '—'} 组合</h2>
                 <div className="flex flex-wrap gap-1.5 text-xs text-secondary">
-                  {chipsBest && <span className="rounded border border-border px-1.5 py-0.5">best_params {chipsBest}</span>}
+                  {chipsBest && <span className="rounded border border-border px-1.5 py-0.5">最优参数 {chipsBest}</span>}
                   <span className="rounded border border-border px-1.5 py-0.5">
-                    best_score {objectiveLabel} {formatMetric(activeObjective, result.best_score ?? null)}
+                    最优得分 {objectiveLabel} {formatMetric(activeObjective, result.best_score ?? null)}
                   </span>
                   <span className="rounded border border-border px-1.5 py-0.5">
-                    results top5 · n_completed {result.n_completed ?? rows.length}/{result.n_combinations ?? '—'}
+                    已完成 {result.n_completed ?? rows.length}/{result.n_combinations ?? '—'} 组
                   </span>
                 </div>
               </div>
-              <p className="text-xs text-secondary">results[] 按目标降序 · 展示 top5 · 单组失败隔离不进榜</p>
+              <p className="text-xs text-secondary">按目标函数降序展示前 5 名；单组失败不影响其余组合排名。</p>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
@@ -348,9 +347,9 @@ export function SingleOptimize() {
             {warnings.length > 0 && (
               <section className="space-y-3 rounded-lg border border-border p-4" aria-label="过拟合警示">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-medium">过拟合警示 · overfit_warnings</h2>
+                  <h2 className="font-medium">过拟合警示</h2>
                   <span className="rounded border border-border px-1.5 py-0.5 text-xs text-secondary">
-                    {warnings.length} 触发 / {OVERFIT_CODE_TOTAL} 码
+                    {warnings.length} 项触发 · 共 {OVERFIT_CODE_TOTAL} 类
                   </span>
                 </div>
                 <ul className="space-y-2">
@@ -370,15 +369,14 @@ export function SingleOptimize() {
           {curve.length >= 2 && (
             <section className="space-y-3 rounded-lg border border-border p-4" aria-label="最优参数净值曲线">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-medium">最优参数净值曲线 · best_backtest</h2>
+                <h2 className="font-medium">最优参数净值曲线</h2>
                 <div className="flex flex-wrap gap-1.5 text-xs text-secondary">
-                  {chipsBest && <span className="rounded border border-border px-1.5 py-0.5">{chipsBest}</span>}
-                  <span className="rounded border border-border px-1.5 py-0.5">include_curve=true</span>
-                  <span className="rounded border border-border px-1.5 py-0.5">repo daily[strategy]</span>
+                  {chipsBest && <span className="rounded border border-border px-1.5 py-0.5">最优参数 {chipsBest}</span>}
+                  <span className="rounded border border-border px-1.5 py-0.5">策略引擎日线</span>
                 </div>
               </div>
               <p className="text-xs text-secondary">
-                数据来源=repo daily[strategy] · 窗口 {start} → {end} · 初始净值 100
+                数据来源：策略引擎日线 · 窗口 {start} → {end} · 初始净值 100
               </p>
               <EquityCurve points={curve} />
             </section>
@@ -387,7 +385,7 @@ export function SingleOptimize() {
           <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4" aria-label="来源与覆盖">
             <div className="space-y-1 text-xs text-secondary">
               <p className="text-sm font-medium text-foreground">来源与覆盖</p>
-              <p>POST /single/optimize · 同步 REST（≤{SYNC_MAX_COMBINATIONS} 组合）· repo daily[strategy]</p>
+              <p>同步运行（≤{SYNC_MAX_COMBINATIONS} 组合）· 数据来源：策略引擎日线</p>
               {result.note && <p>{result.note}</p>}
             </div>
           </section>

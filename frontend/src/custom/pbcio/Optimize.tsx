@@ -283,46 +283,18 @@ export function Optimize() {
         context={{ page_id: 'research.optimize', action_ids: [], domain: '策略研究', dataset: 'daily' }}
       />
       <div className="pbcio-body space-y-5">
-        {/* task-74 chrome（ux-opt-v2-spec §2.0）：改动说明条 + 数据说明 + 双模式 Tab + 数据域隔离提示。 */}
-        <div className="rounded-lg border border-accent/40 bg-accent/5 p-3 text-xs">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="space-y-1">
-              <p className="font-medium text-foreground">
-                组合优化 · {tab === 'single' ? '单资产参数优化' : '多资产组合优化'}
-              </p>
-              <p className="text-secondary">
-                {tab === 'single'
-                  ? '新增 双模式 Tab + ①参数空间配置 ②结果排名 ③best 曲线 ④过拟合警示（7 码） · POST /single/optimize（S1 已上线 #77 · 对齐 §2.2 · schema 待接） · available=false → ②③④隐藏只留原因行 · 不含 AI 簇/数据管理挂点'
-                  : '新增 双模式 Tab；③散点层（组合云 random_portfolios + 单资产点 asset_stats）与⑤情景对比（POST /portfolio/scenario 预设 3 条）已接线（P3a/P3b 已上线 #82） · v1 四段沿用（配置/四卡/前沿/权重） · 对齐 §3 · 不含 AI 簇/数据管理挂点'}
-              </p>
-            </div>
-            <span className="rounded border border-border px-1.5 py-0.5 text-secondary">规格 ux-opt-v2-spec.md</span>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs text-secondary">
-          <span className="rounded border border-border px-1.5 py-0.5">示例数据</span>
-          <span>
-            本页零示例数据位：四卡/前沿/权重/散点云与资产点取自本次 /portfolio/optimize 响应真值；情景三行取自 POST /portfolio/scenario 响应真值（P3a/P3b 已上线 #82）；单资产结果取自 POST /single/optimize 响应（S1 已上线，响应到达前结果区不渲染）；两套数据域禁止混用。
-          </span>
-        </div>
         <Tabs
           value={tab}
           choices={[['single', '单资产参数优化'], ['multi', '多资产组合优化']]}
           onChange={next => setTab(next as 'single' | 'multi')}
         />
         <p className="text-xs text-secondary">
-          同一路由 /research/optimize 双模式 Tab；数据域不相同——单=repo daily[strategy 引擎]，多=ResearchStore manifest daily[tushare]，禁止混用。
+          两种模式使用各自独立的数据，结果不通用。
         </p>
         {tab === 'multi' && (
           <>
         <section className="space-y-3 rounded-lg border border-border p-4" aria-label="优化配置">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <h2 className="font-medium">优化配置</h2>
-              <span className="rounded border border-border px-1.5 py-0.5 text-[11px] text-secondary">v1 沿用</span>
-            </div>
-            <span className="text-xs text-secondary">POST /api/custom/pbcio/portfolio/optimize · assets 2-50 · window 90-3650 · rf 默认 4.50%</span>
-          </div>
+          <h2 className="font-medium">优化配置</h2>
           <Notice
             error={symbolsQuery.error}
             loading={symbolsQuery.isLoading}
@@ -405,7 +377,7 @@ export function Optimize() {
                 </Button>
               </div>
               <p className="text-xs text-secondary">
-                至少选择 2 个标的才可运行；method=max-sharpe 时模式固定为 max-sharpe；数据不足或标的不在池 → available=false + reason（结构性错误才 422）。
+                至少选择 2 个标的才能运行；方法选 max-sharpe 时，模式固定为最大夏普。
               </p>
             </div>
           )}
@@ -414,7 +386,7 @@ export function Optimize() {
         {runError !== null && (
           <ActionableError
             title="组合优化请求未通过校验"
-            action="请检查入参（标的 2-50、窗口 90-3650、权重 0-1、rf -5%~20%）后重试。"
+            action="请按提示修改后重试：标的选 2–50 个且不重复；回测窗口 90–3650 日；无风险利率 -5%~20%。出错字段见下方技术详情。"
             error={runError}
           />
         )}
@@ -462,17 +434,13 @@ export function Optimize() {
                 value={String(pool.length)}
                 unit="个可选标的"
                 subs={['观察日 ' + (observations ?? '—'), '方法 ' + result.params.method]}
-                note="daily[tushare] · manifest 派生"
               />
             </section>
 
             {frontier.length > 0 && (
               <section className="space-y-3 rounded-lg border border-border p-4" aria-label="有效前沿">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <h2 className="font-medium">有效前沿 · 年化波动 vs 年化收益</h2>
-                    <span className="rounded border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-[11px] text-accent">③ 散点层 · P3a</span>
-                  </div>
+                  <h2 className="font-medium">有效前沿 · 年化波动 vs 年化收益</h2>
                   <div className="flex flex-wrap gap-1.5 text-xs text-secondary">
                     <span className="rounded border border-border px-1.5 py-0.5">{result.params.method}</span>
                     <span className="rounded border border-border px-1.5 py-0.5">mode {result.params.mode}</span>
@@ -482,7 +450,7 @@ export function Optimize() {
                 </div>
                 <FrontierChart frontier={frontier} randomPortfolios={result.random_portfolios} assetStats={result.asset_stats} />
                 <p className="text-xs text-secondary">
-                  {'来源 daily[' + result.params.source + '] · 窗口 ' + result.params.window_days + ' 日 · ' + (observations ?? '—') + ' 交易日 · 组合云=Dirichlet 采样降采样（P3a 透出，仅分布背景）· 单资产点=asset_stats 补收益/波动（P3a）· 权重和=1 不做空'}
+                  {'窗口 ' + result.params.window_days + ' 日 · ' + (observations ?? '—') + ' 交易日 · 背景散点为随机组合分布，方块为单个标的 · 权重合计 100%、不做空'}
                 </p>
                 <p className="text-xs text-secondary">{result.note}</p>
               </section>
@@ -491,16 +459,7 @@ export function Optimize() {
             {/* task-79（spec §2.2 布局）：⑤情景对比 + 权重分配并排。 */}
             <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
             <section className="space-y-3 rounded-lg border border-border p-4" aria-label="情景对比">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <h2 className="font-medium">情景对比 · 组合 vs 等权基准</h2>
-                  <span className="rounded border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-[11px] text-accent">新增 ⑤</span>
-                </div>
-                <div className="flex flex-wrap gap-1.5 text-xs text-secondary">
-                  <span className="rounded border border-border px-1.5 py-0.5">scenario ≤ 10</span>
-                  <span className="rounded border border-border px-1.5 py-0.5">窗口 ≥ 20 交易日</span>
-                </div>
-              </div>
+              <h2 className="font-medium">情景对比 · 组合 vs 等权基准</h2>
               <Notice
                 error={scenarioQuery.error}
                 loading={scenarioQuery.isLoading}
@@ -566,19 +525,16 @@ export function Optimize() {
                 </div>
               )}
               <p className="text-xs text-secondary">
-                {'被测组合=selected · 窗口须落数据首末日（' + result.params.start + '→' + result.params.end + '）· POST /portfolio/scenario · 等权基准=同窗口等权'
+                {'被测组合为你选定的权重 · 窗口 ' + result.params.start + ' → ' + result.params.end + ' · 对照为同窗口等权组合'
                   + (scenarioQuery.data?.note ? ' · ' + scenarioQuery.data.note : '')}
               </p>
             </section>
             <section className="space-y-3 rounded-lg border border-border p-4" aria-label="权重分配">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <h2 className="font-medium">权重分配</h2>
-                  <span className="rounded border border-border px-1.5 py-0.5 text-[11px] text-secondary">v1 沿用</span>
-                </div>
+                <h2 className="font-medium">权重分配</h2>
                 <div className="flex flex-wrap gap-1.5 text-xs text-secondary">
                   <span className="rounded border border-border px-1.5 py-0.5">权重和=1 · 不允许做空</span>
-                  <span className="rounded border border-border px-1.5 py-0.5">selected：{result.params.mode} 点</span>
+                  <span className="rounded border border-border px-1.5 py-0.5">按{result.params.mode === 'min-vol' ? '最小波动' : '最大夏普'}点求解</span>
                 </div>
               </div>
               <table className="w-full text-sm">
@@ -610,7 +566,11 @@ export function Optimize() {
               <div className="space-y-1 text-xs text-secondary">
                 <p className="text-sm font-medium text-foreground">来源与覆盖</p>
                 <p>{result.note}</p>
-                <p>标的池 {pool.length} 个标的，manifest 派生（daily[tushare]）；窗口 {result.params.start} → {result.params.end}。</p>
+                <p>标的池 {pool.length} 个标的（来自已发布日线）；窗口 {result.params.start} → {result.params.end}。</p>
+                <details aria-label="技术细节">
+                  <summary className="cursor-pointer select-none">技术细节</summary>
+                  <p className="mt-0.5">多资产优化读取已发布日线（ResearchStore manifest daily[tushare]）；单资产优化读取策略引擎日线（repo daily[strategy]）。两套数据相互独立。</p>
+                </details>
               </div>
               <Button onClick={exportWeights} disabled={!result.selected}>导出权重 CSV</Button>
             </section>
