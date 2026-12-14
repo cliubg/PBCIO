@@ -65,12 +65,12 @@ it('用例1 planGroup：计划命中与手工补数兜底', () => {
   expect(planGroup(job({}), PLANS)).toEqual({
     key: 'plan-a',
     label: 'A股日线',
-    sub: 'plan-a · tushare · daily',
+    sub: 'plan-a（tushare、daily）',
   })
   const manual = planGroup(job({ request: { source: 'eastmoney', dataset: 'fund_nav', params: {} } }), PLANS)
   expect(manual.key).toBe('__manual__')
   expect(manual.label).toBe('手工补数与临时任务')
-  expect(manual.sub).toBe('无匹配计划 · POST /sync 直提')
+  expect(manual.sub).toBe('无匹配计划，来自手工补数或临时提交')
 })
 
 it('用例2 耗时：秒 / 分秒 / 时分 / 未开始与 running', () => {
@@ -107,9 +107,12 @@ it('用例6 高亮「刚提交」与 detail 展开，收起回调 onExpand(null)
   expect(row?.className).toContain('bg-[#eff6ff]')
   expect(row?.textContent).toContain('刚提交')
   const detailRow = node.querySelector('[data-element="runs-detail"]')
-  expect(detailRow?.textContent).toContain('attempts=3')
-  expect(detailRow?.textContent).toContain('error_category=permission')
+  expect(detailRow?.textContent).toContain('已尝试 3 次')
+  expect(detailRow?.textContent).toContain('错误类别 permission')
   expect(detailRow?.textContent).toContain('凭证缺失')
+  // 整改批次 2：详情展开不再甩 k=v 字段转储与 · 装饰。
+  expect(detailRow?.textContent).not.toContain('attempts=')
+  expect(detailRow?.textContent).not.toContain('·')
   const collapse = [...node.querySelectorAll('button')].find(el => el.textContent === '收起')
   expect(collapse).toBeTruthy()
   await act(async () => collapse!.click())
@@ -124,5 +127,7 @@ it('默认窗 0 行整块隐藏；扩窗 0 行给一句最小提示', async () =
   await mount(<RunsTable jobs={[]} plans={PLANS} onExpand={vi.fn()} onRetry={vi.fn()} windowHours={24} />)
   expect(node.textContent).toBe('')
   await mount(<RunsTable jobs={[]} plans={PLANS} onExpand={vi.fn()} onRetry={vi.fn()} windowHours={168} />)
-  expect(node.textContent).toContain('24h 内无运行记录')
+  // 整改批次 2：窗口口径按实际 windowHours 报，带下一步。
+  expect(node.textContent).toContain('近 7 天没有运行记录')
+  expect(node.textContent).toContain('手工补数提交后会出现在这里')
 })

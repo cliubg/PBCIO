@@ -23,13 +23,13 @@ export function FailedJobsCard({ jobs, onRetry, onDetail }: {
       <h2 className="text-sm font-medium">失败任务（{rows.length}）</h2>
       <div className="divide-y divide-border rounded border border-border">
         {rows.map(job => {
-          const summary = [job.error_category, job.error].filter(Boolean).join(' · ')
+          const summary = [job.error_category, job.error].filter(Boolean).join('，')
           return (
             <div key={job.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1.5 text-xs" data-element="failed-row">
               <span className="h-2 w-2 shrink-0 rounded-full bg-danger" aria-hidden />
               <span className={statusClass(job.status)} data-status={job.status}>{statusLabel(job.status)}</span>
               <code className="break-all">#{job.id}</code>
-              <span className="text-secondary">{job.request.source} · {job.request.dataset}</span>
+              <span className="text-secondary">{job.request.source}、{job.request.dataset}</span>
               <span className="min-w-0 max-w-64 truncate text-secondary" title={job.error || summary}>
                 {summary || '—'}（重试 {job.attempts} 次）
               </span>

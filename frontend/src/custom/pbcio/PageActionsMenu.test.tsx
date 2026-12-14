@@ -117,6 +117,20 @@ it('展开面板显示头行、计数、上下文行、chips 与来源脚注', a
   expect(normalChip?.querySelector('span')?.className).toContain('#EEF2FF')
 })
 
+it('页脚主句无装饰符号与接口路径，技术细节折叠保留真值', async () => {
+  await renderMenu()
+  await openPanel()
+  const tech = host.querySelector('[aria-label="技术细节"]')
+  expect(tech).not.toBeNull()
+  const footer = tech!.parentElement
+  expect(footer?.textContent).toContain('⌘K 打开助手。建议按本页内容生成，最多 6 条；动作执行前会先确认。')
+  expect(footer?.textContent).toContain('POST /api/custom/assistant/suggests')
+  expect(footer?.textContent).toContain('PAGE_ACTION_ALLOWLIST')
+  // 页脚主句与折叠文案均不含 ｜ 与 · 装饰（面板上下文行不属页脚，不在本断言范围）。
+  expect(footer?.textContent).not.toContain('｜')
+  expect(footer?.textContent).not.toContain('·')
+})
+
 it('点选 chip 关闭面板并把 prompt 交给抽屉', async () => {
   await renderMenu()
   await openPanel()

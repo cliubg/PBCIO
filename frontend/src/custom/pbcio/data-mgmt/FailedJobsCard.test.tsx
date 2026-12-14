@@ -61,6 +61,10 @@ it('用例5 0 失败 → null；2 行渲染且回调任务 id', async () => {
   expect(rows).toHaveLength(2)
   expect(rows[0]!.textContent).toContain('job-a')
   expect(rows[0]!.textContent).toContain('凭证缺失')
+  // 整改批次 2：错误摘要与请求列换逗号/顿号，整行无 · 装饰。
+  expect(rows[0]!.textContent).toContain('permission，凭证缺失')
+  expect(rows[0]!.textContent).toContain('tushare、daily')
+  expect(rows[0]!.textContent).not.toContain('·')
   const retry = [...rows[0]!.querySelectorAll('button')].find(el => el.textContent === '一键重跑')
   expect(retry).toBeTruthy()
   await act(async () => retry!.click())
