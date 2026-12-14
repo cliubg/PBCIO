@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Request
 from tivelo_contracts.errors import TiveloError
 
 from app.api import engine_job_records
-from app.api.engine_job_records import manager
+from app.api.engine_job_records import archive_store, manager
 from app.services.engine_jobs.models import JobRequest
 from app.services.engine_jobs.price_variants import SavePriceVariant, save_price_variant
 from app.services.engine_jobs.schedule_models import ScheduleRequest
@@ -42,7 +42,9 @@ def price_views(request: Request):
     from app.backtest.dynamic_daily import PRO_PROVIDER, supports_ordinary_replay
 
     def choices():
-        views = EnginePackageStore(manager(request).store.data_dir).price_choices()
+        # task-92: 只读的价目视图目录走 archive 降级 (与 list 口径一致)。
+        # 执行服务未装配时 engine_job_manager 为 None, 原 manager() 会把目录读取连坐成 503。
+        views = EnginePackageStore(archive_store(request).data_dir).price_choices()
         for choice in views:
             if choice["provider_id"] == PRO_PROVIDER:
                 choice["ordinary_backtest"] = supports_ordinary_replay(choice.get("version"))
