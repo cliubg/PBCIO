@@ -469,3 +469,146 @@ it('批次7 文案清场：开发文档原句与接口路径不进界面，错�
   expect(alert?.textContent).toContain('标的选 2–50 个且不重复')
   expect(alert?.textContent).toContain('出错字段见下方技术详情')
 })
+
+/** 选 000300.SH + 513100.SH 并运行优化（批次8 用例共用）。 */
+async function runTwo() {
+  await renderPool()
+  await clickSymbol('000300.SH')
+  await clickSymbol('513100.SH')
+  await act(async () => buttonByText('运行优化').click())
+}
+
+it('批次8 W1：输入三组分区 + 「更多参数」折叠，控件与字段一个不删', async () => {
+  await renderPool()
+  // 三组分区：标的池 / 方法 / 窗口
+  expect(host.textContent).toContain('标的池（20 个 · 已选 0）')
+  const method = host.querySelector('select[aria-label="优化方法"]') as HTMLSelectElement
+  const windowSelect = host.querySelector('select[aria-label="优化窗口"]') as HTMLSelectElement
+  expect(method).not.toBeNull()
+  expect(windowSelect).not.toBeNull()
+  // 方法与窗口在折叠之外直接可见
+  expect(method.closest('details')).toBeNull()
+  expect(windowSelect.closest('details')).toBeNull()
+  // 高级参数收「更多参数」折叠，字段保留
+  const details = Array.from(host.querySelectorAll('details')).find(item => (item.querySelector('summary')?.textContent || '').includes('更多参数'))
+  expect(details).toBeTruthy()
+  expect(details!.querySelector('fieldset[aria-label="模式"]')).not.toBeNull()
+  expect(details!.querySelector('input[aria-label="无风险利率百分比"]')).not.toBeNull()
+  // 运行按钮仍在折叠之外
+  expect(buttonByText('运行优化').closest('details')).toBeNull()
+})
+
+it('批次8 W4/W5：生效参数回显行——窗口、方法、约束、利率与被改写标记', async () => {
+  await runTwo()
+  await until(() => host.querySelector('[aria-label="生效参数回显"]') !== null, '参数回显行')
+  const echo = host.querySelector('[aria-label="生效参数回显"]')!
+  expect(echo.textContent).toContain('生效参数')
+  expect(echo.textContent).toContain('窗口 2023-12-14 → 2026-12-13（1095 日）')
+  expect(echo.textContent).toContain('方法 max-sharpe（模式 最大夏普）')
+  expect(echo.textContent).toContain('无风险利率 4.50%')
+  // W5：约束显式回显（默认 0–100%）
+  expect(echo.textContent).toContain('约束 权重 0%–100%（默认）')
+  // W4：被改写参数标出
+  expect(echo.textContent).toContain('终点按数据截止日改写')
+  expect(echo.textContent).toContain('模式固定为最大夏普')
+})
+
+it('批次8 W5：约束回显——weight_min/max 与风险预算、生效范围标出', async () => {
+  vi.mocked(api.pbcioPortfolioOptimize).mockResolvedValue({
+    ...fullResult(),
+    params: {
+      ...fullResult().params,
+      method: 'risk-parity',
+      mode: 'max-sharpe',
+      constraints: { weight_min: 0.05, weight_max: 0.6, risk_budget: [0.5, 0.5] },
+    },
+  })
+  await runTwo()
+  await until(() => host.querySelector('[aria-label="生效参数回显"]') !== null, '参数回显行')
+  const echo = host.querySelector('[aria-label="生效参数回显"]')!
+  expect(echo.textContent).toContain('约束 权重 5%–60%')
+  expect(echo.textContent).toContain('风险预算 50%/50%')
+  expect(echo.textContent).toContain('风险预算已生效')
+})
+
+it('批次8 W4：available=false 时参数回显保留（结果为空也保留）', async () => {
+  vi.mocked(api.pbcioPortfolioOptimize).mockResolvedValue({
+    ...fullResult(),
+    available: false,
+    reason: '数据不足：000300.SH 窗口内有效交易日不足 120',
+    selected: null, max_sharpe: null, min_vol: null, frontier: [], asset_stats: null,
+  })
+  await runTwo()
+  await until(() => host.querySelector('[aria-label="生效参数回显"]') !== null, '参数回显行')
+  expect(host.querySelector('[aria-label="生效参数回显"]')!.textContent).toContain('窗口 2023-12-14 → 2026-12-13')
+  expect(host.querySelector('[aria-label="结果概览"]')).toBeNull()
+})
+
+it.each([
+  ['数据不足：000300.SH 窗口内有效交易日不足 120', '数据不足'],
+  ['标的 FAKE.US 不在可用标的池（daily[tushare]，池内 20 个）', '参数非法'],
+  ['risk-parity 方法下 513100.SH=0.5304 高于上限 0.4；该方法不支持求解内权重上下限，请改用 max-sharpe/frontier 或放宽约束', '可降级'],
+  ['求解失败：约束不可行', '无解'],
+] as [string, string][])('批次8 W6 退化分级：%s', async (reason, grade) => {
+  vi.mocked(api.pbcioPortfolioOptimize).mockResolvedValue({
+    ...fullResult(),
+    available: false,
+    reason,
+    selected: null, max_sharpe: null, min_vol: null, frontier: [], asset_stats: null,
+  })
+  await runTwo()
+  await until(() => (host.querySelector('[role="status"]')?.textContent || '').includes(reason.slice(0, 6)), 'reason 行')
+  const status = host.querySelector('[role="status"]')!
+  expect(status.textContent).toContain(grade)
+  expect(status.textContent).toContain(reason)
+  // 固定动作文案（每类都有下一步）
+  expect(status.textContent).toMatch(/重新运行|再跑/)
+})
+
+it('批次8 W7：前沿 0 点与权重 0 行空态先行，不留空白', async () => {
+  vi.mocked(api.pbcioPortfolioOptimize).mockResolvedValue({
+    ...fullResult(),
+    selected: { weights: {}, annual_return: 0, volatility: 0, sharpe: 0 },
+    frontier: [],
+    random_portfolios: null,
+    asset_stats: null,
+  })
+  await runTwo()
+  await until(() => host.querySelector('section[aria-label="有效前沿"]') !== null, '前沿区')
+  const frontierSection = host.querySelector('section[aria-label="有效前沿"]')!
+  expect(frontierSection.textContent).toContain('本次无有效前沿点（约束可能过紧），可放宽约束后重试。')
+  expect(frontierSection.querySelector('svg')).toBeNull()
+  const weightsSection = host.querySelector('section[aria-label="权重分配"]')!
+  expect(weightsSection.textContent).toContain('本次无合格组合，可放宽权重上下限后重试。')
+  expect(weightsSection.querySelector('table')).toBeNull()
+  // 权重 0 行时不给回测入口
+  expect(host.querySelector('a[href^="/backtest"]')).toBeNull()
+})
+
+it('批次8 W7：情景 0 行空态先行', async () => {
+  vi.mocked(api.pbcioPortfolioScenario).mockResolvedValue({
+    ...fullScenarioResult(),
+    available: true,
+    scenarios: [],
+  })
+  await runTwo()
+  await until(() => host.querySelector('[aria-label="情景对比"]') !== null, '情景区')
+  const section = host.querySelector('[aria-label="情景对比"]')!
+  await until(() => section.textContent!.includes('本次情景无可用结果'), '情景空态')
+  expect(section.querySelector('table')).toBeNull()
+})
+
+it('批次8 W8：回测这组权重——URL 参数带权重与窗口，回测页本体零改动', async () => {
+  await runTwo()
+  await until(() => host.querySelector('a[href^="/backtest"]') !== null, '回测入口')
+  const link = host.querySelector('a[href^="/backtest"]') as HTMLAnchorElement
+  expect(link.textContent).toContain('回测这组权重')
+  const url = new URL(link.href, 'http://localhost')
+  expect(url.pathname).toBe('/backtest')
+  expect(url.searchParams.get('tab')).toBe('strategy')
+  expect(url.searchParams.get('from')).toBe('optimize')
+  expect(url.searchParams.get('symbols')).toBe('513100.SH,510880.SH,510050.SH')
+  expect(url.searchParams.get('weights')).toBe('0.530351,0.304241,0.165407')
+  expect(url.searchParams.get('window_start')).toBe('2023-12-14')
+  expect(url.searchParams.get('window_end')).toBe('2026-12-13')
+})

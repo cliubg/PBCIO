@@ -472,6 +472,49 @@ export function actionError(error: unknown) {
   toast(error instanceof Error ? error.message : String(error), 'error')
 }
 
+/**
+ * W6 退化分级（WealthPilot ⑥）：available=false 的 reason 归入
+ * 数据不足 / 参数非法 / 可降级 / 无解 四类，每类固定文案与动作；
+ * reason 原文另行直出，这里只负责分类与下一步。
+ */
+export type OptimizeDegradeGrade = '数据不足' | '参数非法' | '可降级' | '无解'
+
+export function classifyOptimizeDegrade(reason: string): { grade: OptimizeDegradeGrade; action: string } {
+  if (reason.includes('不在可用标的池')) {
+    return { grade: '参数非法', action: '请从标的池移除或替换该代码后重新运行。' }
+  }
+  if (reason.includes('数据不足')) {
+    return { grade: '数据不足', action: '请换更长窗口，或到数据管理补足该区间数据后重新运行。' }
+  }
+  if (reason.includes('不支持求解内权重上下限')) {
+    return { grade: '可降级', action: '换用 max-sharpe 或 frontier 可在求解内生效后重新运行；或保留该方法并放宽权重上下限。' }
+  }
+  if (reason.includes('优化执行失败')) {
+    return { grade: '可降级', action: '执行层失败已降级为无最优参数，请稍后重试或缩小参数组合数再跑。' }
+  }
+  return { grade: '无解', action: '请放宽权重上下限或交易数门槛、缩短窗口、调整标的后重新运行。' }
+}
+
+/** W6 退化分级行：固定文案 + reason 原文直出（外观沿用既有错误行样式）。 */
+export function DegradeNotice({ reason }: { reason: string | null }) {
+  const text = reason ?? ''
+  const { grade, action } = classifyOptimizeDegrade(text)
+  return (
+    <div className="rounded-lg border border-border p-3 text-sm" role="status">
+      <p className="flex flex-wrap items-baseline gap-2">
+        <span className="rounded border border-border px-1.5 py-0.5 text-[11px] text-secondary">{grade}</span>
+        <span className="text-secondary">{action}</span>
+      </p>
+      <p className="mt-1 text-xs text-secondary">{text}</p>
+    </div>
+  )
+}
+
+/** W4/W5 被改写参数标记（琥珀胶囊，沿用过拟合警示同款徽标底色）。 */
+export function RewriteTag({ text }: { text: string }) {
+  return <span className="rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[11px] text-amber-400">{text}</span>
+}
+
 export function initialDates() {
   const today = new Date()
   const end = today.toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' })

@@ -5,8 +5,9 @@
 // 422 结构性错误 → 配置区下 ActionableError 行；请求中 → 运行按钮 loading 禁重复提交。
 
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { api, type DataStatus, type StrategyDetail } from '@/lib/api'
+import { api, type DataStatus, type ResearchCandidate, type StrategyDetail } from '@/lib/api'
 import { QK } from '@/lib/queryKeys'
 import type { SingleOptimizePayload, SingleOptimizeResult } from '@/lib/pbcioTypes'
 import {
@@ -16,7 +17,7 @@ import {
   SweepParamList,
   CombosHint,
 } from '@/pages/backtest/components/paramSweep'
-import { ActionableError, Button, Notice, inputClass } from './ui'
+import { ActionableError, Button, DegradeNotice, Notice, RewriteTag, buttonClass, inputClass } from './ui'
 
 /** 同步 REST 护栏：>500 组合按契约改走 /optimize-robust/stream SSE（硬上限 2000 由后端把守）。 */
 const SYNC_MAX_COMBINATIONS = 500
@@ -91,6 +92,76 @@ function EquityCurve({ points }: { points: { date: string; value: number }[] }) 
   )
 }
 
+/**
+ * W4/W5 生效参数回显行（单资产，结果区顶部紧凑徽标）：标的、策略、目标函数、窗口、
+ * K 段、门槛与成本参数；窗口钳制、K 段自适应等被改写项逐条标出；结果为空也保留。
+ */
+function SingleParamEcho({ payload, objectiveLabel, rewrites }: {
+  payload: SingleOptimizePayload
+  objectiveLabel: string
+  rewrites: string[]
+}) {
+  const constraints = payload.constraints ?? {}
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-xs text-secondary" aria-label="生效参数回显">
+      <span className="font-medium text-foreground">生效参数</span>
+      <span className="rounded border border-border px-1.5 py-0.5">{'标的 ' + payload.symbol}</span>
+      <span className="rounded border border-border px-1.5 py-0.5">{'策略 ' + payload.strategy_id}</span>
+      <span className="rounded border border-border px-1.5 py-0.5">{'目标函数 ' + objectiveLabel}</span>
+      <span className="rounded border border-border px-1.5 py-0.5">
+        {'窗口 ' + payload.window.start + ' → ' + payload.window.end}
+      </span>
+      {rewrites.map(item => <RewriteTag key={item} text={item} />)}
+      <span className="rounded border border-border px-1.5 py-0.5">
+        {'约束 K ' + String(constraints.k_segments ?? '—') + ' 段、门槛 min_trades ' + String(constraints.min_trades_total ?? '—')}
+      </span>
+      <span className="rounded border border-border px-1.5 py-0.5">{'成本 ' + COST_CHIPS.join('、')}</span>
+    </div>
+  )
+}
+
+/**
+ * W8 一键回测入口（单资产）：最优参数与窗口经 URL 参数带往现有回测页，
+ * 并借回测页既有「载入复测」入参（router state loadCandidate）回填策略、参数、标的与窗口；
+ * 回测页本体零改动。
+ */
+function backtestChampionEntry(payload: SingleOptimizePayload, bestParams: Record<string, string | number | boolean | null>): {
+  to: string
+  state: { loadCandidate: ResearchCandidate }
+} {
+  const search = new URLSearchParams({
+    tab: 'strategy',
+    from: 'optimize-single',
+    symbols: payload.symbol,
+    strategy_id: payload.strategy_id,
+    window_start: payload.window.start,
+    window_end: payload.window.end,
+  })
+  return {
+    to: '/backtest?' + search.toString(),
+    state: {
+      loadCandidate: {
+        id: 'optimize-champion',
+        kind: 'strategy',
+        name: '单资产优化最优参数（' + payload.symbol + '）',
+        source_id: 'research.optimize.single',
+        config: {
+          strategy_id: payload.strategy_id,
+          symbols: payload.symbol,
+          start: payload.window.start,
+          end: payload.window.end,
+          params: bestParams,
+        },
+        metrics: {},
+        data_as_of: payload.window.end,
+        status: 'pending',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+    },
+  }
+}
+
 export function SingleOptimize() {
   const strategiesQuery = useQuery({ queryKey: QK.strategyList(), queryFn: () => api.strategyList() })
   const strategies: StrategyDetail[] = strategiesQuery.data?.strategies ?? []
@@ -105,6 +176,9 @@ export function SingleOptimize() {
   const [result, setResult] = useState<SingleOptimizeResult | null>(null)
   const [runError, setRunError] = useState<unknown>(null)
   const [running, setRunning] = useState(false)
+  // W4：本次实际发出的请求与被改写项（窗口钳制、K 段自适应），供生效参数回显。
+  const [lastRequest, setLastRequest] = useState<SingleOptimizePayload | null>(null)
+  const [rewrites, setRewrites] = useState<string[]>([])
 
   const trimmed = symbol.trim()
   const hasComma = trimmed.includes(',')
@@ -137,6 +211,11 @@ export function SingleOptimize() {
     }
     const spanDays = (Date.parse(effEnd) - Date.parse(effStart)) / 86_400_000
     const effK = spanDays > 0 ? Math.min(kSegments, Math.max(2, Math.floor(spanDays / 182))) : kSegments
+    // W4 被改写参数标出：窗口钳制、K 段自适应逐条记录。
+    const rewriteNotes: string[] = []
+    if (effStart !== start || effEnd !== end) rewriteNotes.push('窗口已钳制到数据范围')
+    if (effK !== kSegments) rewriteNotes.push('K 段按窗口长度自适应')
+    setRewrites(rewriteNotes)
     if (effStart !== start) setStart(effStart)
     if (effEnd !== end) setEnd(effEnd)
     if (effK !== kSegments) setKSegments(effK)
@@ -154,6 +233,7 @@ export function SingleOptimize() {
       include_curve: true,
     }
     try {
+      setLastRequest(payload)
       setResult(await api.pbcioSingleOptimize(payload))
     } catch (error) {
       setResult(null)
@@ -170,6 +250,10 @@ export function SingleOptimize() {
   const warnings = result?.overfit_warnings ?? []
   const curve = result?.best_backtest?.equity_curve ?? []
   const chipsBest = bestParamsChips(result?.best_params)
+  // W8：一键回测入口（最优参数 + 窗口 → 现有回测页）。
+  const championEntry = result?.available && result.best_params && lastRequest
+    ? backtestChampionEntry(lastRequest, result.best_params)
+    : null
   const comboCls = combos > SYNC_MAX_COMBINATIONS
     ? 'border-red-500/40 bg-red-500/10 text-red-400'
     : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
@@ -187,74 +271,81 @@ export function SingleOptimize() {
           </div>
         </div>
         <Notice error={strategiesQuery.error} loading={strategiesQuery.isLoading} />
+        {/* W1：输入三组分区（标的 / 方法 / 窗口），K 段与 min_trades 收「更多参数」折叠；控件与字段一个不删。 */}
         <div className="flex flex-wrap items-end gap-4">
-          <label className="text-sm">
-            标的
+          <div>
+            <div className="mb-1 text-xs text-secondary">标的</div>
             <input
               aria-label="单资产标的"
               value={symbol}
               placeholder="600519.SH"
-              className={inputClass + ' ml-2 w-44'}
+              className={inputClass + ' w-44'}
               onChange={event => setSymbol(event.target.value)}
             />
-          </label>
-          <div className="text-sm">
-            <span className="text-secondary">策略</span>
-            <span className="ml-2 inline-block align-middle w-48">
-              <StrategySelect strategies={strategies} value={sweep.strategyId} onChange={sweep.selectStrategy} />
-            </span>
           </div>
-          <label className="text-sm">
-            目标函数
-            <select
-              aria-label="优化目标"
-              value={objective}
-              className={inputClass + ' ml-2'}
-              onChange={event => setObjective(event.target.value)}
-            >
-              {PRIMARY_OBJECTIVES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-            </select>
-          </label>
-          <div className="text-sm">
-            <span className="text-secondary">窗口</span>
-            <input
-              aria-label="窗口起始"
-              type="date"
-              value={start}
-              className={inputClass + ' ml-2 w-40'}
-              onChange={event => setStart(event.target.value)}
-            />
-            <span className="mx-1 text-secondary">→</span>
-            <input
-              aria-label="窗口结束"
-              type="date"
-              value={end}
-              className={inputClass + ' w-40'}
-              onChange={event => setEnd(event.target.value)}
-            />
+          <div>
+            <div className="mb-1 text-xs text-secondary">方法</div>
+            <div className="flex items-center gap-3">
+              <span className="inline-block w-48 align-middle">
+                <StrategySelect strategies={strategies} value={sweep.strategyId} onChange={sweep.selectStrategy} />
+              </span>
+              <select
+                aria-label="优化目标"
+                value={objective}
+                className={inputClass}
+                onChange={event => setObjective(event.target.value)}
+              >
+                {PRIMARY_OBJECTIVES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+              </select>
+            </div>
           </div>
-          <label className="text-sm">
-            K 段
-            <input
-              aria-label="K 段"
-              type="number"
-              min={1}
-              value={kSegments}
-              className={inputClass + ' ml-2 w-16'}
-              onChange={event => setKSegments(Number(event.target.value))}
-            />
-          </label>
-          <label className="text-sm">
-            min_trades
-            <input
-              aria-label="最小交易数"
-              type="number"
-              min={0}
-              value={minTrades}
-              className={inputClass + ' ml-2 w-24'}
-              onChange={event => setMinTrades(Number(event.target.value))}
-            />
-          </label>
+          <div>
+            <div className="mb-1 text-xs text-secondary">窗口</div>
+            <div className="flex items-center">
+              <input
+                aria-label="窗口起始"
+                type="date"
+                value={start}
+                className={inputClass + ' w-40'}
+                onChange={event => setStart(event.target.value)}
+              />
+              <span className="mx-1 text-secondary">→</span>
+              <input
+                aria-label="窗口结束"
+                type="date"
+                value={end}
+                className={inputClass + ' w-40'}
+                onChange={event => setEnd(event.target.value)}
+              />
+            </div>
+          </div>
+          <details className="min-w-0">
+            <summary className="cursor-pointer select-none text-xs text-secondary">更多参数</summary>
+            <div className="mt-2 flex flex-wrap items-end gap-4">
+              <label className="text-sm">
+                K 段
+                <input
+                  aria-label="K 段"
+                  type="number"
+                  min={1}
+                  value={kSegments}
+                  className={inputClass + ' ml-2 w-16'}
+                  onChange={event => setKSegments(Number(event.target.value))}
+                />
+              </label>
+              <label className="text-sm">
+                min_trades
+                <input
+                  aria-label="最小交易数"
+                  type="number"
+                  min={0}
+                  value={minTrades}
+                  className={inputClass + ' ml-2 w-24'}
+                  onChange={event => setMinTrades(Number(event.target.value))}
+                />
+              </label>
+            </div>
+          </details>
           <Button onClick={() => void run()} disabled={blocked}>{running ? '运行中…' : '运行优化'}</Button>
         </div>
         {hasComma && <p className="text-xs text-red-400">单标的（禁逗号）：请只填一个代码。</p>}
@@ -293,9 +384,24 @@ export function SingleOptimize() {
         />
       )}
 
-      {result !== null && !result.available && (
-        <p className="rounded-lg border border-border p-3 text-sm text-secondary" role="status">{result.reason}</p>
+      {/* W4 生效参数回显行（结果为空也保留）+ W8 一键回测入口（结果区右上）。 */}
+      {result !== null && lastRequest !== null && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SingleParamEcho
+            payload={lastRequest}
+            objectiveLabel={PRIMARY_OBJECTIVES.find(item => item.id === lastRequest.objective)?.label ?? lastRequest.objective}
+            rewrites={rewrites}
+          />
+          {championEntry && (
+            <Link className={buttonClass + ' inline-flex items-center gap-1.5'} to={championEntry.to} state={championEntry.state}>
+              回测最优参数
+            </Link>
+          )}
+        </div>
       )}
+
+      {/* W6 退化分级：数据不足 / 参数非法 / 可降级 / 无解，固定文案 + reason 原文直出。 */}
+      {result !== null && !result.available && <DegradeNotice reason={result.reason} />}
 
       {result !== null && result.available && (
         <>

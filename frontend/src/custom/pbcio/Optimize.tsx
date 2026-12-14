@@ -4,10 +4,11 @@
 // 页面零假数据：四卡/图表/权重全部取自本次 API 响应，标的池来自 GET /portfolio/symbols。
 
 import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { api } from '@/lib/api'
+import { api, type ResearchCandidate } from '@/lib/api'
 import type { PortfolioAssetStat, PortfolioFrontierPoint, PortfolioOptimizePayload, PortfolioOptimizeResult, PortfolioRandomPoint, PortfolioScenarioSpec } from '@/lib/pbcioTypes'
-import { ActionableError, Button, Notice, ResearchHeader, Tabs, inputClass } from './ui'
+import { ActionableError, Button, DegradeNotice, Notice, ResearchHeader, RewriteTag, Tabs, buttonClass, inputClass } from './ui'
 import { SingleOptimize } from './SingleOptimize'
 
 const WINDOWS = [
@@ -157,6 +158,102 @@ function presetScenarios(
   ]
 }
 
+const boundPct = (value: number) => (Number.isInteger(value * 100) ? String(Math.round(value * 100)) + '%' : pct(value))
+
+/** W5 约束显式回显：weight_min/weight_max/risk_budget 结构化 + 生效范围（求解内 / 仅事后校验）。 */
+function constraintSummary(constraints: Record<string, unknown> | null | undefined, method: string): { text: string; scope: string; degraded: boolean } {
+  const min = typeof constraints?.weight_min === 'number' ? constraints.weight_min : 0
+  const max = typeof constraints?.weight_max === 'number' ? constraints.weight_max : 1
+  const budget = Array.isArray(constraints?.risk_budget)
+    ? constraints.risk_budget.filter((value): value is number => typeof value === 'number')
+    : null
+  const bounded = min > 0 || max < 1
+  if (!bounded && !budget) {
+    return { text: '权重 0%–100%（默认）、权重和 1、不做空', scope: '', degraded: false }
+  }
+  const parts = ['权重 ' + boundPct(min) + '–' + boundPct(max)]
+  if (budget) parts.push('风险预算 ' + budget.map(value => boundPct(value)).join('/'))
+  parts.push('权重和 1、不做空')
+  if (budget && method === 'risk-parity') return { text: parts.join('、'), scope: '风险预算已生效', degraded: false }
+  const inSolve = method === 'max-sharpe' || method === 'frontier'
+  return { text: parts.join('、'), scope: inSolve ? '求解内生效' : '仅事后校验', degraded: !inSolve }
+}
+
+/**
+ * W4/W5 生效参数回显行（结果区顶部紧凑徽标，一行放不下自动换行，不做大卡片）：
+ * 窗口、方法、实际生效约束、无风险利率；被系统改写的参数逐项标出；结果为空也保留。
+ */
+function ParamEcho({ params, request }: {
+  params: PortfolioOptimizeResult['params']
+  request: PortfolioOptimizePayload | null
+}) {
+  const modeLabel = params.mode === 'min-vol' ? '最小波动' : '最大夏普'
+  const modeFixed = params.method === 'max-sharpe'
+  const constraint = constraintSummary(params.constraints, params.method)
+  const requestMode = request ? (request.method === 'frontier' ? request.mode ?? 'max-sharpe' : 'max-sharpe') : null
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-xs text-secondary" aria-label="生效参数回显">
+      <span className="font-medium text-foreground">生效参数</span>
+      <span className="rounded border border-border px-1.5 py-0.5">
+        {'窗口 ' + params.start + ' → ' + params.end + '（' + params.window_days + ' 日）'}
+      </span>
+      <RewriteTag text="终点按数据截止日改写" />
+      {request != null && params.window_days !== request.window_days && <RewriteTag text="窗口已改写" />}
+      <span className="rounded border border-border px-1.5 py-0.5">
+        {'方法 ' + params.method + '（模式 ' + modeLabel + '）'}
+      </span>
+      {modeFixed && <RewriteTag text="模式固定为最大夏普" />}
+      {requestMode !== null && requestMode !== params.mode && <RewriteTag text="模式已改写" />}
+      <span className="rounded border border-border px-1.5 py-0.5">{'约束 ' + constraint.text}</span>
+      {constraint.scope && (
+        <span className={'rounded border px-1.5 py-0.5 ' + (constraint.degraded ? 'border-amber-500/40 bg-amber-500/10 text-amber-400' : 'border-border')}>
+          {constraint.scope}
+        </span>
+      )}
+      {request != null && JSON.stringify(request.constraints ?? null) !== JSON.stringify(params.constraints ?? null) && (
+        <RewriteTag text="约束已改写" />
+      )}
+      <span className="rounded border border-border px-1.5 py-0.5">{'无风险利率 ' + pct(params.risk_free_rate)}</span>
+      {request?.risk_free_rate != null && Math.abs(request.risk_free_rate - params.risk_free_rate) > 1e-9 && <RewriteTag text="无风险利率已改写" />}
+    </div>
+  )
+}
+
+/**
+ * W8 一键回测入口：生效权重与窗口经 URL 参数带往现有回测页（/backtest?tab=strategy），
+ * 并借回测页既有「载入复测」入参（router state loadCandidate）回填标的与窗口；
+ * 回测页本体零改动。
+ */
+function backtestWeightsEntry(weights: Record<string, number>, start: string, end: string): { to: string; state: { loadCandidate: ResearchCandidate } } {
+  const entries = Object.entries(weights).filter(([, weight]) => weight > 0).sort((a, b) => b[1] - a[1])
+  const symbols = entries.map(([symbol]) => symbol).join(',')
+  const search = new URLSearchParams({
+    tab: 'strategy',
+    from: 'optimize',
+    symbols,
+    weights: entries.map(([, weight]) => weight.toFixed(6)).join(','),
+    window_start: start,
+    window_end: end,
+  })
+  return {
+    to: '/backtest?' + search.toString(),
+    state: {
+      loadCandidate: {
+        id: 'optimize-weights',
+        kind: 'strategy',
+        name: '组合优化权重（' + entries.length + ' 只）',
+        source_id: 'research.optimize',
+        config: { symbols, start, end },
+        metrics: Object.fromEntries(entries.map(([symbol, weight]) => [symbol, weight])),
+        data_as_of: end,
+        status: 'pending',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+    },
+  }
+}
+
 function ResultCard({ label, badge, value, unit, subs, note, spark }: {
   label: string
   badge?: string
@@ -202,6 +299,8 @@ export function Optimize() {
   const [result, setResult] = useState<PortfolioOptimizeResult | null>(null)
   const [runError, setRunError] = useState<unknown>(null)
   const [running, setRunning] = useState(false)
+  // W4：本次实际发出的请求，供生效参数回显比对被改写参数。
+  const [lastRequest, setLastRequest] = useState<PortfolioOptimizePayload | null>(null)
   // task-74：同一路由双模式 Tab（默认多资产，保既有测试与 v1 行为）。
   const [tab, setTab] = useState<'single' | 'multi'>('multi')
   // task-79 P3b：⑤情景随可用结果自动拉取（预设 2 window + 1 shock，portfolio=selected 与 optimize 同源解析）。
@@ -244,6 +343,7 @@ export function Optimize() {
       risk_free_rate: (Number(riskFreePct) || 0) / 100,
     }
     try {
+      setLastRequest(payload)
       setResult(await api.pbcioPortfolioOptimize(payload))
     } catch (error) {
       setResult(null)
@@ -272,6 +372,11 @@ export function Optimize() {
   const weightEntries = result?.selected ? Object.entries(result.selected.weights).sort((a, b) => b[1] - a[1]) : []
   const weightSum = weightEntries.reduce((total, row) => total + row[1], 0)
   const observations = result?.asset_stats ? Object.values(result.asset_stats)[0]?.observations : undefined
+  // W8：一键回测入口（生效权重 + 窗口 → 现有回测页）。
+  const hasPositiveWeight = weightEntries.some(([, weight]) => weight > 0)
+  const backtestEntry = result?.selected && hasPositiveWeight
+    ? backtestWeightsEntry(result.selected.weights, result.params.start, result.params.end)
+    : null
 
   return (
     <>
@@ -324,54 +429,60 @@ export function Optimize() {
                   })}
                 </div>
               </div>
+              {/* W1：输入三组一行（标的池 / 方法 / 窗口），模式与无风险利率收「更多参数」折叠；控件与字段一个不删。 */}
               <div className="flex flex-wrap items-end gap-4">
-                <label className="text-sm">
-                  方法
+                <div>
+                  <div className="mb-1 text-xs text-secondary">方法</div>
                   <select
                     aria-label="优化方法"
                     value={method}
-                    className={inputClass + ' ml-2'}
+                    className={inputClass}
                     onChange={event => setMethod(event.target.value as 'max-sharpe' | 'frontier')}
                   >
                     <option value="max-sharpe">max-sharpe 最大夏普</option>
                     <option value="frontier">frontier 前沿点</option>
                   </select>
-                </label>
-                <fieldset aria-label="模式" disabled={method !== 'frontier'} className="flex items-center gap-3 text-sm">
-                  <span className="text-xs text-secondary">模式（frontier 生效）</span>
-                  <label className="flex items-center gap-1">
-                    <input type="radio" name="optimize-mode" value="max-sharpe" checked={mode === 'max-sharpe'} onChange={() => setMode('max-sharpe')} />
-                    max-sharpe
-                  </label>
-                  <label className="flex items-center gap-1">
-                    <input type="radio" name="optimize-mode" value="min-vol" checked={mode === 'min-vol'} onChange={() => setMode('min-vol')} />
-                    min-vol
-                  </label>
-                </fieldset>
-                <label className="text-sm">
-                  窗口
+                </div>
+                <div>
+                  <div className="mb-1 text-xs text-secondary">窗口</div>
                   <select
                     aria-label="优化窗口"
                     value={windowDays}
-                    className={inputClass + ' ml-2'}
+                    className={inputClass}
                     onChange={event => setWindowDays(Number(event.target.value))}
                   >
                     {WINDOWS.map(item => <option key={item.days} value={item.days}>{item.label}</option>)}
                   </select>
-                </label>
-                <label className="text-sm">
-                  无风险利率 %
-                  <input
-                    aria-label="无风险利率百分比"
-                    type="number"
-                    min={-5}
-                    max={20}
-                    step={0.1}
-                    value={riskFreePct}
-                    className={inputClass + ' ml-2 w-24'}
-                    onChange={event => setRiskFreePct(event.target.value)}
-                  />
-                </label>
+                </div>
+                <details className="min-w-0">
+                  <summary className="cursor-pointer select-none text-xs text-secondary">更多参数</summary>
+                  <div className="mt-2 flex flex-wrap items-end gap-4">
+                    <fieldset aria-label="模式" disabled={method !== 'frontier'} className="flex items-center gap-3 text-sm">
+                      <span className="text-xs text-secondary">模式（frontier 生效）</span>
+                      <label className="flex items-center gap-1">
+                        <input type="radio" name="optimize-mode" value="max-sharpe" checked={mode === 'max-sharpe'} onChange={() => setMode('max-sharpe')} />
+                        max-sharpe
+                      </label>
+                      <label className="flex items-center gap-1">
+                        <input type="radio" name="optimize-mode" value="min-vol" checked={mode === 'min-vol'} onChange={() => setMode('min-vol')} />
+                        min-vol
+                      </label>
+                    </fieldset>
+                    <label className="text-sm">
+                      无风险利率 %
+                      <input
+                        aria-label="无风险利率百分比"
+                        type="number"
+                        min={-5}
+                        max={20}
+                        step={0.1}
+                        value={riskFreePct}
+                        className={inputClass + ' ml-2 w-24'}
+                        onChange={event => setRiskFreePct(event.target.value)}
+                      />
+                    </label>
+                  </div>
+                </details>
                 <Button onClick={() => void run()} disabled={running || selected.length < 2}>
                   {running ? '运行中…' : '运行优化'}
                 </Button>
@@ -391,9 +502,20 @@ export function Optimize() {
           />
         )}
 
-        {result && !result.available && (
-          <p className="rounded-lg border border-border p-3 text-sm text-secondary" role="status">{result.reason}</p>
+        {/* W4/W5 生效参数回显行（结果为空也保留）+ W8 一键回测入口（结果区右上）。 */}
+        {result && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <ParamEcho params={result.params} request={lastRequest} />
+            {backtestEntry && (
+              <Link className={buttonClass + ' inline-flex items-center gap-1.5'} to={backtestEntry.to} state={backtestEntry.state}>
+                回测这组权重
+              </Link>
+            )}
+          </div>
         )}
+
+        {/* W6 退化分级：数据不足 / 参数非法 / 可降级 / 无解，固定文案 + reason 原文直出。 */}
+        {result && !result.available && <DegradeNotice reason={result.reason} />}
 
         {available && result && (
           <>
@@ -403,7 +525,12 @@ export function Optimize() {
                 badge="max-sharpe 点"
                 value={fixed(result.max_sharpe?.sharpe ?? 0)}
                 unit="夏普比"
-                subs={['年化收益 ' + pct(result.max_sharpe?.annual_return ?? 0), '年化波动 ' + pct(result.max_sharpe?.volatility ?? 0)]}
+                subs={[
+                  '年化收益 ' + pct(result.max_sharpe?.annual_return ?? 0),
+                  '年化波动 ' + pct(result.max_sharpe?.volatility ?? 0),
+                  // W7 指标瓷贴补齐 CVaR（响应缺字段时不渲染，不放假数）。
+                  ...(typeof result.max_sharpe?.cvar === 'number' ? ['CVaR ' + pct(result.max_sharpe.cvar)] : []),
+                ]}
                 spark={<FrontierSpark frontier={frontier} />}
               />
               <ResultCard
@@ -437,24 +564,29 @@ export function Optimize() {
               />
             </section>
 
-            {frontier.length > 0 && (
-              <section className="space-y-3 rounded-lg border border-border p-4" aria-label="有效前沿">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-medium">有效前沿 · 年化波动 vs 年化收益</h2>
-                  <div className="flex flex-wrap gap-1.5 text-xs text-secondary">
-                    <span className="rounded border border-border px-1.5 py-0.5">{result.params.method}</span>
-                    <span className="rounded border border-border px-1.5 py-0.5">mode {result.params.mode}</span>
-                    <span className="rounded border border-border px-1.5 py-0.5">窗口 {result.params.window_days} 日</span>
-                    <span className="rounded border border-border px-1.5 py-0.5">rf {pct(result.params.risk_free_rate)}</span>
-                  </div>
+            {/* W7 四段式②：前沿图；0 点空态先行，不渲染空图。 */}
+            <section className="space-y-3 rounded-lg border border-border p-4" aria-label="有效前沿">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-medium">有效前沿 · 年化波动 vs 年化收益</h2>
+                <div className="flex flex-wrap gap-1.5 text-xs text-secondary">
+                  <span className="rounded border border-border px-1.5 py-0.5">{result.params.method}</span>
+                  <span className="rounded border border-border px-1.5 py-0.5">mode {result.params.mode}</span>
+                  <span className="rounded border border-border px-1.5 py-0.5">窗口 {result.params.window_days} 日</span>
+                  <span className="rounded border border-border px-1.5 py-0.5">rf {pct(result.params.risk_free_rate)}</span>
                 </div>
-                <FrontierChart frontier={frontier} randomPortfolios={result.random_portfolios} assetStats={result.asset_stats} />
-                <p className="text-xs text-secondary">
-                  {'窗口 ' + result.params.window_days + ' 日 · ' + (observations ?? '—') + ' 交易日 · 背景散点为随机组合分布，方块为单个标的 · 权重合计 100%、不做空'}
-                </p>
-                <p className="text-xs text-secondary">{result.note}</p>
-              </section>
-            )}
+              </div>
+              {frontier.length > 0 ? (
+                <>
+                  <FrontierChart frontier={frontier} randomPortfolios={result.random_portfolios} assetStats={result.asset_stats} />
+                  <p className="text-xs text-secondary">
+                    {'窗口 ' + result.params.window_days + ' 日 · ' + (observations ?? '—') + ' 交易日 · 背景散点为随机组合分布，方块为单个标的 · 权重合计 100%、不做空'}
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-secondary">本次无有效前沿点（约束可能过紧），可放宽约束后重试。</p>
+              )}
+              <p className="text-xs text-secondary">{result.note}</p>
+            </section>
 
             {/* task-79（spec §2.2 布局）：⑤情景对比 + 权重分配并排。 */}
             <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
@@ -467,6 +599,10 @@ export function Optimize() {
               />
               {scenarioQuery.data && !scenarioQuery.data.available && (
                 <p className="text-sm text-secondary" role="status">{scenarioQuery.data.reason}</p>
+              )}
+              {/* W7 空态先行：情景 0 行给提示，不留空白。 */}
+              {scenarioQuery.data?.available && (scenarioQuery.data.scenarios ?? []).length === 0 && (
+                <p className="text-sm text-secondary">本次情景无可用结果。</p>
               )}
               {scenarioQuery.data?.available && (scenarioQuery.data.scenarios ?? []).length > 0 && (
                 <div className="overflow-x-auto">
@@ -537,28 +673,33 @@ export function Optimize() {
                   <span className="rounded border border-border px-1.5 py-0.5">按{result.params.mode === 'min-vol' ? '最小波动' : '最大夏普'}点求解</span>
                 </div>
               </div>
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-secondary">
-                    <th className="py-1 font-normal">标的</th>
-                    <th className="py-1 text-right font-normal">权重</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {weightEntries.map(([symbol, weight]) => (
-                    <tr key={symbol} className="border-t border-border/60">
-                      <td className="py-1.5 font-medium tabular-nums">{symbol}</td>
-                      <td className="py-1.5 text-right tabular-nums">{pct(weight)}</td>
+              {/* W7 空态先行：0 行给「本次无合格组合 + 放宽约束」，不渲染空表。 */}
+              {weightEntries.length > 0 ? (
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-secondary">
+                      <th className="py-1 font-normal">标的</th>
+                      <th className="py-1 text-right font-normal">权重</th>
                     </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="border-t border-border font-medium">
-                    <td className="py-1.5">合计</td>
-                    <td className="py-1.5 text-right tabular-nums">{pct(weightSum)}</td>
-                  </tr>
-                </tfoot>
-              </table>
+                  </thead>
+                  <tbody>
+                    {weightEntries.map(([symbol, weight]) => (
+                      <tr key={symbol} className="border-t border-border/60">
+                        <td className="py-1.5 font-medium tabular-nums">{symbol}</td>
+                        <td className="py-1.5 text-right tabular-nums">{pct(weight)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t border-border font-medium">
+                      <td className="py-1.5">合计</td>
+                      <td className="py-1.5 text-right tabular-nums">{pct(weightSum)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              ) : (
+                <p className="text-sm text-secondary">本次无合格组合，可放宽权重上下限后重试。</p>
+              )}
             </section>
             </div>
 
