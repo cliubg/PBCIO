@@ -409,6 +409,31 @@ def route_rollback(request: Request, body: RouteRollbackRequest):
         raise HTTPException(400, str(exc)) from exc
 
 
+class SelfhealConfigRequest(BaseModel):
+    enabled: bool = False
+    failure_threshold: int = Field(3, ge=1, le=10)
+    reconcile: dict[str, Any] = Field(default_factory=dict)
+    targets: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
+
+
+@router.get("/selfheal/status")
+def selfheal_status(request: Request):
+    return _service(request).selfheal_status()
+
+
+@router.get("/selfheal/events")
+def selfheal_events(request: Request, limit: int = Query(100, ge=1, le=500)):
+    return {"events": _service(request).selfheal_events(limit)}
+
+
+@router.put("/selfheal/config", dependencies=_MANAGE)
+def selfheal_config(request: Request, body: SelfhealConfigRequest):
+    try:
+        return _service(request).set_selfheal_config(body.model_dump())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
 @router.post("/compare")
 def compare(request: Request, body: ComparisonRequest):
     if body.start_date > body.end_date:

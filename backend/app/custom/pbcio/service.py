@@ -22,6 +22,7 @@ from app.services.source_credentials import (
     resolve_credentials,
 )
 
+from . import selfheal
 from .analytics import (
     credit_spread,
     derive_quarter_cashflows,
@@ -360,7 +361,7 @@ class ResearchService:
         self.fund_managers = FundManagerTable(self.store)
         self.yield_curves = YieldCurveTable(self.store)
         self.fund_holdings = FundHoldingsTable(self.store)
-        self.jobs = ResearchJobs(self.store.root, self.collect, self.effective_schedules, self._maintenance_tick)
+        self.jobs = ResearchJobs(self.store.root, self.collect, self.effective_schedules, self._maintenance_tick, on_finish=self._on_job_finish)
         self._api_usage = ApiUsageTracker(self.data_dir)
 
     def config(self) -> dict:
@@ -369,6 +370,8 @@ class ResearchService:
             data = read_json(self.config_path, {})
         config = {"schema": 1, "sources": {}, "schedules": [], "favorites": [], "reminders": [], **data,
                   "routes": {"fund_assets": "eastmoney", "fund_holdings": "eastmoney", "fund_filings": "eastmoney", **data.get("routes", {})}}
+        # 数据自愈：缺省全关，未配置主备源时行为与现状一致。
+        config["selfheal"] = selfheal.normalize_section(data.get("selfheal"))
         if "csrc_eid" in config["sources"]:
             config["schedules"] = _with_csrc_plans(config["schedules"])
         return config
@@ -2543,11 +2546,24 @@ class ResearchService:
     def reminders(self) -> dict:
         return {"reminders": self.config()["reminders"], "events": self.store.rows("reminder_events", limit=500), "health": read_json(self.store.root / "reminder_health.json", {})}
 
+    def set_selfheal_config(self, values: dict) -> dict:
+        return selfheal.set_config(self, values)
+
+    def selfheal_status(self) -> dict:
+        return selfheal.build_status(self)
+
+    def selfheal_events(self, limit: int = 100) -> list[dict]:
+        return selfheal.read_events(self, limit)
+
+    def _on_job_finish(self, job: dict) -> None:
+        selfheal.on_job_outcome(self, job)
+
     def _maintenance_tick(self) -> None:
         self._reminder_tick()
         self.fund_managers.refresh()
         self.yield_curves.refresh()
         self.fund_holdings.refresh()
+        selfheal.maybe_run_reconcile(self)
 
     def _reminder_tick(self) -> None:
         from .store import now_iso
