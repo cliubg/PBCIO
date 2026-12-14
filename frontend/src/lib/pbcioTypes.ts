@@ -1045,7 +1045,7 @@ export interface SingleOptimizePayload {
     min_trades_total?: number
     k_segments?: number
     stage2_top_n?: number
-    backtest_kwargs?: { slippage_bps?: number; fees_pct?: number; holding_days?: number; mapping?: string }
+    backtest_kwargs?: { slippage_bps?: number; fees_pct?: number; holding_days?: number; matching?: string }
   }
   include_curve?: boolean
 }
