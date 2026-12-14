@@ -86,9 +86,25 @@ async function openPanel() {
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
 }
 
-it('未配置模型时不渲染入口', async () => {
+it('未配置模型时只渲染禁用入口，可及文案写清分析与动作', async () => {
   await renderMenu(false)
-  expect(host.textContent).toBe('')
+  expect(host.querySelector('[role="dialog"]')).toBeNull()
+  const button = host.querySelector<HTMLButtonElement>('button')
+  expect(button?.disabled).toBe(true)
+  expect(button?.textContent).toContain('AI 分析与动作')
+  expect(button?.getAttribute('aria-label')).toBe('分析本页内容或执行本页动作')
+  expect(button?.title).toBe('配置模型后方可使用页面 AI')
+  expect(mocks.fetchSuggests).not.toHaveBeenCalled()
+})
+
+it('合并入口按钮 title 与 aria-label 写清「分析本页内容或执行本页动作」', async () => {
+  await renderMenu()
+  const button = openButton()
+  expect(button.textContent).toContain('AI 分析与动作')
+  expect(button.getAttribute('aria-label')).toBe('分析本页内容或执行本页动作')
+  expect(button.title).toBe('分析本页内容或执行本页动作')
+  expect(button.getAttribute('aria-haspopup')).toBe('true')
+  expect(button.getAttribute('aria-expanded')).toBe('false')
 })
 
 it('展开面板显示头行、计数、上下文行、chips 与来源脚注', async () => {
@@ -164,12 +180,44 @@ it('点选 chip 关闭面板并把 prompt 交给抽屉', async () => {
   expect(mocks.openAssistant).toHaveBeenCalledTimes(1)
 })
 
-it('接口返回 0 条时不弹面板，只留按钮', async () => {
+it('接口返回 0 条时面板仍给固定分析项，不渲染本页动作 chips', async () => {
   mocks.fetchSuggests.mockResolvedValue([])
   await renderMenu()
   await openPanel()
+  const dialog = host.querySelector('[role="dialog"]')
+  expect(dialog).not.toBeNull()
+  expect(openButton().textContent).toContain('AI 分析与动作')
+  expect(dialog?.textContent).toContain('分析当前内容')
+  expect(dialog?.textContent).not.toContain('解释当前指数')
+  expect(dialog?.textContent).not.toContain('建议 +')
+})
+
+it('分组呈现：固定分析项与本页动作菜单项都保留', async () => {
+  await renderMenu()
+  await openPanel()
+  const dialog = host.querySelector('[role="dialog"]')!
+  const captions = [...dialog.querySelectorAll('div')]
+    .filter(el => el.textContent === '分析当前内容' || el.textContent === '本页动作')
+    .map(el => el.textContent)
+  expect(captions).toEqual(['分析当前内容', '本页动作'])
+  const labels = [...dialog.querySelectorAll<HTMLButtonElement>('button')].map(button => button.textContent)
+  expect(labels.some(text => text?.includes('分析当前内容'))).toBe(true)
+  expect(labels.some(text => text?.includes('解释当前指数'))).toBe(true)
+  expect(labels.some(text => text?.includes('比较当前指数'))).toBe(true)
+  expect(labels.some(text => text?.includes('检查指数数据覆盖'))).toBe(true)
+  expect(labels.some(text => text?.includes('准备重试失败任务'))).toBe(true)
+})
+
+it('点选固定分析项按原「AI 分析当前内容」prompt 发送', async () => {
+  await renderMenu()
+  await openPanel()
+  const fixed = [...host.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+    .find(button => button.textContent?.includes('分析当前内容'))
+  expect(fixed).toBeDefined()
+  await act(async () => fixed?.click())
   expect(host.querySelector('[role="dialog"]')).toBeNull()
-  expect(openButton().textContent).toContain('AI 本页动作')
+  expect(mocks.sendMessage).toHaveBeenCalledWith('请基于当前页面选中的对象、期间、币种和已发布真实数据做研究分析，先给要点，再列关键依据、实际日期与来源，说明数据缺口。')
+  expect(mocks.openAssistant).toHaveBeenCalledTimes(1)
 })
 
 it('动作 chip 按 available 过滤，建议 chip 不可用时置灰', async () => {

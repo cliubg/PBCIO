@@ -197,7 +197,10 @@ it('blocks the alias on the real legacy route from the first render', async () =
   expect((button('加入比较') as HTMLButtonElement | undefined)?.disabled ?? true).toBe(true)
   expect(context()?.symbol).toBeUndefined()
   expect(context()?.symbols ?? []).not.toContain(ALIAS)
-  expect(button('配置模型后分析')).toBeTruthy()
+  const aiEntry = [...node.querySelectorAll<HTMLButtonElement>('button')]
+    .find(el => el.getAttribute('aria-label') === '分析本页内容或执行本页动作')
+  expect(aiEntry?.textContent).toContain('AI 分析与动作')
+  expect(aiEntry?.disabled).toBe(true)
 })
 
 it('blocks the alias on the real new index route from the first render', async () => {
