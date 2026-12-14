@@ -128,6 +128,14 @@ it('用例3 今日结果按 +08 归属；0 job 全 0 + 暂无运行记录', asyn
   expect(text).toContain('失败1个') // j-boundary（+08 今日 00:00）计入
   expect(text).toContain('1 / 1') // 计划行今日结果（1 成功 / enabled 1）
   expect(node.querySelector('[data-element="status-row"][data-state="failed"]')).toBeTruthy()
+  // 整改批次 4：字段口径改用户说法、去 · 装饰，数值真值不变
+  expect(text).toContain('已启用计划的总数')
+  expect(text).toContain('今日成功完成的作业')
+  expect(text).toContain('失败作业可一键重跑')
+  expect(text).toContain('运行中和排队中的作业')
+  expect(text).not.toContain('·')
+  expect(text).not.toContain('status=')
+  expect(text).not.toContain('enabled ')
 
   // 0 job：统计全 0 + 最小空态，计划表不渲染
   mocks.sources.mockResolvedValue({ sources: [], routes: {}, schedules: [], generation: 1 })
@@ -160,6 +168,9 @@ it('用例4 水位落后置顶加橙左缘；无 last_date 行不渲染', async 
   await mount(<DataStatusPage />)
   await vi.waitFor(() => expect(node.querySelectorAll('[data-element="water-row"]').length).toBe(2))
   const rows = [...node.querySelectorAll('[data-element="water-row"]')]
+  // 整改批次 4：表头去 · 装饰
+  expect(node.textContent).toContain('数据源、数据集')
+  expect(node.textContent).not.toContain('·')
   // 落后 104 天（>3）置顶加橙左缘
   expect(rows[0]!.textContent).toContain('fund_nav')
   expect(rows[0]!.textContent).toContain('104 天')

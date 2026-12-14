@@ -368,3 +368,95 @@ it('整改2 任务页空态四要素与配置深链', async () => {
   const link = [...node.querySelectorAll('a')].find((el) => el.textContent === '打开数据源配置')!
   expect(link.getAttribute('href')).toContain('/settings?tab=data-sources')
 })
+
+// ——— 整改批次 4（数据源管理遗留收口，方案记录 quality-20261214/数据源页整改_批次4.md）———
+
+it('整改4 多数据集水位展开：默认只显最新，落后但非最新的折叠态标警示，展开见全部并可收起', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-11T12:00:00Z'))
+  mocks.sources.mockResolvedValue({
+    sources: [{ ...SOURCE, dataset_labels: { daily: '历史日线', fund_nav: '基金净值' } }],
+    routes: {},
+    schedules: [],
+    generation: 1,
+  })
+  mocks.coverage.mockResolvedValue({
+    datasets: [
+      { dataset: 'daily', source: 'tushare', entities: 1, rows: 10, first_date: '2026-01-01', last_date: '2026-08-01', updated_at: '2026-12-10T01:00:00Z' },
+      { dataset: 'fund_nav', source: 'tushare', entities: 1, rows: 5, first_date: '2026-01-01', last_date: '2026-09-01', updated_at: '2026-12-10T01:00:00Z' },
+    ],
+    generation: 1,
+  })
+  await mount(<DataSourcesPage />)
+  let toggle: HTMLButtonElement | null = null
+  await vi.waitFor(() => {
+    toggle = node.querySelector<HTMLButtonElement>('[data-element="watermark-toggle"]')
+    expect(toggle).toBeTruthy()
+  })
+  // 默认只显最新（基金净值 2026-09-01），旧水位日期不显形
+  expect(node.textContent).toContain('基金净值水位2026-09-01')
+  expect(node.textContent).not.toContain('2026-08-01')
+  expect(toggle!.textContent).toBe('查看全部数据集水位（2）')
+  expect(toggle!.getAttribute('aria-expanded')).toBe('false')
+  // 落后但非最新的数据集在折叠态就给警示
+  expect(node.textContent).toContain('1 个落后')
+  await act(async () => toggle!.click())
+  // 展开见全部数据集水位，落后项带后果短句
+  expect(toggle!.getAttribute('aria-expanded')).toBe('true')
+  expect(toggle!.textContent).toBe('收起')
+  expect(node.textContent).toContain('历史日线')
+  expect(node.textContent).toContain('2026-08-01')
+  expect(node.textContent).toContain('落后 132 天，这期间的新数据查不到')
+  await act(async () => toggle!.click())
+  expect(node.textContent).not.toContain('2026-08-01')
+})
+
+it('整改4 展开行去同步按各自数据集定向提交，标签走 dataset_labels 同一口径', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-11T12:00:00Z'))
+  const onSync = vi.fn()
+  await mount(
+    <SourceCard
+      source={{ ...SOURCE, dataset_labels: { daily: '历史日线', fund_nav: '基金净值' } }}
+      pages={[]}
+      watermark={{ dataset: 'fund_nav', lastDate: '2026-09-01' }}
+      watermarks={[
+        { dataset: 'fund_nav', lastDate: '2026-09-01' },
+        { dataset: 'daily', lastDate: '2026-08-01' },
+      ]}
+      onTest={vi.fn()}
+      onSync={onSync}
+    />,
+  )
+  const toggle = node.querySelector<HTMLButtonElement>('[data-element="watermark-toggle"]')!
+  await act(async () => toggle.click())
+  // 展开后最新行带数据集标签，各落后行的去同步按各自数据集定向
+  expect(node.textContent).toContain('基金净值水位2026-09-01')
+  const syncs = [...node.querySelectorAll('button')].filter((el) => el.textContent === '去同步')
+  expect(syncs).toHaveLength(2)
+  await act(async () => syncs[0]!.click())
+  await act(async () => syncs[1]!.click())
+  expect(onSync.mock.calls).toEqual([['fund_nav'], ['daily']])
+})
+
+it('整改4 PlanTable 请求列走 dataset_labels 中文标签（与数据源卡同口径），缺词条回退原键', async () => {
+  const plans = [
+    { id: 'plan-1', label: '日线补数', enabled: true, interval_minutes: 60, priority: 1, request: { source: 'tushare', dataset: 'daily', params: {} } },
+    { id: 'plan-2', label: '榜单', enabled: true, interval_minutes: 60, priority: 1, request: { source: 'tushare', dataset: 'top_list', params: {} } },
+  ]
+  await mount(
+    <PlanTable
+      plans={plans}
+      planCoverage={{}}
+      sources={[{ ...SOURCE, dataset_labels: { daily: '历史日线', fund_nav: '基金净值' } }]}
+      onToggle={vi.fn()}
+      onRun={vi.fn()}
+    />,
+  )
+  const rows = [...node.querySelectorAll('[data-element="plan-row"]')]
+  expect(rows).toHaveLength(2)
+  expect(rows[0]!.textContent).toContain('Tushare、历史日线')
+  expect(rows[0]!.textContent).not.toContain('daily')
+  // DATA_LABELS 缺词条（top_list）回退原始键，真值保留
+  expect(rows[1]!.textContent).toContain('Tushare、top_list')
+})

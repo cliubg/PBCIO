@@ -130,22 +130,22 @@ export function DataStatusPage() {
           <div className="rounded border border-border p-2 text-xs">
             <div className="text-secondary">今日应跑</div>
             <div className="text-xl font-semibold tabular-nums">{enabledPlans.length}<span className="ml-1 text-xs font-normal text-secondary">个计划</span></div>
-            <div className="text-secondary">enabled 计划总数</div>
+            <div className="text-secondary">已启用计划的总数</div>
           </div>
           <div className="rounded border border-border p-2 text-xs">
             <div className="text-secondary">已完成</div>
             <div className="text-xl font-semibold tabular-nums">{succeededToday}<span className="ml-1 text-xs font-normal text-secondary">/ {enabledPlans.length}</span></div>
-            <div className="text-secondary">今日 status=succeeded</div>
+            <div className="text-secondary">今日成功完成的作业</div>
           </div>
           <div className="rounded border border-border p-2 text-xs">
             <div className="text-secondary">失败</div>
             <div className="text-xl font-semibold tabular-nums text-danger">{failedToday}<span className="ml-1 text-xs font-normal text-secondary">个</span></div>
-            <div className="text-secondary">failed · 可一键重跑</div>
+            <div className="text-secondary">失败作业可一键重跑</div>
           </div>
           <div className="rounded border border-border p-2 text-xs">
             <div className="text-secondary">运行中</div>
             <div className="text-xl font-semibold tabular-nums">{runningToday}<span className="ml-1 text-xs font-normal text-secondary">个</span></div>
-            <div className="text-secondary">running · queued</div>
+            <div className="text-secondary">运行中和排队中的作业</div>
           </div>
         </div>
         {jobs.length === 0
@@ -220,7 +220,7 @@ export function DataStatusPage() {
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-border text-left text-secondary">
-                  <th className="py-1 pr-2 font-medium">数据源 · 数据集</th>
+                  <th className="py-1 pr-2 font-medium">数据源、数据集</th>
                   <th className="py-1 pr-2 font-medium">最新水位</th>
                   <th className="py-1 pr-2 text-right font-medium">落后</th>
                   <th className="py-1 pr-2 text-right font-medium">行数</th>

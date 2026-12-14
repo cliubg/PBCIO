@@ -35,8 +35,10 @@ export function StatusBadge({ displayStatus, error, errorCategory, checkedAt }: 
 }
 
 /** 水位行（数据源卡内）：无 last_date 整行隐藏（规格 §6.2）。
- * 落后超期时给后果短句与「去同步」动作（整改批次 1-④）。 */
-export function WatermarkRow({ lastDate, dateRole, updatedAt, rows, onSync, syncDisabled }: {
+ * 落后超期时给后果短句与「去同步」动作（整改批次 1-④）。
+ * datasetLabel：多数据集水位展开时标出所属数据集（整改批次 4，走 dataset_labels 标签口径）。 */
+export function WatermarkRow({ datasetLabel, lastDate, dateRole, updatedAt, rows, onSync, syncDisabled }: {
+  datasetLabel?: string
   lastDate?: string | null
   dateRole?: string | null
   updatedAt?: string | null
@@ -50,6 +52,7 @@ export function WatermarkRow({ lastDate, dateRole, updatedAt, rows, onSync, sync
   return (
     <div className="mt-2 space-y-1">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+        {datasetLabel && <span className="font-medium text-foreground">{datasetLabel}</span>}
         <span className="text-secondary">水位</span>
         <span className="font-medium text-foreground">{lastDate}</span>
         {dateRole && <span className="text-secondary">{dateRole}</span>}
@@ -69,18 +72,30 @@ export function WatermarkRow({ lastDate, dateRole, updatedAt, rows, onSync, sync
   )
 }
 
+/** 卡内水位条目（GET /coverage 一数据集一行；dataset 用于标签与定向补数）。 */
+type WatermarkItem = { dataset?: string; lastDate?: string | null; dateRole?: string | null; updatedAt?: string | null; rows?: number }
+
 /** 数据源卡（设计稿模块一）：源名/数据集 chips/水位/健康回执/引导/页面行/三动作贴底。
  * 整改批次 1：按钮行贴卡底对齐（1-①），水位主信息与说明分层（1-②），
  * 未启用/未测试给「先测通再启用」引导（1-③），落后行带后果与动作（1-④），
- * chips 用中文标签（B-内部字段外露），配置深链到该源（红线 5）。 */
-export function SourceCard({ source, pages, watermark, onTest, onSync, testing }: {
+ * chips 用中文标签（B-内部字段外露），配置深链到该源（红线 5）。
+ * 整改批次 4：多数据集水位可展开查看，落后项标警示，默认仍只显示最新。 */
+export function SourceCard({ source, pages, watermark, watermarks, onTest, onSync, testing }: {
   source: ResearchSource
   pages: string[]
-  watermark?: { dataset?: string; lastDate?: string | null; dateRole?: string | null; updatedAt?: string | null; rows?: number }
+  watermark?: WatermarkItem
+  /** 该源全部数据集水位（最新在前）；缺省或单条时无展开入口，行为与批次 1 一致。 */
+  watermarks?: WatermarkItem[]
   onTest: () => void
   onSync: (dataset?: string) => void
   testing?: boolean
 }) {
+  const [showAllWm, setShowAllWm] = useState(false)
+  const wmList = (watermarks ?? []).filter(item => Boolean(item.lastDate))
+  const wmMulti = wmList.length > 1
+  const hiddenStale = wmList.filter(item =>
+    item.dataset !== watermark?.dataset && (daysBehind(item.lastDate) ?? -1) > DM.stale_warn_days).length
+  const wmLabel = (dataset?: string) => (dataset ? source.dataset_labels?.[dataset] || dataset : undefined)
   const connection = (source.connection_test ?? {}) as ResearchRow
   const displayStatus = String(connection.display_status ?? (source.enabled ? 'not_tested' : 'not_enabled'))
   const error = typeof connection.error === 'string' ? connection.error : null
@@ -106,7 +121,41 @@ export function SourceCard({ source, pages, watermark, onTest, onSync, testing }
           <span key={dataset} className="rounded bg-elevated px-1.5 py-0.5 text-xs text-secondary">{source.dataset_labels?.[dataset] || dataset}</span>
         ))}
       </div>
-      <WatermarkRow {...(watermark ?? {})} onSync={() => onSync(watermark?.dataset)} syncDisabled={!source.enabled} />
+      {wmMulti && showAllWm
+        ? wmList.map(item => (
+          <WatermarkRow
+            key={String(item.dataset ?? item.lastDate)}
+            datasetLabel={wmLabel(item.dataset)}
+            lastDate={item.lastDate}
+            dateRole={item.dateRole}
+            updatedAt={item.updatedAt}
+            rows={item.rows}
+            onSync={() => onSync(item.dataset)}
+            syncDisabled={!source.enabled}
+          />
+        ))
+        : (
+          <WatermarkRow
+            {...(watermark ?? {})}
+            datasetLabel={wmMulti ? wmLabel(watermark?.dataset) : undefined}
+            onSync={() => onSync(watermark?.dataset)}
+            syncDisabled={!source.enabled}
+          />
+        )}
+      {wmMulti && (
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-element="watermark-toggle"
+            aria-expanded={showAllWm}
+            onClick={() => setShowAllWm(value => !value)}
+            className="rounded border border-border px-2 py-0.5 text-xs text-secondary hover:bg-overlay"
+          >
+            {showAllWm ? '收起' : `查看全部数据集水位（${wmList.length}）`}
+          </button>
+          {!showAllWm && hiddenStale > 0 && <span className="text-xs text-warning">{hiddenStale} 个落后</span>}
+        </div>
+      )}
       {unhealthy && (
         <div className="mt-2 text-xs text-danger">
           {displayStatus === 'permission_failed' ? '权限失败' : '上游失败'}（数据同步将无法继续）
@@ -153,10 +202,12 @@ export function OverviewBar({ datasets, latest, sources, enabled }: {
   )
 }
 
-/** 自动更新计划表（设计稿模块三）：0 条整块隐藏（规格 §6.2）。 */
-export function PlanTable({ plans, planCoverage, onToggle, onRun, pendingId }: {
+/** 自动更新计划表（设计稿模块三）：0 条整块隐藏（规格 §6.2）。
+ * 整改批次 4：请求列 source/dataset 走批次 1 的中文标签口径（dataset_labels），查不到回退原键。 */
+export function PlanTable({ plans, planCoverage, sources, onToggle, onRun, pendingId }: {
   plans: ScheduleRow[]
   planCoverage: Record<string, { scope: string; last_date: string | null; updated_at?: string | null }>
+  sources?: ResearchSource[]
   onToggle: (id: string, next: boolean) => void
   onRun: (plan: ScheduleRow) => void
   pendingId?: string
@@ -182,13 +233,16 @@ export function PlanTable({ plans, planCoverage, onToggle, onRun, pendingId }: {
             {plans.map(plan => {
               const coverage = planCoverage[plan.id]
               const label = String(plan.label || plan.name || plan.id)
+              const requestSource = plan.request?.source ?? ''
+              const requestDataset = plan.request?.dataset ?? ''
+              const requestSrc = sources?.find(item => item.name === requestSource)
               return (
                 <tr key={plan.id} className="border-b border-border/60 align-top" data-element="plan-row">
                   <td className="py-2 pr-3">
                     <div>{label}</div>
                     <code className="break-all text-xs text-secondary">{plan.id}</code>
                   </td>
-                  <td className="py-2 pr-3 text-xs">{plan.request?.source}、{plan.request?.dataset}</td>
+                  <td className="py-2 pr-3 text-xs">{requestSrc?.display_name || requestSource}、{requestSrc?.dataset_labels?.[requestDataset] || requestDataset}</td>
                   <td className="py-2 pr-3 text-xs">{plan.interval_minutes} 分钟</td>
                   <td className="py-2 pr-3 text-xs">{plan.priority ?? 1}</td>
                   <td className="py-2 pr-3">
@@ -533,20 +587,24 @@ export function DataSourcesPage() {
         enabled={sources.filter(item => item.enabled).length}
       />
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {sources.map(item => (
-          <SourceCard
-            key={item.name}
-            source={item}
-            pages={pagesForSource(item.name, item.datasets)}
-            watermark={coverage
-              .filter(row => row.source === item.name)
-              .map(row => ({ dataset: row.dataset, lastDate: row.last_date, dateRole: row.date_role, updatedAt: row.updated_at, rows: row.rows }))
-              .sort((a, b) => String(b.lastDate ?? '').localeCompare(String(a.lastDate ?? '')))[0]}
-            onTest={() => test.mutate(item.name)}
-            onSync={dataset => sync.mutate({ item, dataset })}
-            testing={test.isPending && test.variables === item.name}
-          />
-        ))}
+        {sources.map(item => {
+          const watermarks = coverage
+            .filter(row => row.source === item.name)
+            .map(row => ({ dataset: row.dataset, lastDate: row.last_date, dateRole: row.date_role, updatedAt: row.updated_at, rows: row.rows }))
+            .sort((a, b) => String(b.lastDate ?? '').localeCompare(String(a.lastDate ?? '')))
+          return (
+            <SourceCard
+              key={item.name}
+              source={item}
+              pages={pagesForSource(item.name, item.datasets)}
+              watermark={watermarks[0]}
+              watermarks={watermarks}
+              onTest={() => test.mutate(item.name)}
+              onSync={dataset => sync.mutate({ item, dataset })}
+              testing={test.isPending && test.variables === item.name}
+            />
+          )
+        })}
       </div>
       <QuotaBlock apiCallsToday={usageQuery.data?.apiCallsToday} apiQuotaLimit={usageQuery.data?.apiQuotaLimit} />
     </>
@@ -654,6 +712,7 @@ export function DataPlansPage() {
       <PlanTable
         plans={plans}
         planCoverage={planCoverage}
+        sources={sources}
         onToggle={(id, next) => toggle.mutate({ id, next })}
         onRun={plan => run.mutate(plan)}
         pendingId={togglingId ?? (run.isPending ? run.variables?.id : undefined)}
