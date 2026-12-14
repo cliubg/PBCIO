@@ -36,12 +36,13 @@ class _ReceiptView:
 
 
 class ResearchJobs:
-    def __init__(self, root: Path, execute: Callable[[dict], dict], schedules: Callable[[], list[dict]], on_tick: Callable[[], None] | None = None):
+    def __init__(self, root: Path, execute: Callable[[dict], dict], schedules: Callable[[], list[dict]], on_tick: Callable[[], None] | None = None, on_finish: Callable[[dict], None] | None = None):
         self.root = root / "jobs"
         self.root.mkdir(parents=True, exist_ok=True)
         self._execute = execute
         self._schedules = schedules
         self._on_tick = on_tick
+        self._on_finish = on_finish
         self._last_tick = 0.0
         self._lock = threading.RLock()
         self._owner = MiningProcessLock(root / "worker")
@@ -289,4 +290,10 @@ class ResearchJobs:
                     job.update(status="queued", retry_at=(datetime.now(UTC) + timedelta(seconds=delay)).isoformat())
         job["finished_at"] = now_iso()
         write_json(self.root / f"{job_id}.json", job)
+        # 数据自愈钩子（可选）：回调失败绝不影响任务回执的持久化与返回。
+        if self._on_finish:
+            try:
+                self._on_finish(job)
+            except Exception:
+                logger.exception("PBCIO 任务收尾回调失败")
         return job
