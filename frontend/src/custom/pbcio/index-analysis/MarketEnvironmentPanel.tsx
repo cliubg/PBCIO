@@ -306,7 +306,10 @@ export function MarketEnvironmentPanel({ asOf }: { asOf?: string }) {
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <h2 className="text-sm font-semibold text-foreground">宽基市场环境</h2>
-        <p className="mt-1 max-w-3xl text-xs leading-5 text-secondary">先看估值与情绪背景，再比较对象。每只宽基分别使用自身日线、PE 和同一个 10 年期债券腿，形成各自的股债收益差与 PBCIO 简化恐贪指数。</p>
+        <details aria-label="口径" className="mt-1 max-w-3xl text-xs leading-5 text-secondary">
+          <summary className="cursor-pointer select-none">口径</summary>
+          <p className="mt-0.5">先看估值与情绪背景，再比较对象。每只宽基分别使用自身日线、PE 和同一个 10 年期债券腿，形成各自的股债收益差与 PBCIO 简化恐贪指数。</p>
+        </details>
       </div>
       <span className="rounded-full bg-elevated px-2.5 py-1 text-[10px] text-secondary">{data?.requested_as_of ? `数据截止 ${data.requested_as_of}` : '读取最新可用日期'}</span>
     </div>

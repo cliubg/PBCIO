@@ -200,9 +200,14 @@ function DrawerPanel({
           {[activeContext.market, activeContext.symbol, activeContext.report_period, activeContext.currency,
             activeContext.start_date && activeContext.end_date ? activeContext.start_date + ' 至 ' + activeContext.end_date : '',
             activeContext.symbols?.filter(symbol => symbol !== activeContext.symbol).join('、'),
-            activeContext.engine_research?.snapshot_id ? '快照 ' + activeContext.engine_research.snapshot_id.slice(0, 12) : '',
-          ].filter(Boolean).join(' · ')}
+          ].filter(Boolean).join('，')}
         </div>
+        {activeContext.engine_research?.snapshot_id && (
+          <details aria-label="技术细节" className="mt-1">
+            <summary className="cursor-pointer select-none text-muted">技术细节</summary>
+            <span className="mt-0.5 block break-words">快照 {activeContext.engine_research.snapshot_id.slice(0, 12)}</span>
+          </details>
+        )}
       </div>}
       <MessageList messages={messages} sending={sending} status={status} suggests={suggests} />
       <ActionReceiptPanel receipt={lastActionReceipt} />
@@ -256,18 +261,22 @@ function ActionReceiptPanel({
           {receiptStatusLabel(receipt)}
         </span>
       </div>
-      <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[10px] leading-4">
-        <div><dt className="inline text-muted">资源 ID: </dt><dd className="inline break-all font-mono text-secondary">{receipt.resourceId || '—'}</dd></div>
-        <div><dt className="inline text-muted">幂等: </dt><dd className="inline text-secondary">{receipt.idempotency || '—'}</dd></div>
-        <div><dt className="inline text-muted">预览: </dt><dd className="inline text-secondary">{receipt.previewRequired ? '需要' : '不需要'}</dd></div>
-        <div className="col-span-2"><dt className="inline text-muted">回读: </dt><dd className="inline break-all font-mono text-secondary">{receipt.readbackTool || '—'} {readbackArgs}</dd></div>
-      </dl>
       {receipt.decisionMessage && <p className="mt-1 text-[10px] leading-4 text-secondary">{receipt.decisionMessage}</p>}
       {receipt.receiptTarget?.startsWith('/') && (
-        <Link to={receipt.receiptTarget} className="mt-1 inline-flex break-all text-[10px] text-accent underline">
-          查看业务回执 · {receipt.receiptTarget}
+        <Link to={receipt.receiptTarget} className="mt-1 inline-flex text-[10px] text-accent underline">
+          查看业务回执
         </Link>
       )}
+      <details aria-label="技术细节" className="mt-1 text-[10px] leading-4 text-secondary">
+        <summary className="cursor-pointer select-none text-muted">技术细节</summary>
+        <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 leading-4">
+          <div><dt className="inline text-muted">资源 ID: </dt><dd className="inline break-all font-mono">{receipt.resourceId || '—'}</dd></div>
+          <div><dt className="inline text-muted">幂等: </dt><dd className="inline">{receipt.idempotency || '—'}</dd></div>
+          <div><dt className="inline text-muted">预览: </dt><dd className="inline">{receipt.previewRequired ? '需要' : '不需要'}</dd></div>
+          <div className="col-span-2"><dt className="inline text-muted">回读: </dt><dd className="inline break-all font-mono">{receipt.readbackTool || '—'} {readbackArgs}</dd></div>
+          {receipt.receiptTarget?.startsWith('/') && <div className="col-span-2"><dt className="inline text-muted">回执路径: </dt><dd className="inline break-all font-mono">{receipt.receiptTarget}</dd></div>}
+        </dl>
+      </details>
     </section>
   )
 }

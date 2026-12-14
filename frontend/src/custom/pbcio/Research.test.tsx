@@ -2388,9 +2388,9 @@ it('renders the L1 four-element band, three spread chips and the dynamic conclus
   const band = host.querySelector('section[aria-label="L1 四要素指标带"]')!
   expect(band).not.toBeNull()
   expect(cardText(band, 'valuation')).toContain('3.00bp 个券参考利差')
-  expect(cardText(band, 'valuation')).toContain('区间 50% 分位 · 基准 中国国债（中债）')
+  expect(cardText(band, 'valuation')).toContain('区间 50% 分位，基准 中国国债（中债）')
   expect(cardText(band, 'position')).toContain('-63.00bp 距区间高点')
-  expect(cardText(band, 'position')).toContain('区间 1.62% – 2.35% · 最新 1.72%')
+  expect(cardText(band, 'position')).toContain('区间 1.62% – 2.35%，最新 1.72%')
   expect(band.querySelector('[data-element="trend"]')).toBeNull()
   expect(cardText(band, 'risk')).toContain('bp 年化波动')
 

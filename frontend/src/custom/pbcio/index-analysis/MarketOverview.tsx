@@ -97,7 +97,10 @@ function MarketQuality({ markets }: { markets: IndexMarketOverview['markets'] })
     <section className="space-y-2 rounded-lg border border-border bg-base/30 p-3" aria-label="跨市场数据质量">
       <div>
         <h3 className="text-xs font-medium text-foreground">跨市场数据质量</h3>
-        <p className="mt-1 text-[10px] leading-4 text-secondary">先核对各市场实际发布范围和共同日样本，再解释归一走势；最新日不同的来源不会被前值填充。</p>
+        <details aria-label="口径" className="mt-1 text-[10px] leading-4 text-secondary">
+          <summary className="cursor-pointer select-none">口径</summary>
+          <p className="mt-0.5">先核对各市场实际发布范围和共同日样本，再解释归一走势；最新日不同的来源不会被前值填充。</p>
+        </details>
       </div>
       <div className="grid gap-2 md:grid-cols-3">
         {available.map(market => {

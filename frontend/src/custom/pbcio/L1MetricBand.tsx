@@ -93,7 +93,12 @@ export function MetricCard(metric: L1Metric) {
         {showArrow ? (positive ? '▲ ' : '▼ ') : ''}{main}
       </div>
       {live && metric.note ? <div className="mt-0.5 text-[10px] leading-4 text-muted">{metric.note}</div> : null}
-      {metric.source ? <div className="mt-0.5 text-[10px] leading-4 text-muted">{metric.source}</div> : null}
+      {metric.source ? (
+        <details aria-label="口径" className="mt-0.5 text-[10px] leading-4 text-muted">
+          <summary className="cursor-pointer select-none">口径</summary>
+          <div className="mt-0.5">{metric.source}</div>
+        </details>
+      ) : null}
     </article>
   )
 }
@@ -177,7 +182,7 @@ export function indexSourceFootnote(data: IndexAnalysis): L1MetricFootnote | nul
   if (bondId && !ids.includes(bondId)) ids.push(bondId)
   if (!ids.length) return null
   return {
-    text: `来源：${ids.map(id => SOURCE_LABELS[id] ?? id).join(' · ')}`,
+    text: `来源：${ids.map(id => SOURCE_LABELS[id] ?? id).join('、')}`,
     fixture: ids.includes('fixture'),
   }
 }
@@ -198,7 +203,7 @@ function valuationMetric(data: IndexAnalysis): L1Metric | null {
         history?.source ? `源 ${history.source}` : '',
         history?.samples != null ? `样本 ${history.samples}` : '',
         history?.valuation_field ? `字段 ${history.valuation_field}` : '',
-      ].filter(Boolean).join(' · ') || null,
+      ].filter(Boolean).join('，') || null,
     }
   }
   if (erpPercentile !== null) {
@@ -208,7 +213,7 @@ function valuationMetric(data: IndexAnalysis): L1Metric | null {
       value: erpPercentile,
       unit: '%',
       asOf: data.erp.latest_date ?? null,
-      note: `股债收益差历史分位 · 样本 ${data.erp.samples ?? '—'} · Z ${signed(data.erp.zscore, 2)}σ`,
+      note: `股债收益差历史分位，样本 ${data.erp.samples ?? '—'}，Z ${signed(data.erp.zscore, 2)}σ`,
     }
   }
   return null
@@ -239,7 +244,7 @@ function positionMetric(data: IndexAnalysis): L1Metric | null {
     label: '股债收益差位置',
     value: `偏离 ${z > 0 ? '+' : ''}${z.toFixed(1)}σ`,
     asOf: erp.latest_date ?? last.date,
-    note: `来源 index_valuation(PE) · yield_curve ${erp.bond_source || '—'} · 观察日 ${last.date}`,
+    note: `来源 index_valuation(PE)，yield_curve ${erp.bond_source || '—'}，观察日 ${last.date}`,
   }
 }
 
@@ -254,7 +259,7 @@ function trendMetric(data: IndexAnalysis): L1Metric | null {
     unit: '%',
     arrow: true,
     asOf: metrics.as_of ?? null,
-    note: `60日动量 ${signed(metrics.momentum_60d)}% · RSI14 ${typeof metrics.rsi_14 === 'number' ? metrics.rsi_14.toFixed(1) : '—'}`,
+    note: `60日动量 ${signed(metrics.momentum_60d)}%，RSI14 ${typeof metrics.rsi_14 === 'number' ? metrics.rsi_14.toFixed(1) : '—'}`,
   }
 }
 
@@ -280,7 +285,7 @@ function riskMetric(data: IndexAnalysis): L1Metric | null {
     note: [
       metrics?.available && typeof metrics.volatility_20d === 'number' ? `20日年化波动 ${metrics.volatility_20d.toFixed(2)}%` : '',
       underwater,
-    ].filter(Boolean).join(' · ') || null,
+    ].filter(Boolean).join('，') || null,
   }
 }
 

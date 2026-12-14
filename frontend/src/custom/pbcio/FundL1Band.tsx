@@ -106,7 +106,7 @@ export function fundL1Metrics(rows: ResearchRow[]): L1Metric[] {
   if (change !== null && Number.isFinite(change)) {
     const momentum = points.length >= 21 ? (latest.value / points[points.length - 21].value - 1) * 100 : null
     const momentumText = momentum !== null && Number.isFinite(momentum)
-      ? `20日动量 ${momentum > 0 ? '+' : ''}${momentum.toFixed(1)}% · `
+      ? `20日动量 ${momentum > 0 ? '+' : ''}${momentum.toFixed(1)}%，`
       : ''
     metrics.push({
       element: 'trend',
@@ -129,7 +129,7 @@ export function fundL1Metrics(rows: ResearchRow[]): L1Metric[] {
     const parts = [
       vol !== null ? `20日年化波动 ${vol.toFixed(1)}%` : '',
       `距峰值 ${fromPeak > 0 ? '+' : ''}${fromPeak.toFixed(1)}%`,
-    ].filter(Boolean).join(' · ')
+    ].filter(Boolean).join('，')
     metrics.push({
       element: 'risk',
       label: '风险',
@@ -138,7 +138,7 @@ export function fundL1Metrics(rows: ResearchRow[]): L1Metric[] {
       arrow: drawdown.ratio < 0,
       asOf: latest.date,
       note: parts,
-      source: `峰值 ${drawdown.peakDate} → 谷值 ${drawdown.valleyDate} · fund_nav`,
+      source: `峰值 ${drawdown.peakDate} → 谷值 ${drawdown.valleyDate}，fund_nav`,
     })
   }
   return metrics
@@ -205,17 +205,17 @@ export function FundPerspectiveStrip({ kind, typeLabel = '', cr10, spread }: Fun
   if (kind === 'equity' && cr10 && cr10.periodEnd) {
     return (
       <section aria-label="分型与对象观察" className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs text-secondary">
-        <span className="rounded-full bg-elevated px-2 py-0.5 text-[11px]">分型观察 · {type}</span>
-        <span className="rounded-full border border-border px-2 py-0.5">CR10 集中度 <b className="text-foreground">{cr10.value.toFixed(1)}%</b> 十大股票口径 · 非完整组合</span>
-        <span className="text-[10px] text-muted">fund_holdings · 报告期 {cr10.periodEnd}</span>
+        <span className="rounded-full bg-elevated px-2 py-0.5 text-[11px]">分型观察：{type}</span>
+        <span className="rounded-full border border-border px-2 py-0.5">CR10 集中度 <b className="text-foreground">{cr10.value.toFixed(1)}%</b> 十大股票口径，非完整组合</span>
+        <span className="text-[10px] text-muted">fund_holdings，报告期 {cr10.periodEnd}</span>
       </section>
     )
   }
   if (kind === 'bond' && spread) {
     return (
       <section aria-label="分型与对象观察" className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs text-secondary">
-        <span className="rounded-full bg-elevated px-2 py-0.5 text-[11px]">分型观察 · {type}</span>
-        <span>环境参考 10Y-1Y 利差 <b className="text-foreground">{Math.round(spread.value)}bp</b> yield_curve · 非本基金久期</span>
+        <span className="rounded-full bg-elevated px-2 py-0.5 text-[11px]">分型观察：{type}</span>
+        <span>环境参考 10Y-1Y 利差 <b className="text-foreground">{Math.round(spread.value)}bp</b> yield_curve，非本基金久期</span>
       </section>
     )
   }

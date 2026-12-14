@@ -147,8 +147,8 @@ export function bondL1Metrics({
       value: spreadStats.lastBp,
       unit: 'bp 个券参考利差',
       asOf: spreadStats.date,
-      note: `区间 ${spreadStats.percentile}% 分位 · 基准 ${benchmarkLabel}`,
-      source: `bond-spread rows.value · 观察日 ${spreadStats.date} · 分位前端计算`,
+      note: `区间 ${spreadStats.percentile}% 分位，基准 ${benchmarkLabel}`,
+      source: `bond-spread rows.value，观察日 ${spreadStats.date}，分位前端计算`,
     })
   }
   const yieldStats = bondYieldStats(valuations, valuationSummary)
@@ -159,8 +159,8 @@ export function bondL1Metrics({
       value: yieldStats.positionBp,
       unit: 'bp 距区间高点',
       asOf: yieldStats.last.date,
-      note: `区间 ${yieldStats.min.toFixed(2)}% – ${yieldStats.max.toFixed(2)}% · 最新 ${yieldStats.last.value.toFixed(2)}%`,
-      source: `bond_valuation rows · 估值口径 · 观察日 ${yieldStats.last.date}`,
+      note: `区间 ${yieldStats.min.toFixed(2)}% – ${yieldStats.max.toFixed(2)}%，最新 ${yieldStats.last.value.toFixed(2)}%`,
+      source: `bond_valuation rows，估值口径，观察日 ${yieldStats.last.date}`,
     })
   }
   if (yieldStats && yieldStats.trendBp !== null) {
@@ -172,8 +172,8 @@ export function bondL1Metrics({
       asOf: yieldStats.last.date,
       arrow: true,
       invertColor: true,
-      note: `区间 ${signedInt(yieldStats.windowBp)}bp · 收益率下行＝债券价格上涨`,
-      source: `bond_valuation rows · WindowSummary · 观察日 ${yieldStats.last.date}`,
+      note: `区间 ${signedInt(yieldStats.windowBp)}bp，收益率下行＝债券价格上涨`,
+      source: `bond_valuation rows，WindowSummary，观察日 ${yieldStats.last.date}`,
     })
   }
   if (yieldStats && yieldStats.volBp !== null) {
@@ -183,8 +183,8 @@ export function bondL1Metrics({
       value: yieldStats.volBp,
       unit: 'bp 年化波动',
       asOf: yieldStats.last.date,
-      note: '区间日变化年化 · 估值口径',
-      source: `bond_valuation rows · 前端计算 std(Δy)×√252 · 观察日 ${yieldStats.last.date}`,
+      note: '区间日变化年化（估值口径）',
+      source: `bond_valuation rows，前端计算 std(Δy)×√252，观察日 ${yieldStats.last.date}`,
     })
   }
   return metrics
@@ -256,7 +256,7 @@ export interface BondSpreadChip {
 }
 
 /**
- * 视角条 chip：rows（pbcioSpread）→ {label} {round(valueBp)}bp {detail} · pbcioSpread。
+ * 视角条 chip：rows（pbcioSpread）→ {label} {round(valueBp)}bp {detail}（pbcioSpread）。
  * detailKind='credit' 时按窗口首末差给 走阔/收窄/走平，否则用固定 detail。
  */
 export function spreadChip(
@@ -297,7 +297,7 @@ export function BondPerspectiveStrip({
           <b className="text-foreground">
             {chip.label} {Math.round(chip.valueBp)}bp
           </b>{' '}
-          {chip.detail} · pbcioSpread
+          {chip.detail}（pbcioSpread）
         </span>
       ))}
       {asOf ? <span className="text-[10px] text-muted">最新共同观察日 {asOf}</span> : null}

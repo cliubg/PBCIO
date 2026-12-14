@@ -77,7 +77,7 @@ it('四卡齐全：4 个 article 固定顺序，位置卡显示「偏离 +X.Xσ�
   expect(host.textContent).toContain('25.00%')
   expect(host.textContent).toContain('▲ 1.50%')
   expect(host.textContent).toContain('▼ -45.60%')
-  expect(host.textContent).toContain('来源 index_valuation(PE) · yield_curve 国债曲线')
+  expect(host.textContent).toContain('来源 index_valuation(PE)，yield_curve 国债曲线')
 })
 
 it('na 整卡隐藏：估值双源不可用 → 不产出估值条目，band 渲染 3 卡且无任何降级文案', async () => {
@@ -169,7 +169,7 @@ it('indexL1Metrics 纯单测：正常四卡 / 指标不可用隐藏趋势风险 
 
 it('来源行由 data.inputs 拼装来源标签，含 fixture 时挂「示例数据」徽章', async () => {
   const footnote = indexSourceFootnote(baseData())
-  expect(footnote?.text).toBe('来源：中证指数 PE · 中债国债收益率')
+  expect(footnote?.text).toBe('来源：中证指数 PE、中债国债收益率')
   expect(footnote?.fixture).toBe(false)
   const fixtureFootnote = indexSourceFootnote(baseData({
     inputs: {

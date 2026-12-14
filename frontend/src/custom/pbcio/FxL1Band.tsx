@@ -87,7 +87,7 @@ export function fxL1Metrics(rows: ResearchRow[], summary?: ResearchRow, context:
     unit: '% 窗口分位',
     asOf,
     source,
-    note: `${windowText} · 最新值秩次 ${pctLe.toFixed(1)}% · 序列自身分位`,
+    note: `${windowText}，最新值秩次 ${pctLe.toFixed(1)}%，序列自身分位`,
   })
 
   // 位置：(last−min)/(max−min)，区间无波动时 na 整卡隐藏。
@@ -102,7 +102,7 @@ export function fxL1Metrics(rows: ResearchRow[], summary?: ResearchRow, context:
     asOf,
     source,
     note: span > 0
-      ? `距区间低点 ${signedPercent(((last - min) / min) * 100)} · 距高点 ${signedPercent(((last - max) / max) * 100)} · 区间 ${min.toFixed(4)}–${max.toFixed(4)}`
+      ? `距区间低点 ${signedPercent(((last - min) / min) * 100)}，距高点 ${signedPercent(((last - max) / max) * 100)}，区间 ${min.toFixed(4)}–${max.toFixed(4)}`
       : null,
   })
 
@@ -123,7 +123,7 @@ export function fxL1Metrics(rows: ResearchRow[], summary?: ResearchRow, context:
     arrow: true,
     asOf,
     source,
-    note: `最新 ${last.toFixed(4)} · 首个有效 ${first.toFixed(4)} · 相对首个有效观测（同所选区间变化）`,
+    note: `最新 ${last.toFixed(4)}，首个有效 ${first.toFixed(4)}，相对首个有效观测（同所选区间变化）`,
   })
 
   // 风险：summary 最大回撤（缺失回退 rows 实算）+ 日频年化波动 + 修复状态，note 给峰→谷。
@@ -158,7 +158,7 @@ export function fxL1Metrics(rows: ResearchRow[], summary?: ResearchRow, context:
     arrow: drawdown < 0,
     asOf,
     source,
-    note: parts.length ? parts.join(' · ') : null,
+    note: parts.length ? parts.join('，') : null,
   })
   return metrics
 }

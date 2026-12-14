@@ -243,7 +243,7 @@ export function Assets() {
         ? '来源读取中'
         : '来源未返回'
       : displayValue(observationSource)
-  const provenance = <div className="space-y-2 text-xs leading-6 text-secondary"><p>来源 {displaySourceLabel} · 实际观察日 {displayValue(latestObservation?.date)}{latestObservation?.frequency ? ' · ' + (({ daily: '日频', weekly: '周频', monthly: '月频' } as Record<string, string>)[String(latestObservation.frequency)] || String(latestObservation.frequency)) : ''}</p>{Boolean(latestObservation?.definition ?? latestObservation?.name) && <p>口径 {displayValue(latestObservation?.definition ?? latestObservation?.name)}</p>}{kind === 'bonds' && !tenor.length && <p>所选期限尚无已发布历史</p>}{issues.map(issue => <Notice key={String(issue.id || issue.symbol)} error={String(issue.message || '该来源存在已登记数据问题，请查看数据源管理。')} />)}</div>
+  const provenance = <div className="space-y-2 text-xs leading-6 text-secondary"><p>来源 {displaySourceLabel}，实际观察日 {displayValue(latestObservation?.date)}{latestObservation?.frequency ? '，' + (({ daily: '日频', weekly: '周频', monthly: '月频' } as Record<string, string>)[String(latestObservation.frequency)] || String(latestObservation.frequency)) : ''}</p>{Boolean(latestObservation?.definition ?? latestObservation?.name) && <details aria-label="口径"><summary className="cursor-pointer select-none">口径</summary><p className="mt-0.5">口径 {displayValue(latestObservation?.definition ?? latestObservation?.name)}</p></details>}{kind === 'bonds' && !tenor.length && <p>所选期限尚无已发布历史</p>}{issues.map(issue => <Notice key={String(issue.id || issue.symbol)} error={String(issue.message || '该来源存在已登记数据问题，请查看数据源管理。')} />)}</div>
   const liveResearchContext = useResearchContext()
   const expectedContextSymbol = tab === 'spread' ? credit : tab === 'bond' ? params.get('bond') || '' : symbol
   const contextReady = liveResearchContext?.route === location.pathname
@@ -472,7 +472,7 @@ export function Assets() {
               ) : <>
                 <Notice error={spread.error} loading={spread.isLoading} empty={!spread.isLoading && !(spread.data?.rows.length) ? spread.data?.reason || '当前曲线、基准和期限尚无共同的已发布数据。' : undefined} />
                 <WindowSummary summary={spread.data?.summary} unit="bp" />
-                {spreadLatest && <p className="text-xs text-secondary">最新共同观察日 {displayValue(spreadLatest.date)} · 来源 {displayValue(spreadLatest.source)} · 编制方 {displayValue(spreadLatest.curve_provider)} · 数据版本 {spread.data?.generation ?? '—'}</p>}
+                {spreadLatest && <p className="text-xs text-secondary">最新共同观察日 {displayValue(spreadLatest.date)}，来源 {displayValue(spreadLatest.source)}，编制方 {displayValue(spreadLatest.curve_provider)}，数据版本 {spread.data?.generation ?? '—'}</p>}
               </>}
             </section>
             <section aria-label="主图与证据" className="space-y-3 rounded-lg border border-border p-3">
@@ -488,7 +488,7 @@ export function Assets() {
               sourceLabel={currentSource?.display_name || displayValue(spreadLatest?.source)}
               latestDate={String(spreadLatest?.date || '')}
               frequency={formatFrequency(spreadLatest?.frequency)}
-              definition={`${creditLabel} 对 ${benchmarkLabel}，${term} 年 · 共同观察日`}
+              definition={`${creditLabel} 对 ${benchmarkLabel}，${term} 年，共同观察日`}
               generation={spread.data?.generation}
               issues={currentSource?.issues?.filter(issue => issue.status === 'open' && (!issue.symbol || issue.symbol === credit)) || []}
               errors={spreadErrors}
@@ -505,11 +505,11 @@ export function Assets() {
               <h2 className="font-medium">当前结论</h2>
               <Notice error={observations.error ?? tenorHistory.error} loading={observations.isLoading || tenorHistory.isLoading} empty={!observations.isLoading && !tenor.length ? tenorHistory.data?.reason || observations.data?.reason || '所选期限尚无已发布历史。' : undefined} />
               <WindowSummary summary={tenorHistory.data?.summary} rate unit="%" />
-              {latestObservation && <p className="text-xs text-secondary">最新有效观察日 {displayValue(latestObservation.date)} · 来源 {sourceLabel} · 数据版本 {tenorHistory.data?.generation ?? observations.data?.generation ?? '—'}</p>}
+              {latestObservation && <p className="text-xs text-secondary">最新有效观察日 {displayValue(latestObservation.date)}，来源 {sourceLabel}，数据版本 {tenorHistory.data?.generation ?? observations.data?.generation ?? '—'}</p>}
             </section>
             <section aria-label="主图与证据" className="space-y-3 rounded-lg border border-border p-3">
               <h2 className="font-medium">主图与证据</h2>
-              {curveDate && <section className="rounded-lg border border-border p-3"><h2 className="text-sm font-medium">{curveDate} · 期限曲线</h2><YieldCurveChart rows={chosen.filter(row => row.term_years !== 0)} onSelect={value => update({ term: String(value) })} /></section>}
+              {curveDate && <section className="rounded-lg border border-border p-3"><h2 className="text-sm font-medium">{curveDate}：期限曲线</h2><YieldCurveChart rows={chosen.filter(row => row.term_years !== 0)} onSelect={value => update({ term: String(value) })} /></section>}
               <LineChart rows={seriesRows} scope={symbol + term} unit={unit} />
               {!!chosen.length && <Records rows={chosen.map(row => ({
                 ...row, term_label: row.term_years === 0 && row.tenor === '0d' ? '0 日（曲线起点）' : formatCurveTerm(Number(row.term_years)),
@@ -567,12 +567,15 @@ export function Assets() {
             <>
               <WindowSummary summary={fxSummary} unit={fxUnit} />
               <Metrics items={[
-                { label: pageDirectionLabel, value: pageDirection },
                 { label: '单位', value: fxUnit || '未返回' },
                 { label: '频率', value: fxFrequencyLabel },
                 { label: '最新观察日', value: fxLatestDate || '—' },
                 { label: '来源', value: fxSourceLabel },
               ]} />
+              <details aria-label="口径" className="text-xs text-secondary">
+                <summary className="cursor-pointer select-none">{pageDirectionLabel}</summary>
+                <p className="mt-0.5">{pageDirection}</p>
+              </details>
             </>
           )}
           {!observations.isLoading && !observations.error && !all.length && (
@@ -582,7 +585,7 @@ export function Assets() {
             </div>
           )}
         </section>
-        <section aria-label="共同日期比较" className="space-y-3"><Button onClick={() => setCompareSymbols(previous => previous.includes(symbol) ? previous.filter(value => value !== symbol) : [...previous.slice(-6), symbol])}>{compareSymbols.includes(symbol) ? '移出比较' : '加入比较'}</Button><span className="ml-3 text-xs text-secondary">{compareSymbols.join(' · ')}</span><Button disabled={compareSymbols.length < 2 || comparison.isPending} onClick={() => comparison.mutate({ symbols: [...compareSymbols], start, end, generation: observations.data?.generation })}>比较共同观察区间</Button><Notice loading={comparison.isPending} error={comparison.error} empty={comparisonStale ? '比较结果已过期，区间或数据版本已变化，请重新比较。' : comparison.data?.reason} />{comparisonUsable && <ComparisonChart series={comparison.data?.series ?? []} scope={kind + '-comparison'} />}<p className="text-xs text-secondary">{kind === 'fx' ? '比较保留各指标原始方向和原币，仅使用共同有效观测日，不填补周频、月频空档。' : '比较保留各指标原始单位和报价身份，仅使用共同有效观察日，不填补空档，不做单位换算后的高低比较。'}</p></section>
+        <section aria-label="共同日期比较" className="space-y-3"><Button onClick={() => setCompareSymbols(previous => previous.includes(symbol) ? previous.filter(value => value !== symbol) : [...previous.slice(-6), symbol])}>{compareSymbols.includes(symbol) ? '移出比较' : '加入比较'}</Button><span className="ml-3 text-xs text-secondary">{compareSymbols.join('、')}</span><Button disabled={compareSymbols.length < 2 || comparison.isPending} onClick={() => comparison.mutate({ symbols: [...compareSymbols], start, end, generation: observations.data?.generation })}>比较共同观察区间</Button><Notice loading={comparison.isPending} error={comparison.error} empty={comparisonStale ? '比较结果已过期，区间或数据版本已变化，请重新比较。' : comparison.data?.reason} />{comparisonUsable && <ComparisonChart series={comparison.data?.series ?? []} scope={kind + '-comparison'} />}<details aria-label="口径" className="text-xs text-secondary"><summary className="cursor-pointer select-none">比较口径</summary><p className="mt-0.5">{kind === 'fx' ? '比较保留各指标原始方向和原币，仅使用共同有效观测日，不填补周频、月频空档。' : '比较保留各指标原始单位和报价身份，仅使用共同有效观察日，不填补空档，不做单位换算后的高低比较。'}</p></details></section>
         <WindowSummary summary={observations.data?.summary} />
         <LineChart rows={all} scope={symbol} unit={String(all.at(-1)?.unit ?? '')} />
         <Records rows={all.slice(-30).reverse().map(row => ({ ...row, publisher: row.publication_source === 'Federal Reserve Board H.10' ? '美联储 H.10' : row.source === 'eia' ? '美国能源信息署' : row.source === 'fred' ? 'FRED' : row.source }))}
@@ -750,7 +753,7 @@ function BondSearch({ start, end, term, sources, sourceStatusLoading = false, so
         datasetLabel="债券目录"
         sourceLabel="债券目录"
         frequency="未返回"
-        definition={`目录查询 · ${q ? `检索词 ${q}` : '全部已发布债券档案'}`}
+        definition={`目录查询（${q ? `检索词 ${q}` : '全部已发布债券档案'}）`}
         errors={[
           { title: '债券目录', error: bonds.error, retry: () => { void bonds.refetch() } },
           { title: '来源状态', error: sourceStatusError, retry: retrySourceStatus },
@@ -841,7 +844,7 @@ function BondSearch({ start, end, term, sources, sourceStatusLoading = false, so
         <Notice error={spread.error} loading={spread.isFetching && !result} empty={result?.reason} />
         {result && latest && <>
           <WindowSummary summary={result.summary} unit="bp" />
-          <p className="text-xs text-secondary">编制方 {displayValue(latest.curve_provider)} · 估值来源 {sourceName(latest.source)} · 基准来源 {sourceName(latest.benchmark_source)}</p>
+          <p className="text-xs text-secondary">编制方 {displayValue(latest.curve_provider)}，估值来源 {sourceName(latest.source)}，基准来源 {sourceName(latest.benchmark_source)}</p>
           <LineChart rows={result?.rows ?? []} scope={selected + benchmark} unit="利差（bp）" />
           <details className="rounded-lg border border-border p-3">
             <summary className="cursor-pointer text-sm font-medium">逐日利差与期限依据</summary>
@@ -866,7 +869,7 @@ function BondSearch({ start, end, term, sources, sourceStatusLoading = false, so
       sourceLabel={bondSourceLabel}
       latestDate={String(newestValuation?.date || '')}
       frequency={formatFrequency(newestValuation?.frequency)}
-      definition={`${profile?.type ?? newestValuation?.valuation_kind ?? '个券观测'}${newestValuation?.valuation_kind ? ` · ${newestValuation.valuation_kind === 'transaction' ? '成交观测' : '估值观测'}` : ''}`}
+      definition={`${profile?.type ?? newestValuation?.valuation_kind ?? '个券观测'}${newestValuation?.valuation_kind ? `（${newestValuation.valuation_kind === 'transaction' ? '成交观测' : '估值观测'}）` : ''}`}
       generation={details.data?.generation ?? result?.generation}
       issues={bondIssues}
       gaps={result?.gaps ?? []}

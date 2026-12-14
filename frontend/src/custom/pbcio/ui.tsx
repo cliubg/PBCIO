@@ -410,7 +410,7 @@ export function WindowSummary({ summary, unit = '', rate = false }: { summary?: 
     { label: '最近有效值', value: <>{formatNumber(last, rate || (last !== null && last < 10) ? 4 : 2)} <span className="text-sm font-normal">{rate ? '%' : unit}</span></>, note: String(summary.end_date || '') },
     { label: '所选区间变化', value: <>{signedNumber(hasRatio ? ratio : delta)} <span className="text-sm font-normal">{hasRatio ? '%' : rate ? 'bp' : unit}</span></>, note: summary.comparable === false ? String(summary.reason || '') : '相对首个有效观测，按原指标口径' },
     { label: '有效观察', value: <>{displayValue(summary.count)} <span className="text-sm font-normal">个</span></>, note: <>{String(summary.start_date || '')} 至 {String(summary.end_date || '')}</> },
-  ]} />{typeof summary.minimum === 'number' && <p className="text-xs text-secondary">区间最低 {formatNumber(summary.minimum * scale, rate ? 4 : 2)}，最高 {formatNumber(Number(summary.maximum) * scale, rate ? 4 : 2)} {rate ? '%' : unit}；仅使用实际有效观察，不填补未发布日期。</p>}</div>
+  ]} />{typeof summary.minimum === 'number' && <div className="text-xs text-secondary"><p>区间最低 {formatNumber(summary.minimum * scale, rate ? 4 : 2)}，最高 {formatNumber(Number(summary.maximum) * scale, rate ? 4 : 2)} {rate ? '%' : unit}</p><details aria-label="口径" className="mt-0.5"><summary className="cursor-pointer">口径</summary><p className="mt-1">仅使用实际有效观察，不填补未发布日期。</p></details></div>}</div>
 }
 
 export function LineChart({ rows, field = 'value', scope, unit }: {

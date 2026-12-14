@@ -51,26 +51,26 @@ it('结构：四卡按序产出，数值、单位、note 与稿面口径一致',
   const valuation = metrics[0]
   expect(valuation.value).toBe('40')
   expect(valuation.unit).toBe('% 窗口分位')
-  expect(valuation.note).toBe('近 1 年 5 观察 · 最新值秩次 40.0% · 序列自身分位')
+  expect(valuation.note).toBe('近 1 年 5 观察，最新值秩次 40.0%，序列自身分位')
   expect(valuation.asOf).toBe('2026-12-11')
   expect(valuation.source).toBe('中国货币网 CFETS')
 
   const position = metrics[1]
   expect(position.value).toBe('1')
   expect(position.unit).toBe('% 区间位置')
-  expect(position.note).toBe('距区间低点 +0.1% · 距高点 -5.1% · 区间 6.7050–7.0686')
+  expect(position.note).toBe('距区间低点 +0.1%，距高点 -5.1%，区间 6.7050–7.0686')
 
   const trend = metrics[2]
   expect(trend.value).toBeCloseTo(-5.090117, 5)
   expect(trend.unit).toBe('% 区间变化')
   expect(trend.arrow).toBe(true)
-  expect(trend.note).toBe('最新 6.7088 · 首个有效 7.0686 · 相对首个有效观测（同所选区间变化）')
+  expect(trend.note).toBe('最新 6.7088，首个有效 7.0686，相对首个有效观测（同所选区间变化）')
 
   const risk = metrics[3]
   expect(risk.value).toBeCloseTo(-5.143876, 5)
   expect(risk.unit).toBe('% 最大回撤')
   expect(risk.arrow).toBe(true)
-  expect(risk.note).toMatch(/年化波动 \d+\.\d%（√252） · 未修复 · 峰 7\.0686 → 谷 6\.7050/)
+  expect(risk.note).toMatch(/年化波动 \d+\.\d%（√252），未修复，峰 7\.0686 → 谷 6\.7050/)
 })
 
 it('分位：估值=最新值秩次取整，位置=(last−min)/(max−min) 取整', () => {
