@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useRef } from 'react'
 import { createBrowserRouter, Navigate, useSearchParams } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { useSettings } from './lib/useSharedQueries'
@@ -68,13 +68,19 @@ function MiningRedirect() {
 // 首次使用守卫 —— 未完成向导则重定向到 /onboarding
 // 只挂在根路由上;/onboarding 本身不被守卫,避免循环重定向。
 // settings 由 Layout 预取,守卫判定不产生额外请求。
-function OnboardingGuard({ children }: { children: React.ReactNode }) {
+export function OnboardingGuard({ children }: { children: React.ReactNode }) {
   const settings = useSettings()
+
+  // task-91: settings 首次失败后, 放行的 Layout 重新挂载会经 refetchOnMount 重启查询,
+  // isLoading 再次为真 → 门重新关上 → Layout 再卸载 → 再重挂…整站永久停在「加载中…」。
+  // 首次出错即永久放行(本挂载期内), 与下方「出错不拦截」的既有意图一致。
+  const failedRef = useRef(false)
+  if (settings.isError) failedRef.current = true
 
   // 仅首次加载(本地无缓存)时显示占位。
   // 后台重取 (isFetching) 时本地已有上一份缓存可用, 直接放行, 避免切页时整屏 logo 闪烁。
   // 防误重定向已由 Onboarding/AI 等处 invalidate 前的 setQueryData 同步缓存兜底。
-  if (settings.isLoading) {
+  if (settings.isLoading && !failedRef.current) {
     return (
       <div className="min-h-full bg-base grid place-items-center">
         <div className="flex flex-col items-center gap-3 text-muted">
