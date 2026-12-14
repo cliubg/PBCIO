@@ -282,14 +282,13 @@ it('task-74: 双模式 Tab——默认多资产 v1，切单资产显示参数空
   expect(tabs[1].getAttribute('aria-selected')).toBe('true')
   expect(host.textContent).toContain('优化配置')
   expect(host.textContent).not.toContain('参数空间配置')
-  expect(host.textContent).toContain('禁止混用')
-  expect(host.textContent).toContain('v1 四段沿用')
+  expect(host.textContent).toContain('两种模式使用各自独立的数据，结果不通用。')
 
   await act(async () => buttonByText('单资产参数优化').click())
   await until(() => (host.textContent || '').includes('参数空间配置'), '单资产 Tab 壳')
   expect(host.querySelector('[aria-label="参数空间配置"]')).not.toBeNull()
-  expect(host.textContent).toContain('POST /api/custom/pbcio/single/optimize')
-  expect(host.textContent).toContain('S1 已上线 #77')
+  expect(host.textContent).toContain('单标的（禁逗号）')
+  expect(host.textContent).toContain('参数组合同步运行最多 500 组')
   expect(host.textContent).not.toContain('在建')
   expect(host.textContent).not.toContain('未上线')
   expect(host.querySelector('[aria-label="结果排名"]')).toBeNull()
@@ -316,9 +315,8 @@ it('task-79: ③散点层——请求中不渲染，响应后组合云与单资�
   // asset_stats 仅 513100.SH 带收益/波动 → 1 个单资产点；000300.SH 无收益字段被过滤
   expect(host.querySelectorAll('svg [data-layer="asset"]')).toHaveLength(1)
   expect(host.querySelector('svg title')!.textContent).toContain('513100.SH')
-  expect(host.textContent).toContain('③ 散点层 · P3a')
-  expect(host.textContent).toContain('组合云=Dirichlet 采样降采样')
-  expect(host.textContent).toContain('单资产点=asset_stats 补收益/波动')
+  expect(host.textContent).toContain('背景散点为随机组合分布')
+  expect(host.textContent).toContain('方块为单个标的')
 })
 
 it('task-79: ③散点层字段级空态——云/收益字段缺失时层不渲染，前沿照常', async () => {
@@ -335,7 +333,7 @@ it('task-79: ③散点层字段级空态——云/收益字段缺失时层不渲
   expect(host.querySelector('svg [data-layer="cloud"]')).toBeNull()
   expect(host.querySelector('svg [data-layer="asset"]')).toBeNull()
   expect(host.querySelector('svg polyline')).not.toBeNull()
-  expect(host.textContent).toContain('组合云=Dirichlet 采样降采样')
+  expect(host.textContent).toContain('背景散点为随机组合分布')
 })
 
 it('task-79: ⑤情景——预设 3 条随结果自动拉取，三行表与 prov 真值渲染', async () => {
@@ -371,9 +369,8 @@ it('task-79: ⑤情景——预设 3 条随结果自动拉取，三行表与 pro
   // Δ 正红负绿（A 股语义）
   expect(rows[0].querySelector('td:last-child')!.className).toContain('text-bull')
   expect(rows[2].querySelector('td:last-child')!.className).toContain('text-bear')
-  expect(section.textContent).toContain('被测组合=selected')
-  expect(section.textContent).toContain('POST /portfolio/scenario')
-  expect(section.textContent).toContain('等权基准=同窗口等权')
+  expect(section.textContent).toContain('被测组合为你选定的权重')
+  expect(section.textContent).toContain('对照为同窗口等权组合')
 })
 
 it('task-79: ⑤情景请求中——loading 态且不渲染表', async () => {
@@ -451,4 +448,24 @@ it('task-88: ⑤情景跳过行——渲染「已跳过+原因」（含数据截
   // 跳过行不渲染指标占位
   expect(rows[1].textContent).not.toContain('%')
   expect(rows[2].textContent).toContain('单日一次性冲击')
+})
+
+it('批次7 文案清场：开发文档原句与接口路径不进界面，错误提示含合法取值与改法', async () => {
+  vi.mocked(api.pbcioPortfolioOptimize).mockRejectedValue(new Error('422 标的数少于 2 个'))
+  await renderPool()
+  await clickSymbol('000300.SH')
+  await clickSymbol('513100.SH')
+  await act(async () => buttonByText('运行优化').click())
+  await until(() => (host.querySelector('[role="alert"]')?.textContent || '').includes('组合优化请求未通过校验'), '422 error 行')
+  const text = host.textContent ?? ''
+  expect(text).not.toContain('ux-opt-v2-spec')
+  expect(text).not.toContain('POST /api')
+  expect(text).not.toContain('P3a')
+  expect(text).not.toContain('P3b')
+  expect(text).not.toContain('零示例')
+  expect(text).not.toContain('禁止混用')
+  expect(text).not.toContain('已上线')
+  const alert = host.querySelector('[role="alert"]')
+  expect(alert?.textContent).toContain('标的选 2–50 个且不重复')
+  expect(alert?.textContent).toContain('出错字段见下方技术详情')
 })
