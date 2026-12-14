@@ -604,6 +604,30 @@ def test_api_schema_submission_reports_errors_and_missing_service(make_manager, 
     )
 
 
+def test_price_views_degrades_with_archive_and_still_503s_when_both_missing(make_manager):
+    """task-92: 执行服务未装配时只读的价目视图走 archive 降级 (与 list 口径一致), 不再 503。"""
+    manager = make_manager()
+    app = FastAPI()
+    app.include_router(router)
+    app.state.engine_job_manager = manager
+    client = TestClient(app)
+    root = "/api/engine-jobs"
+    healthy = client.get(root + "/price-views")
+    assert healthy.status_code == 200, healthy.text
+
+    # 降级态: manager 缺失 + 只读归档仍在 (main.py 启动失败回退同款) → 目录读取应可用
+    app.state.engine_job_manager = None
+    app.state.engine_job_archive = JobStore(manager.store.data_dir)
+    assert client.get(root).status_code == 200
+    degraded = client.get(root + "/price-views")
+    assert degraded.status_code == 200, degraded.text
+    assert degraded.json() == healthy.json()
+
+    # 双失败 (归档也无) → 维持 503 口径
+    app.state.engine_job_archive = None
+    assert client.get(root + "/price-views").status_code == 503
+
+
 def test_effective_memory_policy_is_frozen_on_submission(make_manager, monkeypatch):
     import app.services.engine_jobs.manager as module
 
