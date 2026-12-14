@@ -48,8 +48,7 @@ export function AsOfBadge({ date, label = '截至', today }: { date?: string | n
       ? { text: `滞后 ${days} 天`, cls: 'border-warning/30 bg-warning/10 text-warning' }
       : { text: '陈旧', cls: 'border-danger/30 bg-danger/10 text-danger' }
   return <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] leading-4 ${grade.cls}`}>
-    <time dateTime={date}>{label} {date}</time>
-    <span aria-hidden="true">·</span>
+    <time dateTime={date}>{label} {date}，</time>
     <span>{grade.text}</span>
   </span>
 }
@@ -332,7 +331,7 @@ function RecordValue({ value, field }: { value: unknown; field: string }) {
   if (field === 'day_change_pct' && typeof value === 'number' && Number.isFinite(value)) return <span className="pbcio-cell-compact">{value > 0 ? '+' : ''}{value.toFixed(2)}%</span>
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value) && /(Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value))) {
     const stamp = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date(value))
-    return <time className="pbcio-cell-compact" dateTime={value} title={value + ' · 显示北京时间'}>{stamp}</time>
+    return <time className="pbcio-cell-compact" dateTime={value} title={value + '（显示北京时间）'}>{stamp}</time>
   }
   if (typeof value === 'string' && /^[a-f\d]{20,}$/i.test(value)) return <code className="pbcio-cell-compact text-xs" title={value}>{value.slice(0, 8)}…{value.slice(-4)}</code>
   if (typeof value === 'number' || /^\d{4}-\d{2}-\d{2}$/.test(text) || /^(symbol|.*_symbol|.*_code|currency|unit|date)$/.test(field)) return <span className="pbcio-cell-compact">{text}</span>
@@ -348,7 +347,7 @@ export function PagedRecords({ title, rows, columns, onSelect, size = 12 }: { ti
   return <section className="min-w-0 space-y-3" aria-label={title}>
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-medium">{title}</h2><input className={inputClass} aria-label={'搜索' + title} placeholder="搜索名称、代码或状态" value={search} onChange={event => { setSearch(event.target.value); setPage(0) }} /></div>
     <Records rows={filtered.slice(current * size, (current + 1) * size)} columns={columns} onSelect={onSelect} />
-    <div className="flex flex-wrap items-center gap-3 text-xs text-secondary"><span>当前已加载 {rows.length} 项，符合筛选 {filtered.length} 项 · 第 {current + 1} 页</span><button type="button" aria-label={title + '上一页'} className={buttonClass} disabled={!current} onClick={() => setPage(current - 1)}>上一页</button><button type="button" aria-label={title + '下一页'} className={buttonClass} disabled={(current + 1) * size >= filtered.length} onClick={() => setPage(current + 1)}>下一页</button></div>
+    <div className="flex flex-wrap items-center gap-3 text-xs text-secondary"><span>当前已加载 {rows.length} 项，符合筛选 {filtered.length} 项，第 {current + 1} 页</span><button type="button" aria-label={title + '上一页'} className={buttonClass} disabled={!current} onClick={() => setPage(current - 1)}>上一页</button><button type="button" aria-label={title + '下一页'} className={buttonClass} disabled={(current + 1) * size >= filtered.length} onClick={() => setPage(current + 1)}>下一页</button></div>
   </section>
 }
 
@@ -383,7 +382,7 @@ export function CatalogLayout({ selected, catalog, children, onClear, focusDetai
 export function securityTypeLabel(row: ResearchRow): string {
   const typeNames: Record<string, string> = { stock: '股票', common: '普通股', adr: 'ADR', reit: 'REIT', unclassified: '类型待核' }
   const label = typeNames[String(row.type)] || String(row.type || '')
-  return row.issuer_type === 'reit' && row.type !== 'reit' ? label + ' · REIT' : label
+  return row.issuer_type === 'reit' && row.type !== 'reit' ? label + '（REIT）' : label
 }
 
 export function CatalogEntries({ rows, symbol, onSelect }: { rows: ResearchRow[]; symbol: string; onSelect: (row: ResearchRow) => void }) {
@@ -448,7 +447,7 @@ export function ComparisonChart({ series, scope }: { series: { symbol: string; p
   const colors = ['#3b82f6', '#e8973c', '#16a085', '#a855f7', '#db7093', '#6b8e23', '#64748b', '#bc8f8f']
   const plots: PlotSeries[] = series.map((item, index) => ({ id: item.symbol, type: 'Line', pane: 0, color: colors[index % colors.length], data: item.points.map(point => ({ time: point.date, value: point.value })) }))
   if (!series.length) return <Notice empty="暂无可比较数据 — 可调整日期区间，或在数据源同步后重试。" />
-  return <div className="min-w-0 space-y-2"><div className="flex flex-wrap gap-4 text-xs">{series.map((item, index) => <span key={item.symbol} style={{ color: colors[index % colors.length] }}>{item.symbol}{item.price_basis ? ' · ' + basisLabel(item.price_basis) : ''}{item.currency ? ' · ' + item.currency : ''}</span>)}<span className="text-secondary">共同首日为 100</span></div><FinancialPlot scope={scope} series={plots} height={320} paneHeights={[320]} visibleBars="all" /></div>
+  return <div className="min-w-0 space-y-2"><div className="flex flex-wrap gap-4 text-xs">{series.map((item, index) => <span key={item.symbol} style={{ color: colors[index % colors.length] }}>{item.symbol}{item.price_basis ? '，' + basisLabel(item.price_basis) : ''}{item.currency ? '，' + item.currency : ''}</span>)}<span className="text-secondary">共同首日为 100</span></div><FinancialPlot scope={scope} series={plots} height={320} paneHeights={[320]} visibleBars="all" /></div>
 }
 
 export function YieldCurveChart({ rows, onSelect }: { rows: ResearchRow[]; onSelect: (term: number) => void }) {
@@ -465,7 +464,7 @@ export function YieldCurveChart({ rows, onSelect }: { rows: ResearchRow[]; onSel
     {[0, 1, 2, 3, 4].map(tick => { const value = low + (high - low) * tick / 4; return <g key={tick}><line x1={55} x2={665} y1={py(value)} y2={py(value)} stroke="currentColor" opacity={0.15} /><text x={48} y={py(value) + 4} textAnchor="end" fontSize={11} fill="currentColor">{value.toFixed(2)}%</text></g> })}
     {[1, 3, 5, 10, 20, 30].filter(x => x <= maxX).map(x => <text key={x} x={px(x)} y={237} textAnchor="middle" fontSize={11} fill="currentColor">{x}年</text>)}
     <polyline points={points.map(point => px(point.x) + ',' + py(point.y)).join(' ')} fill="none" stroke="currentColor" className="text-accent" strokeWidth={2} />
-    {points.map(point => <circle key={point.x} cx={px(point.x)} cy={py(point.y)} r={3.5} fill="currentColor" className="cursor-pointer text-accent" tabIndex={0} role="button" aria-label={formatCurveTerm(point.x) + '收益率 ' + point.y.toFixed(4) + '%'} onClick={() => onSelect(point.x)} onKeyDown={event => { if (event.key === 'Enter') onSelect(point.x) }}><title>{formatCurveTerm(point.x)} · {point.y.toFixed(4)}%</title></circle>)}
+    {points.map(point => <circle key={point.x} cx={px(point.x)} cy={py(point.y)} r={3.5} fill="currentColor" className="cursor-pointer text-accent" tabIndex={0} role="button" aria-label={formatCurveTerm(point.x) + '收益率 ' + point.y.toFixed(4) + '%'} onClick={() => onSelect(point.x)} onKeyDown={event => { if (event.key === 'Enter') onSelect(point.x) }}><title>{formatCurveTerm(point.x)}：{point.y.toFixed(4)}%</title></circle>)}
   </svg>
 }
 

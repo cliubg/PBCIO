@@ -1429,7 +1429,7 @@ it.each([
 it('shows the separate REIT issuer property and its classification coverage', async () => {
   vi.mocked(api.pbcioCatalog).mockResolvedValue({ items: [{ symbol: 'ONE.US', name: '样本公司', market: 'US', asset_type: 'stock', type: 'common', issuer_type: 'reit' }], total: 1, issuer_classification: { total: 2, profiles_available: 1, classification_available: 1, sec_reits: 1, name_reit_labels: 0 } })
   await mount(<Stocks />, '/research/stocks?tab=stock&market=US&security_type=reit')
-  expect(host.textContent).toContain('普通股 · REIT')
+  expect(host.textContent).toContain('普通股（REIT）')
   expect(host.textContent).toContain('SEC行业属性已取得 1 / 2')
 })
 

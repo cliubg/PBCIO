@@ -6,6 +6,8 @@
 生产数据；HTTP 层用 FastAPI+TestClient（routes._service monkeypatch 范式）。
 """
 
+from datetime import date, timedelta
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -295,3 +297,25 @@ def test_random_out_downsamples_to_cap():
     assert out[0] == {"return": 0.0, "volatility": 0.0, "sharpe": 1.0}
     assert len(_random_out(frame.iloc[:100])) == 100
     assert _random_out(None) == []
+
+
+# ---------------------------------------------------------------------------
+# 窗口终点口径（批次 5，同 opt_scenario task-88）
+# ---------------------------------------------------------------------------
+
+
+def test_window_end_derived_from_data_cutoff(tmp_path, monkeypatch):
+    """批次 5：params.end=数据实际截止日（不再是今天），起点按 window_days 回推，
+    note/资产统计同口径（同 opt_scenario task-88 做法）。"""
+    client = make_client(monkeypatch, service_for(tmp_path))
+    data = optimize(client, {"assets": SYMBOLS, "method": "max-sharpe"})
+    assert data["available"] is True, data["reason"]
+    # 夹具 publish_daily 发布 2025-01-06 起 250 个工作日，数据止于 2025 年末
+    cutoff = pd.bdate_range("2025-01-06", periods=250)[-1].strftime("%Y-%m-%d")
+    assert data["params"]["end"] == cutoff
+    assert data["params"]["end"] != date.today().isoformat()
+    assert data["params"]["start"] == (
+        date.fromisoformat(cutoff) - timedelta(days=1095)
+    ).isoformat()
+    assert "终点=数据实际截止日" in data["note"]
+    assert data["asset_stats"]["AAA"]["last_date"] == cutoff

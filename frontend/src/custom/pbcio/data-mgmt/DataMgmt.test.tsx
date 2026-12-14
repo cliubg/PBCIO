@@ -457,6 +457,7 @@ it('整改4 PlanTable 请求列走 dataset_labels 中文标签（与数据源卡
   expect(rows).toHaveLength(2)
   expect(rows[0]!.textContent).toContain('Tushare、历史日线')
   expect(rows[0]!.textContent).not.toContain('daily')
-  // DATA_LABELS 缺词条（top_list）回退原始键，真值保留
+  // dataset_labels 缺词条回退原始键，真值保留（批次 5 已给 top_list=龙虎榜词条，
+  // 此例 fixture 不含该词条，钉前端回退路径）
   expect(rows[1]!.textContent).toContain('Tushare、top_list')
 })

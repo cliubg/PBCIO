@@ -18,6 +18,11 @@ DATA_LABELS = {
     'bond_profiles': '债券资料', 'bond_valuation': '债券估值', 'capabilities': '接口连接',
     'futures_contracts': '股指期货合约', 'futures_daily': '股指期货行情',
     'yield_curve': '债券收益率', 'series': '经济与市场指标', 'index_valuation': '指数估值',
+    # 批次 5 补缺词条：top_list=龙虎榜（tushare 接口名，dragon_tiger 降级源同名）；
+    # 其余为 local-funddb 快照表，口径按 local_funddb._NOTES 的 dataset_note。
+    'top_list': '龙虎榜',
+    'fund_perf': '基金业绩', 'fund_size': '基金规模与份额', 'fund_style': '基金风格',
+    'fund_timing': '基金择时', 'etf': 'ETF档案', 'etf_snapshot': 'ETF规模与收益快照',
 }
 
 SOURCE_TITLES = {

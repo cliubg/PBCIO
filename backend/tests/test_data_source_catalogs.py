@@ -155,3 +155,10 @@ def test_pbcio_sources_are_registered_in_the_host_catalog(tmp_path):
     assert tushare['name'] == 'pbcio.research:tushare'
     assert tushare['dataset_labels']['fund_nav'] == '基金净值'
     assert tushare['dataset_labels']['fund_assets'] == '基金份额'
+    # 批次 5：DATA_LABELS 补缺词条（top_list=龙虎榜；local-funddb 快照表口径按 _NOTES）
+    assert tushare['dataset_labels']['top_list'] == '龙虎榜'
+    assert cards['local-funddb']['dataset_labels'] == {
+        'fund_perf': '基金业绩', 'fund_size': '基金规模与份额',
+        'etf': 'ETF档案', 'etf_snapshot': 'ETF规模与收益快照',
+        'fund_style': '基金风格', 'fund_timing': '基金择时',
+    }
