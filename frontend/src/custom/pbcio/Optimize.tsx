@@ -190,6 +190,8 @@ export function Optimize() {
     queryKey: ['pbcio', 'portfolio-symbols'],
     queryFn: () => api.pbcioPortfolioSymbols(),
     staleTime: 300_000,
+    // task-91: 默认 3 次指数退避把失败推迟约 7s,期间只有静默 loading;失败立即浮出并提供重试
+    retry: false,
   })
   const pool = symbolsQuery.data?.symbols ?? []
   const [selected, setSelected] = useState<string[]>([])
@@ -321,7 +323,11 @@ export function Optimize() {
             </div>
             <span className="text-xs text-secondary">POST /api/custom/pbcio/portfolio/optimize · assets 2-50 · window 90-3650 · rf 默认 4.50%</span>
           </div>
-          <Notice error={symbolsQuery.error} loading={symbolsQuery.isLoading} />
+          <Notice
+            error={symbolsQuery.error}
+            loading={symbolsQuery.isLoading}
+            onRetry={() => { void symbolsQuery.refetch() }}
+          />
           {pool.length > 0 && (
             <div className="space-y-3">
               <div>
@@ -495,7 +501,11 @@ export function Optimize() {
                   <span className="rounded border border-border px-1.5 py-0.5">窗口 ≥ 20 交易日</span>
                 </div>
               </div>
-              <Notice error={scenarioQuery.error} loading={scenarioQuery.isLoading} />
+              <Notice
+                error={scenarioQuery.error}
+                loading={scenarioQuery.isLoading}
+                onRetry={() => { void scenarioQuery.refetch() }}
+              />
               {scenarioQuery.data && !scenarioQuery.data.available && (
                 <p className="text-sm text-secondary" role="status">{scenarioQuery.data.reason}</p>
               )}

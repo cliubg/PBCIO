@@ -30,15 +30,18 @@ type PlanState = keyof typeof STATE_RANK
 /** 运行状态页内容（Data.tsx Status() 组装 ResearchHeader + 本组件）。 */
 export function DataStatusPage() {
   const queryClient = useQueryClient()
+  // task-91: 失败立即进入错误态。默认 3 次指数退避会把错误推迟约 7s，用户只看到静默 loading。
   const sourcesQuery = useQuery({
     queryKey: QK.pbcioSources,
     queryFn: api.pbcioSources,
-    refetchInterval: DM.refresh_interval_sec * 1000
+    refetchInterval: DM.refresh_interval_sec * 1000,
+    retry: false
   })
   const jobsQuery = useQuery({
     queryKey: QK.pbcioJobs,
     queryFn: api.pbcioJobs,
-    refetchInterval: DM.refresh_interval_sec * 1000
+    refetchInterval: DM.refresh_interval_sec * 1000,
+    retry: false
   })
   const retry = useMutation({
     mutationFn: (id: string) => api.pbcioRetry(id),
@@ -53,7 +56,7 @@ export function DataStatusPage() {
   const loading = sourcesQuery.isLoading || jobsQuery.isLoading
   const errored = sourcesQuery.error ?? jobsQuery.error
   if (loading) return <Notice loading />
-  if (errored) return <Notice error={errored} />
+  if (errored) return <Notice error={errored} onRetry={() => { void sourcesQuery.refetch(); void jobsQuery.refetch() }} />
 
   const today = today08()
   const todayJobs = jobs.filter(job => jobDay08(job.created_at) === today)

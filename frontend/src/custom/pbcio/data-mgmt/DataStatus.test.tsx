@@ -170,3 +170,28 @@ it('用例4 水位落后置顶加橙左缘；无 last_date 行不渲染', async 
   // 无 last_date 整行不渲染
   expect(node.textContent).not.toContain('index_valuation')
 })
+
+it('task-91 API 失败：错误态给原因 + 重试按钮，点重试重新拉取；组件级 retry:false 立即出错', async () => {
+  // 故意用默认客户端（retry=3, 首次退避 1s）：若组件未覆盖 retry:false，
+  // 错误要 ~3s 后才出现，下面固定 60 轮微秒冲刷内出不来错误就会失败。
+  qc = new QueryClient()
+  const boom = new Error('503 研究任务执行服务不可用')
+  mocks.sources.mockRejectedValue(boom)
+  mocks.jobs.mockRejectedValue(boom)
+  await mount(<DataStatusPage />)
+  // act 内轮询 (vi.waitFor 在 act 外轮询会触发 React act 警告)
+  const until = async (check: () => boolean) => {
+    for (let i = 0; i < 60 && !check(); i++) await act(async () => { await Promise.resolve() })
+  }
+  await until(() => node.querySelector('[role="alert"]') !== null)
+  const alert = node.querySelector('[role="alert"]')!
+  expect(alert.textContent).toContain('503 研究任务执行服务不可用')
+  const retryBtn = [...alert.querySelectorAll('button')].find(button => button.textContent === '重试')
+  expect(retryBtn).toBeTruthy()
+  const callsBefore = mocks.sources.mock.calls.length
+  await act(async () => { retryBtn!.click() })
+  await until(() => mocks.sources.mock.calls.length > callsBefore)
+  expect(mocks.sources.mock.calls.length).toBeGreaterThan(callsBefore)
+  // 冲刷点重试后的结算, 避免其状态更新落在测试收尾的 act 之外
+  for (let i = 0; i < 6; i++) await act(async () => { await Promise.resolve() })
+})

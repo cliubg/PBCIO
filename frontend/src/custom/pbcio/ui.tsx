@@ -235,8 +235,15 @@ export function AskAI({ label, prompt }: { label: string; prompt: string }) {
   }}>{assistantReady ? label : '配置模型后分析'}</Button>
 }
 
-export function Notice({ error, loading, empty }: { error?: unknown; loading?: boolean; empty?: string }) {
-  if (error) return <div role="alert" className="rounded-md border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{error instanceof Error ? error.message : String(error)}</div>
+export function Notice({ error, loading, empty, onRetry, retryLabel = '重试' }: {
+  error?: unknown
+  loading?: boolean
+  empty?: string
+  /** task-91: 错误态带重试入口。传入则在原因文案后渲染重试按钮；不传保持原样。 */
+  onRetry?: () => void
+  retryLabel?: string
+}) {
+  if (error) return <div role="alert" className="rounded-md border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{error instanceof Error ? error.message : String(error)}{onRetry && <button type="button" onClick={onRetry} className="ml-2 rounded border border-danger/40 px-2 py-0.5 text-xs text-danger hover:bg-danger/10">{retryLabel}</button>}</div>
   if (loading) return <div role="status" className="py-8 text-sm text-secondary">正在读取已发布数据…</div>
   if (empty) return <div className="py-8 text-sm text-secondary">{empty}</div>
   return null
