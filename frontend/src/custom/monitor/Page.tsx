@@ -265,7 +265,7 @@ export function Monitor() {
               </div>
             </div>
             <div className="min-h-0 flex-1 overflow-auto p-3.5">
-              <AlertsList alertsQuery={alertsQuery} confirmClear={confirmClear} setConfirmClear={setConfirmClear} total={total} enterTs={enterTsRef.current} monitorExtFields={monitorExtFields} />
+              <AlertsList alertsQuery={alertsQuery} confirmClear={confirmClear} setConfirmClear={setConfirmClear} total={total} enterTs={enterTsRef.current} monitorExtFields={monitorExtFields} filter={filter} rulesCount={rulesQuery.isLoading ? null : rulesCount} />
             </div>
           </section>
 
@@ -339,13 +339,16 @@ function SectionHeader({ icon: Icon, title }: { icon: any; title: string }) {
 }
 
 // ── 触发记录列表 ──────────────────────────────────────
-function AlertsList({ alertsQuery, confirmClear, setConfirmClear, total, enterTs, monitorExtFields }: {
+function AlertsList({ alertsQuery, confirmClear, setConfirmClear, total, enterTs, monitorExtFields, filter, rulesCount }: {
   alertsQuery: ReturnType<typeof useQuery>
   confirmClear: boolean
   setConfirmClear: (v: boolean) => void
   total: number
   enterTs: number
   monitorExtFields: { concept: MonitorExtFieldItem | null; industry: MonitorExtFieldItem | null }
+  filter: 'all' | keyof typeof TYPE_LABEL
+  /** 规则查询尚未返回时为 null (空态文案不抢跑结论) */
+  rulesCount: number | null
 }) {
   const qc = useQueryClient()
   const navigate = useNavigate()
@@ -382,6 +385,8 @@ function AlertsList({ alertsQuery, confirmClear, setConfirmClear, total, enterTs
   }
 
   const events = (alertsQuery.data as any)?.alerts ?? []
+  // task-89: 空态口径 = 当前筛选范围 (查询固定回看近 7 天, days: 7)
+  const scope = filter === 'all' ? '近 7 天' : `近 7 天「${TYPE_LABEL[filter]}」筛选下`
 
   // 切股导航列表: 有 symbol 的触发记录 (按展示顺序)
   const alertsNavItems = useMemo(
@@ -415,11 +420,19 @@ function AlertsList({ alertsQuery, confirmClear, setConfirmClear, total, enterTs
           onRetry={() => alertsQuery.refetch()}
         />
       ) : events.length === 0 ? (
-        <EmptyState
-          icon={Bell}
-          title="暂无触发记录"
-          hint="监控规则命中后,触发记录会出现在这里。可在右侧配置规则,或在标的详情页加入监控。"
-        />
+        // task-89: 占位空态改真状态 — 按已配置规则数与当前筛选口径给出真实结论 + 行动指引
+        <div className="rounded-xl border border-dashed border-border px-6 py-10 text-center">
+          <p className="text-sm text-secondary">
+            {rulesCount === null
+              ? '规则命中后,触发记录会显示在这里。'
+              : rulesCount > 0
+                ? `已配置 ${rulesCount} 条监控规则,${scope}还没有命中记录。`
+                : '还没有配置监控规则。'}
+          </p>
+          {rulesCount === 0 && (
+            <p className="mt-1.5 text-xs text-muted">在右侧「监控规则」点 + 新建一条;规则命中后,记录会显示在这里。</p>
+          )}
+        </div>
       ) : (
         <div className="space-y-2">
               {events.map((ev: any, i: number) => {
