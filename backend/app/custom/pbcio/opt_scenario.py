@@ -9,8 +9,12 @@ parquet 契约），被测组合点位只经 opt_service.run_mvo（与 optimize 
 响应契约（沿用 opt_api 的 _response/_fail 模式）：
 - 结构性入参错误（weights/portfolio 缺一或并存、weights 和≠1、shock 资产
   不在池内、scenarios 越界、window 缺 start/end 等）→ pydantic 422；
-- 数据不足 / 情景窗口越出数据范围 / 窗口过短 → HTTP 200 +
+- 数据不足 / 标的不在池 / 求解失败 → HTTP 200 +
   {"available": false, "reason": ...}；
+- 单条情景越界或窗口过短（task-88）→ 该条返回
+  {"skipped": true, "skip_reason": "…（数据截止 YYYY-MM-DD）"}，指标位为 null，
+  其余情景照常计算，不再整体 available=false；
+- 窗口终点=数据实际截止日（task-88，不再 =date.today()），params 回显推导后窗口；
 - note 固定回显数据来源参数、窗口与年化口径（数据位标注来源，禁止假数据文案）。
 """
 
@@ -45,7 +49,7 @@ class ScenarioSpec(BaseModel):
 
     type: Literal["window", "shock"]
     name: str = Field(min_length=1, max_length=128)
-    # window 必填：起止日须落在数据首末日内（越界 → available=false）。
+    # window 必填：起止日须落在数据首末日内（越界/短窗 → 该条 skipped=true）。
     start: date | None = None
     end: date | None = None
     # shock 必填：被冲击标的与单日收益冲击（如 -0.20 = 单日 -20%）。
@@ -120,6 +124,20 @@ def _metrics(daily: pd.Series) -> dict:
     }
 
 
+def _skipped_outcome(spec: ScenarioSpec, reason: str) -> dict:
+    """task-88：单条情景跳过行（不计算指标），原因含数据截止日，前端渲染「已跳过+原因」。"""
+    return {
+        "name": spec.name,
+        "type": spec.type,
+        "skipped": True,
+        "skip_reason": reason,
+        "window": None,
+        "portfolio": None,
+        "benchmark": None,
+        "delta": None,
+    }
+
+
 def _resolve_portfolio(
     returns: pd.DataFrame, which: str, risk_free_rate: float
 ) -> tuple[dict, str]:
@@ -139,7 +157,11 @@ def _resolve_portfolio(
 
 
 def run_scenario(store, payload: ScenarioRequest) -> dict:
-    """执行情景回放：数据不足/窗口越界/窗口过短 → available=false（HTTP 200）。"""
+    """执行情景回放：数据不足/标的不在池/求解失败 → available=false（HTTP 200）；
+
+    task-88：单条情景越界或窗口过短 → 该条 skipped=true + skip_reason（含数据截止
+    日），其余情景照常计算；窗口终点从数据实际截止日推导（不再 =date.today()）。
+    """
     params: dict = {
         "assets": list(payload.assets),
         "source": payload.source,
@@ -149,6 +171,7 @@ def run_scenario(store, payload: ScenarioRequest) -> dict:
         "portfolio": payload.portfolio,
         "scenarios": [spec.model_dump(mode="json") for spec in payload.scenarios],
     }
+    # 终点先取今天占位建矩阵，拿到对齐收益后按数据实际截止日改写窗口（task-88）。
     end = date.today()
     start = end - timedelta(days=payload.window_days)
     params["start"] = start.isoformat()
@@ -188,6 +211,14 @@ def run_scenario(store, payload: ScenarioRequest) -> dict:
     except ValueError as exc:
         return _fail(f"数据不足：{exc}")
 
+    # 2b) 窗口终点=数据实际截止日（task-88 W3：不再 =今天），起点按 window_days
+    # 回推并回切矩阵，使 params/note/情景越界判定同口径。
+    end = date.fromisoformat(str(returns.index[-1]))
+    start = end - timedelta(days=payload.window_days)
+    returns = returns.loc[start.isoformat():]
+    params["start"] = start.isoformat()
+    params["end"] = end.isoformat()
+
     # 3) 被测组合权重：显式 weights，或 portfolio= 点位解析（run_mvo classic）
     try:
         if payload.weights is not None:
@@ -205,21 +236,29 @@ def run_scenario(store, payload: ScenarioRequest) -> dict:
     weight_vector = np.array([weights[asset] for asset in payload.assets], dtype=float)
     first_date, last_date = str(returns.index[0]), str(returns.index[-1])
 
-    # 4) 逐情景求值
+    # 4) 逐情景求值（task-88：越界/短窗只跳过该条，其余照常，不整体 _fail）
     outcomes: list[dict] = []
+    n_skipped = 0
     for spec in payload.scenarios:
         if spec.type == "window":
             start_iso, end_iso = spec.start.isoformat(), spec.end.isoformat()
             if start_iso < first_date or end_iso > last_date:
-                return _fail(
-                    f"情景 {spec.name} 窗口 {start_iso}~{end_iso} 越出数据范围 "
-                    f"{first_date}~{last_date}"
-                )
+                n_skipped += 1
+                outcomes.append(_skipped_outcome(
+                    spec,
+                    f"窗口 {start_iso}~{end_iso} 越出数据范围 {first_date}~{last_date}"
+                    f"（数据截止 {last_date}）",
+                ))
+                continue
             sub = returns.loc[start_iso:end_iso]
             if len(sub) < _MIN_SCENARIO_DAYS:
-                return _fail(
-                    f"情景 {spec.name} 窗口内有效交易日 {len(sub)} < {_MIN_SCENARIO_DAYS}"
-                )
+                n_skipped += 1
+                outcomes.append(_skipped_outcome(
+                    spec,
+                    f"窗口 {start_iso}~{end_iso} 内有效交易日 {len(sub)} < {_MIN_SCENARIO_DAYS}"
+                    f"（数据截止 {last_date}）",
+                ))
+                continue
             port_daily = sub @ weight_vector
             bench_daily = sub.mean(axis=1)  # 同窗口等权基准（1/N）
             window = {
@@ -244,6 +283,8 @@ def run_scenario(store, payload: ScenarioRequest) -> dict:
             {
                 "name": spec.name,
                 "type": spec.type,
+                "skipped": False,
+                "skip_reason": None,
                 "window": window,
                 "portfolio": portfolio_out,
                 "benchmark": benchmark_out,
@@ -257,11 +298,12 @@ def run_scenario(store, payload: ScenarioRequest) -> dict:
     # 5) 数据位来源标注（禁止假数据文案）
     note_parts = [
         f"收益=daily[{payload.source}] 复权比例收益，窗口 {start.isoformat()}→{end.isoformat()}，"
-        f"对齐后有效交易日 {len(returns)}",
+        f"对齐后有效交易日 {len(returns)}（终点=数据实际截止日 {last_date}）",
         "年化 252 交易日",
         f"被测组合={basis}（权重和=1、不做空）",
         "情景基准：window=同窗口等权，shock=同权重未冲击基线",
-        f"情景数 {len(outcomes)}",
+        f"情景数 {len(outcomes)}"
+        + (f"（跳过 {n_skipped}）" if n_skipped else ""),
     ]
     if payload.portfolio is not None:
         note_parts.insert(3, f"无风险利率 {payload.risk_free_rate:.2%}")

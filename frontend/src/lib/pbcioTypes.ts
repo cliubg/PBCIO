@@ -1001,15 +1001,30 @@ export interface PortfolioScenarioMetrics {
   volatility: number
 }
 
-export interface PortfolioScenarioOutcome {
-  name: string
-  type: 'window' | 'shock'
-  window: { start: string; end: string; observations: number }
-  portfolio: PortfolioScenarioMetrics
-  benchmark: PortfolioScenarioMetrics
-  /** delta = portfolio − benchmark（逐键）。 */
-  delta: PortfolioScenarioMetrics
-}
+/** task-88：单条情景结果。skipped=true=越界/短窗未计算（指标位 null，渲染「已跳过+原因」）。 */
+export type PortfolioScenarioOutcome =
+  | {
+      name: string
+      type: 'window' | 'shock'
+      skipped: false
+      skip_reason?: string | null
+      window: { start: string; end: string; observations: number }
+      portfolio: PortfolioScenarioMetrics
+      benchmark: PortfolioScenarioMetrics
+      /** delta = portfolio − benchmark（逐键）。 */
+      delta: PortfolioScenarioMetrics
+    }
+  | {
+      name: string
+      type: 'window' | 'shock'
+      skipped: true
+      /** 跳过原因，含数据截止日（YYYY-MM-DD）。 */
+      skip_reason: string
+      window: null
+      portfolio: null
+      benchmark: null
+      delta: null
+    }
 
 export interface PortfolioScenarioResult {
   available: boolean
