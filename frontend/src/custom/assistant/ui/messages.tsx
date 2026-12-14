@@ -32,8 +32,13 @@ export const UserBubble = memo(function UserBubble({ content, context }: { conte
       <div className="max-w-[85%] rounded-card bg-elevated px-3 py-2 text-sm leading-relaxed text-foreground">
         {content}
         {context?.page && <div className="mt-2 border-t border-border/60 pt-1 text-[10px] text-secondary" aria-label="此问题的研究上下文">
-          {[context.page, context.market, context.symbol, context.report_period, dateRange, context.currency,
-            context.generation !== undefined ? '数据版本 ' + context.generation : ''].filter(Boolean).join(' · ')}
+          {[context.page, context.market, context.symbol, context.report_period, dateRange, context.currency].filter(Boolean).join('，')}
+          {context.generation !== undefined && (
+            <details aria-label="技术细节" className="mt-0.5">
+              <summary className="cursor-pointer select-none">技术细节</summary>
+              <span className="mt-1 block">数据版本 {context.generation}</span>
+            </details>
+          )}
         </div>}
       </div>
     </div>

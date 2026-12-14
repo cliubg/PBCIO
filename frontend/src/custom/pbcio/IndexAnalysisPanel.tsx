@@ -60,7 +60,10 @@ function AnalysisSummary({ data, bondMarket }: { data: IndexAnalysis; bondMarket
     <div className="rounded-lg border border-accent/20 bg-accent/5 p-3">
       <div className="text-[10px] font-medium uppercase tracking-wide text-muted">当前读数</div>
       <p className="mt-1 text-sm leading-6 text-foreground">{statements.join('；')}。</p>
-      <p className="mt-1 text-[10px] leading-4 text-muted">分位和 Z 值描述历史位置，不构成买卖信号；各指标严格使用页面标明的截止日。</p>
+      <details aria-label="口径" className="mt-1 text-[10px] leading-4 text-muted">
+        <summary className="cursor-pointer select-none">口径</summary>
+        <p className="mt-0.5">分位和 Z 值描述历史位置，不构成买卖信号；各指标严格使用页面标明的截止日。</p>
+      </details>
     </div>
   )
 }
@@ -116,7 +119,7 @@ export function IndexAnalysisPanel({ symbol, name, start, end }: {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-foreground">指数分析</h2>
-          <p className="mt-0.5 text-xs text-secondary">{name || symbol} · 恐贪、股债收益差与趋势风险</p>
+          <p className="mt-0.5 text-xs text-secondary">{name || symbol}：恐贪、股债收益差与趋势风险</p>
           {(asOf || sourceAsOf) && (
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               <AsOfBadge date={asOf} label="数据截止" />

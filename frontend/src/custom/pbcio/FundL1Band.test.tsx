@@ -64,14 +64,14 @@ it('结构：位置/趋势/风险三卡按序产出，数值、单位、note 与
   expect(risk.value).toBeCloseTo(-25, 5)
   expect(risk.unit).toBe('% 最大回撤')
   expect(risk.arrow).toBe(true)
-  expect(risk.note).toMatch(/20日年化波动 \d+\.\d% · 距峰值 -15\.0%/)
-  expect(risk.source).toBe('峰值 2026-01-02 → 谷值 2026-01-03 · fund_nav')
+  expect(risk.note).toMatch(/20日年化波动 \d+\.\d%，距峰值 -15\.0%/)
+  expect(risk.source).toBe('峰值 2026-01-02 → 谷值 2026-01-03，fund_nav')
 })
 
 it('结构：21 点以上给出 20日动量与收盘', () => {
   const values = Array.from({ length: 25 }, (_, index) => 2 + index * 0.01)
   const trend = fundL1Metrics(rowsFrom(values)).find(metric => metric.element === 'trend')
-  expect(trend?.note).toContain('20日动量 +9.8% · 收盘 2.2400')
+  expect(trend?.note).toContain('20日动量 +9.8%，收盘 2.2400')
 })
 
 it('分位：按窗口内不高于最新值的占比取整，复权序列全时优先', () => {
@@ -158,9 +158,9 @@ it('视角条：股基渲染 CR10 chip，债基渲染利差 chip，无数据整�
   await render(<FundPerspectiveStrip kind="equity" typeLabel="股票型" cr10={{ value: 42.6, periodEnd: '2026-09-30' }} />)
   const equity = host.querySelector('section')
   expect(equity?.getAttribute('aria-label')).toBe('分型与对象观察')
-  expect(host.textContent).toContain('分型观察 · 股票型')
-  expect(host.textContent).toContain('CR10 集中度 42.6% 十大股票口径 · 非完整组合')
-  expect(host.textContent).toContain('fund_holdings · 报告期 2026-09-30')
+  expect(host.textContent).toContain('分型观察：股票型')
+  expect(host.textContent).toContain('CR10 集中度 42.6% 十大股票口径，非完整组合')
+  expect(host.textContent).toContain('fund_holdings，报告期 2026-09-30')
 
   host.remove()
   host = document.createElement('div')
@@ -168,8 +168,8 @@ it('视角条：股基渲染 CR10 chip，债基渲染利差 chip，无数据整�
   await act(async () => root.unmount())
   root = createRoot(host)
   await render(<FundPerspectiveStrip kind="bond" typeLabel="债券型" spread={{ value: 45.3, date: '2026-12-10' }} />)
-  expect(host.textContent).toContain('分型观察 · 债券型')
-  expect(host.textContent).toContain('环境参考 10Y-1Y 利差 45bp yield_curve · 非本基金久期')
+  expect(host.textContent).toContain('分型观察：债券型')
+  expect(host.textContent).toContain('环境参考 10Y-1Y 利差 45bp yield_curve，非本基金久期')
 
   host.remove()
   host = document.createElement('div')

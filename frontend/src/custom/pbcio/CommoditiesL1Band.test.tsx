@@ -54,25 +54,25 @@ it('结构：四卡按序产出，数值、单位、note 与稿面口径一致�
   const valuation = metrics[0]
   expect(valuation.value).toBe('63')
   expect(valuation.unit).toBe('% 窗口分位')
-  expect(valuation.note).toBe('近 1 年 8 观察 · 最新值秩次 62.5% · 序列自身分位')
+  expect(valuation.note).toBe('近 1 年 8 观察，最新值秩次 62.5%，序列自身分位')
   expect(valuation.source).toBe('美国能源信息署')
 
   const position = metrics[1]
   expect(position.value).toBe('49')
   expect(position.unit).toBe('% 区间位置')
-  expect(position.note).toBe('距区间低点 +51.9% · 距高点 -26.5% · 区间 55.44 – 114.58')
+  expect(position.note).toBe('距区间低点 +51.9%，距高点 -26.5%，区间 55.44 – 114.58')
 
   const trend = metrics[2]
   expect(trend.value).toBe(45.8)
   expect(trend.unit).toBe('% 区间变化')
   expect(trend.arrow).toBe(true)
-  expect(trend.note).toBe('最新 84.21 · 首个有效 57.76 · 相对首个有效观测（同所选区间变化）')
+  expect(trend.note).toBe('最新 84.21，首个有效 57.76，相对首个有效观测（同所选区间变化）')
 
   const risk = metrics[3]
   expect(risk.value).toBe(-39.3)
   expect(risk.unit).toBe('% 最大回撤')
   expect(risk.arrow).toBe(true)
-  expect(risk.note).toMatch(/年化波动 \d+\.\d% · 未修复 · 峰 114\.58 → 谷 69\.60（日频 √252）/)
+  expect(risk.note).toMatch(/年化波动 \d+\.\d%，未修复，峰 114\.58 → 谷 69\.60（日频 √252）/)
 })
 
 it('分位：估值=最新值秩次取整，位置=(last−min)/(max−min) 取整', () => {
@@ -118,7 +118,7 @@ it('年化波动：日相对变化样本标准差 × √252，note 按稿面「�
   // 日收益 std≈11.02% × √252 ≈ 175.0%（大波动 fixture 便于断言公式接线）。
   const metrics = commoditiesL1Metrics(rowsFrom([1, 1.1, 1.0, 1.1, 1.0]), undefined, CTX)
   const risk = metrics.find(metric => metric.element === 'risk')
-  expect(risk?.note).toBe('年化波动 175.0% · 未修复 · 峰 1.10 → 谷 1.00（日频 √252）')
+  expect(risk?.note).toBe('年化波动 175.0%，未修复，峰 1.10 → 谷 1.00（日频 √252）')
 })
 
 it('窗口标签：随 DateRange 起止日推导', () => {

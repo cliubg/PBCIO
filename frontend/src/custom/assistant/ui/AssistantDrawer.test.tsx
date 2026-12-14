@@ -199,6 +199,60 @@ it('renders action receipt metadata and the business readback target', async () 
   document.documentElement.classList.remove('dark')
 })
 
+it('keeps drawer internal fields (数据版本 / 快照 / 回执路径) inside the 技术细节 fold', async () => {
+  assistantState.researchContext = {
+    page: '指数研究',
+    symbol: '000300.SH',
+    engine_research: { snapshot_id: 'snap0123456789abcdef' },
+  }
+  assistantState.sessions = [{
+    id: 'session-copy',
+    title: '内部字段收口',
+    createdAt: 1,
+    messages: [{
+      id: 'q-1',
+      role: 'user',
+      ts: 1,
+      content: '当前市场环境如何',
+      context: { page: '指数研究', symbol: '000300.SH', generation: 7 },
+    }],
+  }]
+  assistantState.activeId = 'session-copy'
+  assistantState.receipt = {
+    callId: 'action-002',
+    name: 'research_favorite',
+    actionId: 'research_favorite',
+    actionLabel: '修改跨市场关注',
+    label: '修改跨市场关注',
+    resourceId: '000300.SH',
+    idempotency: 'resource_set',
+    previewRequired: false,
+    readbackTool: 'research_status',
+    readbackArgs: { symbol: '000300.SH' },
+    receiptTarget: '/research/indices?market=CN&symbol=000300.SH',
+    status: 'ok',
+    decisionKind: 'approved',
+    decisionMessage: '已更新关注',
+  }
+  await act(async () => root.render(<MemoryRouter><AssistantDrawer /></MemoryRouter>))
+
+  const clone = host.cloneNode(true) as Element
+  for (const details of clone.querySelectorAll('details:not([open])')) {
+    const summary = details.querySelector(':scope > summary')
+    details.replaceChildren(...(summary ? [summary.cloneNode(true)] : []))
+  }
+  const visible = clone.textContent ?? ''
+  expect(visible).not.toContain('数据版本')
+  expect(visible).not.toContain('快照')
+  expect(visible).not.toContain('/research/indices?market=CN&symbol=000300.SH')
+  expect(host.textContent).toContain('数据版本 7')
+  expect(host.textContent).toContain('快照 snap01234567')
+  expect(host.textContent).toContain('/research/indices?market=CN&symbol=000300.SH')
+  const links = [...host.querySelectorAll('a')]
+  const receiptLink = links.find(anchor => anchor.textContent === '查看业务回执')
+  expect(receiptLink?.getAttribute('href')).toBe('/research/indices?market=CN&symbol=000300.SH')
+})
+
 it.each([
   ['ok', '动作完成', '已更新关注'],
   ['failed', '处理失败', '失败: 关注写入失败'],

@@ -101,7 +101,7 @@ function FundSourceCoverage({ dataset, source, sourceLabel, latestDate, frequenc
       ]} />
       {coverage?.rows ? (
         <p className="text-xs text-secondary">
-          当前已发布覆盖 {coverage.rows} 条 · {coverage.first_date || '—'} 至 {coverage.last_date || '—'}。仅报告已发布数据，不代表全市场。
+          当前已发布覆盖 {coverage.rows} 条，{coverage.first_date || '—'} 至 {coverage.last_date || '—'}。仅报告已发布数据，不代表全市场。
         </p>
       ) : (
         <p className="text-xs text-secondary">当前已发布覆盖未返回，不代表该数据集没有数据。</p>
@@ -215,25 +215,25 @@ function FundConclusion({ view, rows, reason, loading, error, retry, shareLabel,
         if (shareRequired) return <p className="text-sm text-secondary">{shareLabel === '未选择' ? '请选择披露份额：同一代码存在多个已披露份额，选择份额后再查看收益或净值结论。' : `份额类别 ${shareLabel}：${emptyText}`}</p>
         if (!rows.length) return (
           <div className="space-y-2">
-            <p className="text-sm text-secondary">份额类别 {shareLabel} · {reason || emptyText}</p>
+            <p className="text-sm text-secondary">份额类别 {shareLabel}，{reason || emptyText}</p>
             <Button disabled={syncDisabled} onClick={onSync}>同步当前资料</Button>
           </div>
         )
         if (view === 'nav') return (
           <div className="space-y-1 text-sm">
-            <p>份额类别 {shareLabel} · 最新净值日 {latestDate || '—'} · 来源记录 {rows.length} 条</p>
+            <p>份额类别 {shareLabel}，最新净值日 {latestDate || '—'}，来源记录 {rows.length} 条</p>
             {change !== null && <p>区间变化 {(change * 100).toFixed(2)}%</p>}
             <p className="text-xs text-secondary">{firstDate} 至 {latestDate}，仅按当前已发布记录计算。</p>
           </div>
         )
-        if (view === 'managers') return <p className="text-sm">份额类别 {shareLabel} · {managerAsOf ? `观察日 ${managerAsOf} · 现任与历任任期按来源公告分列。` : '经理任期按来源公告分列。'}</p>
-        if (view === 'holdings') return <p className="text-sm">份额类别 {shareLabel} · 报告期 {holdingPeriod || latestDate || '—'} · 已披露 {rows.length} 项，按来源分母分别列示。</p>
-        if (view === 'dividends') return <p className="text-sm">份额类别 {shareLabel} · 最新除息日 {latestDate || '—'} · 已发布分红记录 {rows.length} 条。</p>
-        if (view === 'assets') return <p className="text-sm">份额类别 {shareLabel} · 最新披露报告期 {latestDate || '—'} · 已发布规模记录 {rows.length} 条。</p>
-        if (view === 'filings') return <p className="text-sm">份额类别 {shareLabel} · 最新公告日 {latestDate || '—'} · 已发布公告 {rows.length} 条。</p>
-        return <p className="text-sm">份额类别 {shareLabel} · {latest?.name ? `${latest.name} · ` : ''}最新档案发布日 {latestDate || '—'} · 当前对象 {rows.length ? '已有已发布档案' : ''}</p>
+        if (view === 'managers') return <p className="text-sm">份额类别 {shareLabel}，{managerAsOf ? `观察日 ${managerAsOf}，现任与历任任期按来源公告分列。` : '经理任期按来源公告分列。'}</p>
+        if (view === 'holdings') return <p className="text-sm">份额类别 {shareLabel}，报告期 {holdingPeriod || latestDate || '—'}，已披露 {rows.length} 项，按来源分母分别列示。</p>
+        if (view === 'dividends') return <p className="text-sm">份额类别 {shareLabel}，最新除息日 {latestDate || '—'}，已发布分红记录 {rows.length} 条。</p>
+        if (view === 'assets') return <p className="text-sm">份额类别 {shareLabel}，最新披露报告期 {latestDate || '—'}，已发布规模记录 {rows.length} 条。</p>
+        if (view === 'filings') return <p className="text-sm">份额类别 {shareLabel}，最新公告日 {latestDate || '—'}，已发布公告 {rows.length} 条。</p>
+        return <p className="text-sm">份额类别 {shareLabel}，{latest?.name ? `${latest.name}，` : ''}最新档案发布日 {latestDate || '—'}，当前对象 {rows.length ? '已有已发布档案' : ''}</p>
       })()}
-      {view === 'nav' && <p className="text-xs text-secondary">参考指数不是产品正式业绩基准，仅用于共同有效日比较；当前参考指数 {benchmark}。</p>}
+      {view === 'nav' && <div className="text-xs text-secondary"><p>当前参考指数 {benchmark}。</p><details aria-label="口径" className="mt-0.5"><summary className="cursor-pointer select-none">口径</summary><p className="mt-0.5">参考指数不是产品正式业绩基准，仅用于共同有效日比较。</p></details></div>}
     </section>
   )
 }
@@ -580,19 +580,19 @@ export function Funds() {
               {view === 'nav' && nav.data?.source && <Link className="text-accent underline" to={'/research/sources?' + new URLSearchParams({ source: nav.data.source, dataset: 'fund_nav', symbol })}>管理净值来源</Link>}
               {view === 'filings' && <Link className="text-accent underline" to={'/research/sources?' + new URLSearchParams({ source: 'csrc_eid', dataset: 'fund_filings', symbol, start_date: start, end_date: end })}>管理证监会公告来源</Link>}
               {(view === 'profile' || view === 'managers') && <Link className="text-accent underline" to={'/research/sources?' + new URLSearchParams({ source: 'csrc_eid', dataset: extraDataset, symbol })}>从官方概要补资料</Link>}
-              {syncJob.data && <span role="status">任务 {syncJob.data.job.status}{syncJob.data.job.error ? ' · ' + syncJob.data.job.error : ''}</span>}
+              {syncJob.data && <span role="status">任务 {syncJob.data.job.status}{syncJob.data.job.error ? '，' + syncJob.data.job.error : ''}</span>}
             </div>
             <Notice error={profile.error ?? managers.error} loading={profile.isLoading} />
             {view === 'profile' && latest?.source === 'csrc_eid' && <p className="text-xs text-secondary">
-              概要送出日 {displayValue(latest.announcement_date)} · 原文基金类型 {displayValue(latest.fund_type)}
-              {typeof latest.source_fund_subtype === 'string' && ' · 原文细分 ' + latest.source_fund_subtype}
-              {typeof latest.source_url === 'string' && <> · <a href={latest.source_url} target="_blank" rel="noreferrer" className="text-accent underline">查看原概要</a></>}
+              概要送出日 {displayValue(latest.announcement_date)}，原文基金类型 {displayValue(latest.fund_type)}
+              {typeof latest.source_fund_subtype === 'string' && '，原文细分 ' + latest.source_fund_subtype}
+              {typeof latest.source_url === 'string' && <>，<a href={latest.source_url} target="_blank" rel="noreferrer" className="text-accent underline">查看原概要</a></>}
             </p>}
-            {view === 'profile' && <><dl className="pbcio-profile-grid">{fields.filter(field => !['基金名称', '来源'].includes(field.label)).map(field => <div key={field.label} className={field.label === '业绩比较基准' ? 'pbcio-profile-wide' : ''}><dt>{field.label}</dt><dd>{field.label === '登记市场（E场内/O场外）' ? ({ E: '场内登记（E）', O: '场外登记（O）' } as Record<string, string>)[String(field.value)] || displayValue(field.value) : displayValue(field.value)}</dd></div>)}</dl><p className="text-xs text-secondary">档案来源 {String(profile.data?.source || known?.source || '待发布')}{fineClass?.classification_provider ? ' · 分类来源 ' + String(fineClass.classification_provider) : ''}</p></>}
-            {view === 'profile' && (sameCode.data?.items.filter(row => row.symbol !== symbol).length || 0) > 0 && <section className="space-y-2"><h3 className="text-sm font-medium">同码其他登记档案</h3><p className="text-xs text-secondary">按相同六位代码列出档案。只有登记关系已核实的同一份额才共用净值，核验范围在净值页查看。</p><Records rows={sameCode.data?.items.filter(row => row.symbol !== symbol) ?? []} columns={[['name', '名称'], ['symbol', '登记代码'], ['fund_market', '登记市场']]} onSelect={row => update({ symbol: String(row.symbol), report_period: '', share_class: '' })} /></section>}
+            {view === 'profile' && <><dl className="pbcio-profile-grid">{fields.filter(field => !['基金名称', '来源'].includes(field.label)).map(field => <div key={field.label} className={field.label === '业绩比较基准' ? 'pbcio-profile-wide' : ''}><dt>{field.label}</dt><dd>{field.label === '登记市场（E场内/O场外）' ? ({ E: '场内登记（E）', O: '场外登记（O）' } as Record<string, string>)[String(field.value)] || displayValue(field.value) : displayValue(field.value)}</dd></div>)}</dl><p className="text-xs text-secondary">档案来源 {String(profile.data?.source || known?.source || '待发布')}{fineClass?.classification_provider ? '，分类来源 ' + String(fineClass.classification_provider) : ''}</p></>}
+            {view === 'profile' && (sameCode.data?.items.filter(row => row.symbol !== symbol).length || 0) > 0 && <section className="space-y-2"><h3 className="text-sm font-medium">同码其他登记档案</h3><details aria-label="口径" className="text-xs text-secondary"><summary className="cursor-pointer select-none">口径</summary><p className="mt-0.5">按相同六位代码列出档案。只有登记关系已核实的同一份额才共用净值，核验范围在净值页查看。</p></details><Records rows={sameCode.data?.items.filter(row => row.symbol !== symbol) ?? []} columns={[['name', '名称'], ['symbol', '登记代码'], ['fund_market', '登记市场']]} onSelect={row => update({ symbol: String(row.symbol), report_period: '', share_class: '' })} /></section>}
             {view === 'managers' && <>
               <h3 className="text-sm font-medium">现任经理与任期</h3>
-              {!!managers.data?.summary.as_of && <p className="text-xs text-secondary">观察日 {String(managers.data.summary.as_of)}{managers.data.source ? ' · 来源 ' + managers.data.source : ''}</p>}
+              {!!managers.data?.summary.as_of && <p className="text-xs text-secondary">观察日 {String(managers.data.summary.as_of)}{managers.data.source ? '，来源 ' + managers.data.source : ''}</p>}
               {otherManagers.some(row => row.verification_pending_date) && <p className="text-xs text-secondary">部分经理变更尚待核实，原名单暂列在下方。可在基金公告查看变更原文。</p>}
               <Records rows={currentManagers} columns={managerColumns} renderers={managerDates} />
               <ManagerProfiles rows={currentManagers} />
@@ -658,9 +658,9 @@ export function Funds() {
                 { label: '区间最大回撤', value: formatNumber(typeof performance.data.fund_summary.max_drawdown_ratio === 'number' ? performance.data.fund_summary.max_drawdown_ratio * 100 : null) + '%', note: '按共同有效观察日' },
                 { label: '参考指数区间变化', value: signedNumber(typeof performance.data.benchmark_summary?.change_ratio === 'number' ? performance.data.benchmark_summary.change_ratio * 100 : null) + '%', note: '参考价格变化，非产品正式业绩基准' },
               ]} />}
-              {performance.data && <><ComparisonChart series={performance.data.series} scope={symbol + benchmark + '-comparison'} /><p className="text-xs text-secondary">{performance.data.basis} · 产品正式业绩基准见基金档案。{performance.data.missing_adjusted_nav ? ' 缺复权值 ' + performance.data.missing_adjusted_nav + ' 日。' : ''}</p></>}
+              {performance.data && <><ComparisonChart series={performance.data.series} scope={symbol + benchmark + '-comparison'} /><p className="text-xs text-secondary">{performance.data.basis}，产品正式业绩基准见基金档案。{performance.data.missing_adjusted_nav ? ' 缺复权值 ' + performance.data.missing_adjusted_nav + ' 日。' : ''}</p></>}
               {performance.data?.comparison_note && <p className="text-xs text-secondary">{performance.data.comparison_note}</p>}
-              <p className="text-xs text-secondary">累计净值为原始披露字段。此图展示单位净值，收益比较需匹配分红及复权因子。</p>
+              <details aria-label="口径" className="text-xs text-secondary"><summary className="cursor-pointer select-none">口径</summary><p className="mt-0.5">累计净值为原始披露字段。此图展示单位净值，收益比较需匹配分红及复权因子。</p></details>
               {nav.data?.source === 'csrc_eid' && <p className="text-xs text-secondary">披露币种和公告日期为空时保留空值。 <a href="http://eid.csrc.gov.cn/fund/disclose/index.html" target="_blank" rel="noreferrer" className="text-accent underline">查看基金电子披露原站</a></p>}
               <Records rows={navRows.slice(-20).reverse()} columns={[
                 ['date', '净值日'], ['unit_nav', '单位净值'],
@@ -670,7 +670,7 @@ export function Funds() {
               </>}
             </>}
             {view === 'dividends' && <><Notice error={dividends.error} loading={dividends.isLoading} />
-              <p className="text-xs text-secondary">金额按源披露的每份单位，未报告原币时保留空值，不默认换成人民币。</p>
+              <details aria-label="口径" className="text-xs text-secondary"><summary className="cursor-pointer select-none">口径</summary><p className="mt-0.5">金额按源披露的每份单位，未报告原币时保留空值，不默认换成人民币。</p></details>
               <Records rows={[...(dividends.data?.rows ?? [])].sort((a, b) => String(b.ex_date).localeCompare(String(a.ex_date)))} columns={[['announcement_date', '公告日'], ['ex_date', '除息日'], ['cash_per_share', '源每份分红'], ['cash_currency', '原币'], ['distribution_status', '实施进度'], ['pay_date', '派息日']]} /></>}
             {['holdings', 'assets', 'filings'].includes(view) && <>
               {view === 'filings' && <DateRange start={start} end={end} onChange={update} />}
@@ -683,11 +683,13 @@ export function Funds() {
                   ...(typeof holdingSummary.nav_weight_sum === 'number' ? [{ label: '披露权重合计／净值', value: formatNumber(holdingSummary.nav_weight_sum * 100) + '%', note: '仅合计已披露、分母为基金净值的记录' }] : []),
                   ...(typeof holdingSummary.stock_assets_weight_sum === 'number' ? [{ label: '披露权重合计／股票资产', value: formatNumber(holdingSummary.stock_assets_weight_sum * 100) + '%', note: '与净值分母分别列示' }] : []),
                 ]} />
-                <p className="text-xs text-secondary">按所选报告期列示公开股票持仓；东方财富为公开十大股票，不代表完整组合，不合并不同分母。</p>
+                <details aria-label="口径" className="text-xs text-secondary"><summary className="cursor-pointer select-none">口径</summary><p className="mt-0.5">按所选报告期列示公开股票持仓；东方财富为公开十大股票，不代表完整组合，不合并不同分母。</p></details>
                 <Records rows={[...holdingRows].sort((a, b) => Number(b.weight_nav_ratio || b.weight_stock_assets_ratio || 0) - Number(a.weight_nav_ratio || a.weight_stock_assets_ratio || 0)).map(row => ({ ...row, weight_pct: typeof row.weight_nav_ratio === 'number' ? (row.weight_nav_ratio * 100).toFixed(2) + '%' : typeof row.weight_stock_assets_ratio === 'number' ? (row.weight_stock_assets_ratio * 100).toFixed(2) + '%' : '—', weight_basis: typeof row.weight_nav_ratio === 'number' ? '占净值' : typeof row.weight_stock_assets_ratio === 'number' ? '占股票资产' : '未核' }))} columns={[['holding_name', '证券'], ['holding_code', '代码'], ['weight_pct', '披露权重'], ['weight_basis', '分母'], ['holding_shares', '股数'], ['market_value', '市值（元）']]} />
               </>}
               {view === 'assets' && <Records rows={extra.data?.rows ?? []} columns={[['period_end', '报告期'], ['net_asset', '披露净资产（元）'], ['currency', '币种'], ['source_url', '来源']]} />}
-              {view === 'filings' && <><p className="text-xs text-secondary">{extra.data?.source === 'csrc_eid' ? '公告日期为原文送出日。份额代码和任职日期以各公告原文为准。' : '现任和历任经理可在任职表查阅。'}</p><Records rows={[...(extra.data?.rows ?? [])].sort((a, b) => String(b.announcement_date).localeCompare(String(a.announcement_date)))} columns={[['announcement_date', '公告日'], ['title', '公告'], ['source_url', '原文']]} /></>}
+              {view === 'filings' && <>{extra.data?.source === 'csrc_eid'
+                ? <details aria-label="口径" className="text-xs text-secondary"><summary className="cursor-pointer select-none">口径</summary><p className="mt-0.5">公告日期为原文送出日。份额代码和任职日期以各公告原文为准。</p></details>
+                : <p className="text-xs text-secondary">现任和历任经理可在任职表查阅。</p>}<Records rows={[...(extra.data?.rows ?? [])].sort((a, b) => String(b.announcement_date).localeCompare(String(a.announcement_date)))} columns={[['announcement_date', '公告日'], ['title', '公告'], ['source_url', '原文']]} /></>}
             </>}
             <FundSourceCoverage
               dataset={activeDataset}
