@@ -216,7 +216,13 @@ export function PageActionsMenu({ context, ready }: { context: AssistantContext;
                   )
                 })}
               </div>
-              <div className="mt-2 border-t border-dashed border-border pt-1.5 text-[10.5px] leading-relaxed text-secondary">⌘K 打开助手｜chips 来自 POST /api/custom/assistant/suggests（按 page_id/symbol/区间生成，上限 6 条）· 动作受 PAGE_ACTION_ALLOWLIST 门禁，执行前确认</div>
+              <div className="mt-2 border-t border-dashed border-border pt-1.5 text-[10.5px] leading-relaxed text-secondary">
+                ⌘K 打开助手。建议按本页内容生成，最多 6 条；动作执行前会先确认。
+                <details aria-label="技术细节" className="mt-0.5">
+                  <summary className="cursor-pointer">技术细节</summary>
+                  <span className="mt-1 block">建议来自 POST /api/custom/assistant/suggests（按 page_id/symbol/区间生成）；动作受 PAGE_ACTION_ALLOWLIST 门禁。</span>
+                </details>
+              </div>
             </>
           )}
         </div>

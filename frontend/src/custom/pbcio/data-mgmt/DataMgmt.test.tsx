@@ -15,6 +15,7 @@ import {
   DataPlansPage,
   DataSourcesPage,
   JobFlow,
+  PlanTable,
   QuotaBlock,
   SourceCard,
   StatusBadge,
@@ -308,4 +309,62 @@ it('整改 1-② 数据集 chips 走来源中文标签，回退原键', async ()
   expect(node.textContent).toContain('历史日线')
   expect(node.textContent).toContain('基金净值')
   expect(node.textContent).not.toContain('daily')
+})
+
+// ——— 整改批次 2（更新任务页 UX，方案记录 quality-20261214/数据源页整改_批次2.md）———
+
+it('整改2 PlanTable 表底给动作说明，PUT /schedules 口径收进技术细节折叠，全表无 · 装饰', async () => {
+  const plans = [{ id: 'plan-1', label: '日线补数', enabled: true, interval_minutes: 60, priority: 1, request: { source: 'tushare', dataset: 'daily', params: {} } }]
+  await mount(<PlanTable plans={plans} planCoverage={{}} onToggle={vi.fn()} onRun={vi.fn()} />)
+  const main = [...node.querySelectorAll('p')].find((el) => el.textContent?.startsWith('启用开关即时更新计划'))!
+  expect(main.textContent).toBe('启用开关即时更新计划，只改这一项，不影响其他计划。')
+  const details = node.querySelector('details')!
+  expect(details.querySelector('summary')?.textContent).toBe('技术细节')
+  expect(details.textContent).toContain('PUT /schedules')
+  expect(node.textContent).not.toContain('·')
+})
+
+it('整改2 任务页错误态四要素：哪项失败、还能用什么、怎么恢复', async () => {
+  mocks.sources.mockRejectedValue(new Error('后端服务没有响应'))
+  mocks.jobs.mockResolvedValue({ jobs: [] })
+  await mount(<DataPlansPage />)
+  await vi.waitFor(() => expect(node.textContent).toContain('更新计划与任务记录没能加载出来'))
+  expect(node.textContent).toContain('后端服务没有响应')
+  expect(node.textContent).toContain('数据源页仍可测试连接、立即同步和查看水位')
+  const retry = [...node.querySelectorAll('button')].find((el) => el.textContent === '重试')!
+  expect(retry).toBeTruthy()
+  mocks.sources.mockResolvedValue({ sources: [SOURCE], routes: {}, schedules: [], generation: 1 })
+  await act(async () => retry.click())
+  await vi.waitFor(() => expect(node.textContent).toContain('手工补数'))
+})
+
+it('整改2 任务页操作失败错误态换口吻，重试后页面恢复', async () => {
+  const plans = [{ id: 'plan-1', label: '计划1', enabled: true, interval_minutes: 60, priority: 1, request: { source: 'tushare', dataset: 'daily', params: {} } }]
+  mocks.sources.mockResolvedValue({ sources: [SOURCE], routes: {}, schedules: plans, generation: 1 })
+  mocks.jobs.mockResolvedValue({ jobs: [] })
+  mocks.schedules.mockRejectedValue(new Error('保存失败'))
+  await mount(<DataPlansPage />)
+  let toggle: HTMLInputElement | null = null
+  await vi.waitFor(() => {
+    toggle = node.querySelector<HTMLInputElement>('input[type="checkbox"][aria-label^="启用 "]')
+    expect(toggle).toBeTruthy()
+  })
+  await act(async () => toggle!.click())
+  await vi.waitFor(() => expect(node.textContent).toContain('刚才的改动没有保存成功'))
+  expect(node.textContent).toContain('数据源页仍可测试连接、立即同步和查看水位')
+  mocks.schedules.mockResolvedValue({})
+  const retry = [...node.querySelectorAll('button')].find((el) => el.textContent === '重试')!
+  await act(async () => retry.click())
+  await vi.waitFor(() => expect(node.querySelector('input[type="checkbox"]')).toBeTruthy())
+})
+
+it('整改2 任务页空态四要素与配置深链', async () => {
+  mocks.sources.mockResolvedValue({ sources: [], routes: {}, schedules: [], generation: 1 })
+  mocks.jobs.mockResolvedValue({ jobs: [] })
+  await mount(<DataPlansPage />)
+  await vi.waitFor(() => expect(node.textContent).toContain('数据源未初始化'))
+  expect(node.textContent).toContain('更新计划与任务记录都是空的')
+  expect(node.textContent).toContain('数据覆盖页')
+  const link = [...node.querySelectorAll('a')].find((el) => el.textContent === '打开数据源配置')!
+  expect(link.getAttribute('href')).toContain('/settings?tab=data-sources')
 })

@@ -15,10 +15,10 @@ export function planGroup(job: JobSummary, plans: ScheduleRow[]): { key: string;
     return {
       key: plan.id,
       label: plan.label || plan.name || plan.id,
-      sub: `${plan.id} · ${plan.request.source} · ${plan.request.dataset}`
+      sub: `${plan.id}（${plan.request.source}、${plan.request.dataset}）`
     }
   }
-  return { key: '__manual__', label: '手工补数与临时任务', sub: '无匹配计划 · POST /sync 直提' }
+  return { key: '__manual__', label: '手工补数与临时任务', sub: '无匹配计划，来自手工补数或临时提交' }
 }
 
 /** 耗时格式化：<1 分钟秒（1 位小数），<1 小时 分秒，≥1 小时时分。 */
@@ -44,7 +44,7 @@ export function jobDuration(job: JobSummary, now: number = Date.now()): string {
   return formatDuration(end - started)
 }
 
-/** 请求/参数摘要：source · dataset [· symbol] [· 起→止 / 交易日]。 */
+/** 请求/参数摘要：source、dataset [、symbol] [、起→止 / 交易日]。 */
 export function requestSummary(job: JobSummary): string {
   const params = (job.request.params ?? {}) as Record<string, unknown>
   const bits = [job.request.source, job.request.dataset]
@@ -57,7 +57,7 @@ export function requestSummary(job: JobSummary): string {
   } else if (typeof params.date === 'string' && params.date) {
     bits.push(params.date)
   }
-  return bits.join(' · ')
+  return bits.join('、')
 }
 
 /** 运行历史：窗口内按计划分组表格；默认窗 0 行整块隐藏，扩窗后仍 0 给一句最小提示。 */
@@ -79,7 +79,7 @@ export function RunsTable({ jobs, plans, highlightId, expandedId, detail, onExpa
   })
   if (!rows.length) {
     return windowHours > DM.jobs_summary_window_h
-      ? <p className="text-xs text-secondary">{DM.jobs_summary_window_h}h 内无运行记录</p>
+      ? <p className="text-xs text-secondary">近 {Math.round(windowHours / 24)} 天没有运行记录。手工补数提交后会出现在这里，自动计划运行后同样有记录。</p>
       : null
   }
   const olderExists = jobs.length > rows.length
@@ -166,14 +166,14 @@ export function RunsTable({ jobs, plans, highlightId, expandedId, detail, onExpa
                               ? <span className="text-secondary">读取详情…</span>
                               : (
                                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                                  <code className="text-secondary">attempts={detail.attempts}</code>
+                                  <span className="text-secondary">已尝试 {detail.attempts} 次</span>
                                   {detail.error_category && (
-                                    <code className="text-secondary">error_category={detail.error_category}</code>
+                                    <span className="text-secondary">错误类别 {detail.error_category}</span>
                                   )}
                                   {detail.child_progress && (
-                                    <code className="text-secondary">
-                                      child_progress {detail.child_progress.total - detail.child_progress.active}/{detail.child_progress.total}
-                                    </code>
+                                    <span className="text-secondary">
+                                      本批 {detail.child_progress.total} 个子任务已完成 {detail.child_progress.total - detail.child_progress.active} 个
+                                    </span>
                                   )}
                                   {detail.error && <span className="text-danger">{detail.error}</span>}
                                   <Button onClick={() => onExpand(null)}>收起</Button>

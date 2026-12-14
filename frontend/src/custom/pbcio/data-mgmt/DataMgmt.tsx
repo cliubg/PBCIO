@@ -188,7 +188,7 @@ export function PlanTable({ plans, planCoverage, onToggle, onRun, pendingId }: {
                     <div>{label}</div>
                     <code className="break-all text-xs text-secondary">{plan.id}</code>
                   </td>
-                  <td className="py-2 pr-3 text-xs">{plan.request?.source} · {plan.request?.dataset}</td>
+                  <td className="py-2 pr-3 text-xs">{plan.request?.source}、{plan.request?.dataset}</td>
                   <td className="py-2 pr-3 text-xs">{plan.interval_minutes} 分钟</td>
                   <td className="py-2 pr-3 text-xs">{plan.priority ?? 1}</td>
                   <td className="py-2 pr-3">
@@ -202,8 +202,8 @@ export function PlanTable({ plans, planCoverage, onToggle, onRun, pendingId }: {
                   </td>
                   <td className="py-2 pr-3 text-xs">
                     {coverage?.last_date
-                      ? <span>{coverage.last_date}{coverage.updated_at ? ` · ${fmtPbcioTime(coverage.updated_at)}` : ''}</span>
-                      : <span className="text-secondary">—（尚无产出）{coverage?.updated_at ? ` · ${fmtPbcioTime(coverage.updated_at)}` : ''}</span>}
+                      ? <span>{coverage.last_date}{coverage.updated_at ? `，${fmtPbcioTime(coverage.updated_at)}` : ''}</span>
+                      : <span className="text-secondary">—（尚无产出）{coverage?.updated_at ? `，${fmtPbcioTime(coverage.updated_at)}` : ''}</span>}
                   </td>
                   <td className="py-2 pr-3">
                     <Button disabled={pendingId === plan.id} onClick={() => onRun(plan)}>立即执行</Button>
@@ -214,7 +214,11 @@ export function PlanTable({ plans, planCoverage, onToggle, onRun, pendingId }: {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-secondary">回写 = PUT /schedules 全量替换：带全部计划再改目标项，否则默认计划丢失。</p>
+      <p className="text-xs text-secondary">启用开关即时更新计划，只改这一项，不影响其他计划。</p>
+      <details className="text-xs text-secondary">
+        <summary className="cursor-pointer">技术细节</summary>
+        <span className="mt-1 block">计划保存走 PUT /schedules 全量替换：手工调用需携带全部计划，漏传的计划会丢失。</span>
+      </details>
     </section>
   )
 }
@@ -271,7 +275,7 @@ export function JobFlow({ jobs, windowHours, onRetry, expandedId, detail, onExpa
                     ? <span className="text-secondary">读取详情…</span>
                     : (
                       <>
-                        <p>执行尝试 {detail.attempts} 次 · 状态 {statusLabel(detail.status)}</p>
+                        <p>执行尝试 {detail.attempts} 次，状态 {statusLabel(detail.status)}</p>
                         {detail.child_progress && (
                           <p className="text-secondary">
                             本批共 {detail.child_progress.total} 个子任务，仍有 {detail.child_progress.active} 个在执行或等待。
@@ -448,7 +452,7 @@ export function SyncFormV2({ fixedSource, sources, onDone }: {
       {error && <div role="alert" className="text-xs text-danger">{errorMessage(error)}</div>}
       {sync.isSuccess && (
         <div role="status" className="text-xs text-bull">
-          已提交 {sync.data?.jobs?.length ?? (sync.data?.job ? 1 : 0)} 个任务，进度见下方作业流。
+          已提交 {sync.data?.jobs?.length ?? (sync.data?.job ? 1 : 0)} 个任务，进度见下方运行历史。
         </div>
       )}
       {schedule.isSuccess && <div role="status" className="text-xs text-bull">已加入更新计划（每 {interval} 分钟运行一次）。</div>}
@@ -607,10 +611,30 @@ export function DataPlansPage() {
   }, [jobsQuery.dataUpdatedAt, highlightId])
 
   const loading = sourcesQuery.isLoading || jobsQuery.isLoading
-  const errored = sourcesQuery.error ?? jobsQuery.error ?? actionErr
+  const loadError = sourcesQuery.error ?? jobsQuery.error
+  const errored = loadError ?? actionErr
+  const retryLoad = () => {
+    setActionErr(null)
+    void sourcesQuery.refetch()
+    void jobsQuery.refetch()
+  }
   if (loading) return <Notice loading />
-  if (errored) return <Notice error={errored} />
-  if (!sources.length) return <Notice empty="数据源未初始化" />
+  if (errored) return (
+    <div className="space-y-2">
+      <Notice error={errored} onRetry={retryLoad} />
+      <p className="text-xs text-secondary">
+        {loadError ? '更新计划与任务记录没能加载出来。' : '刚才的改动没有保存成功。'}
+        数据源页仍可测试连接、立即同步和查看水位。点「重试」重新加载本页。
+      </p>
+    </div>
+  )
+  if (!sources.length) return (
+    <section className="space-y-2 rounded-lg border border-border bg-surface p-4 text-sm">
+      <p>数据源未初始化，更新计划与任务记录都是空的。</p>
+      <p className="text-xs text-secondary">先到数据源配置初始化并启用至少一个数据源，回到本页即可设置更新计划、提交补数和查看任务进度。已入库的数据仍可在数据覆盖页查看。</p>
+      <Link to="/settings?tab=data-sources" className={buttonClass}>打开数据源配置</Link>
+    </section>
+  )
   return (
     <>
       {/* v3-① 手工补数精简表单（规格 M1）；完整参数折叠其后（拍板③）。 */}
