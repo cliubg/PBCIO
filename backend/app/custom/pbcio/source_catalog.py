@@ -166,6 +166,29 @@ def _series_catalog_choices(choices: dict, directory: dict[str, dict]) -> dict:
     return output
 
 
+def source_dataset_labels(name: str, datasets) -> dict:
+    """数据集中文标签（GET /sources 展示字段与 TSP 目录同口径，整改批次 1）。"""
+    labels = {dataset: DATA_LABELS.get(dataset, dataset) for dataset in datasets}
+    if name == 'tushare':
+        labels['fund_assets'] = '基金份额'
+        labels['daily'] = '境内日线行情'
+    elif name == 'eastmoney':
+        labels['fund_assets'] = '基金规模'
+        labels['daily'] = '指数日线'
+    elif name == 'csi':
+        labels['index_valuation'] = '指数市盈率'
+    elif name == 'shiller':
+        labels['index_valuation'] = '标普500市盈率'
+    elif name in {'yahoo', 'nasdaq', 'alpaca', 'sina'}:
+        labels['daily'] = '美股日线'
+    elif name in {'hsi', 'shenwan'}:
+        labels['daily'] = '指数日线'
+    elif name == 'fuyao':
+        labels['daily'] = '现货基准指数日线'
+        labels['catalog'] = '境内公募目录'
+    return labels
+
+
 class ResearchSourceCatalog(DataSourceCatalog):
     def list_sources(self, context: DataSourceCatalogContext) -> tuple[dict, ...]:
         service = get_service(context.data_dir, context.repository)
@@ -174,24 +197,7 @@ class ResearchSourceCatalog(DataSourceCatalog):
         output = []
         for source in state['sources']:
             name = source['name']
-            labels = {dataset: DATA_LABELS.get(dataset, dataset) for dataset in source['datasets']}
-            if name == 'tushare':
-                labels['fund_assets'] = '基金份额'
-                labels['daily'] = '境内日线行情'
-            elif name == 'eastmoney':
-                labels['fund_assets'] = '基金规模'
-                labels['daily'] = '指数日线'
-            elif name == 'csi':
-                labels['index_valuation'] = '指数市盈率'
-            elif name == 'shiller':
-                labels['index_valuation'] = '标普500市盈率'
-            elif name in {'yahoo', 'nasdaq', 'alpaca', 'sina'}:
-                labels['daily'] = '美股日线'
-            elif name in {'hsi', 'shenwan'}:
-                labels['daily'] = '指数日线'
-            elif name == 'fuyao':
-                labels['daily'] = '现货基准指数日线'
-                labels['catalog'] = '境内公募目录'
+            labels = source_dataset_labels(name, source['datasets'])
             terms = SOURCE_TERMS.get(name)
             choices = SOURCE_CHOICES.get(name)
             if name in FX_SOURCES:

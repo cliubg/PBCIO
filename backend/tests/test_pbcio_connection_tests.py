@@ -67,3 +67,14 @@ def test_treasury_connection_test_matches_the_curve_symbol_returned_by_treasury(
     assert result['status'] == 'succeeded'
     assert result['published'] is False
     assert service.store.manifest()['generation'] == 0
+
+
+def test_sources_expose_dataset_labels_for_card_chips(tmp_path):
+    """整改批次 1：GET /sources 每个来源带 dataset_labels（数据源卡 chips 中文标签）。"""
+    service = ResearchService(tmp_path)
+    items = service.sources()['sources']
+    assert items
+    tushare = next(row for row in items if row['name'] == 'tushare')
+    assert tushare['dataset_labels']['daily'] == '境内日线行情'
+    for row in items:
+        assert set(row['dataset_labels']) == set(row['datasets'])

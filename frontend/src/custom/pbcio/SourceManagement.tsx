@@ -127,7 +127,11 @@ const DATA_SOURCE_ACTION_IDS = [
 ]
 
 export function Sources() {
-  return <><ResearchHeader title="数据源" path="数据管理 / 数据源" context={{ page_id: 'data.sources', action_ids: DATA_SOURCE_ACTION_IDS, domain: '数据管理', dataset: 'sources' }} /><div className="space-y-4 p-4 md:p-6"><DataSourcesPage /></div></>
+  return <><ResearchHeader title="数据源" path="数据管理 / 数据源" context={{ page_id: 'data.sources', action_ids: DATA_SOURCE_ACTION_IDS, domain: '数据管理', dataset: 'sources' }} /><div className="space-y-4 p-4 md:p-6">
+    {/* 整改批次 1-⑤：AI 入口产出说明，能力口径对齐 PAGE_ACTION_ALLOWLIST['data.sources'] 与本页建议 chips。 */}
+    <p className="text-xs text-secondary">AI 能读本页状态给出数据源体检和补数建议，也能代跑同步、启停来源和切换主源，执行前会先向你确认。</p>
+    <DataSourcesPage />
+  </div></>
 }
 
 export function SourceManager({ highlight }: { highlight?: string } = {}) {

@@ -73,7 +73,7 @@ function publisherCoverage(metadata: unknown) {
     ? `源方观察日 ${scope.observed_start} 至 ${scope.observed_end}，共 ${scope.observed_days} 日`
     : ''
   const unavailable = Array.isArray(scope.unavailable_years) ? scope.unavailable_years.filter(Number.isInteger) : []
-  return [observed, unavailable.length > 0 ? `未取得年度文件 ${unavailable.join('、')}` : ''].filter(Boolean).join(' · ')
+  return [observed, unavailable.length > 0 ? `未取得年度文件 ${unavailable.join('、')}` : ''].filter(Boolean).join('，')
 }
 
 function SourceReceipts({ source }: { source: ManagedDataSourceItem }) {
@@ -84,7 +84,7 @@ function SourceReceipts({ source }: { source: ManagedDataSourceItem }) {
     const requestedDates = health.requested_date || [health.requested_start_date, health.requested_end_date].filter(Boolean).join(' 至 ')
     return {
       dataset: source.dataset_labels?.[dataset] || dataset,
-      scope: [label, requestedDates && '同步区间 ' + requestedDates].filter(Boolean).join(' · '),
+      scope: [label, requestedDates && '同步区间 ' + requestedDates].filter(Boolean).join('，'),
       coverage: publisherCoverage(health),
       status: health.display_status
         ? STATUS[String(health.display_status)] || String(health.display_status)
@@ -197,9 +197,13 @@ export function SourceDetail({ source, refresh, nativeAvailable, nativeProbe }: 
         <span className="text-secondary">{returnLink.note}</span>
       </div>}
     {toggleSource.isSuccess && !enabled && <p className="text-xs text-secondary">该来源的自动更新已暂停，已同步的历史可以继续查询。</p>}
-    {source.usage_note && <p className="text-xs leading-relaxed text-secondary">{source.usage_note}
-      {source.terms_url && <a className="ml-2 text-accent underline" href={source.terms_url} target="_blank" rel="noreferrer">查看官方使用说明</a>}
-    </p>}
+    {/* 整改批次 1（B-口径长句）：来源使用条款/口径说明收进折叠，不占正文。 */}
+    {source.usage_note && <details className="rounded-btn border border-border/60 p-3">
+      <summary className="cursor-pointer text-sm text-secondary">来源与使用说明</summary>
+      <p className="mt-2 text-xs leading-relaxed text-secondary">{source.usage_note}
+        {source.terms_url && <a className="ml-2 text-accent underline" href={source.terms_url} target="_blank" rel="noreferrer">查看官方使用说明</a>}
+      </p>
+    </details>}
     <section className="space-y-3">{!embedded && <><h3 className="text-sm font-medium">连接设置</h3>
       <div className="pbcio-form-grid">{fields.filter(field => PRIMARY.has(field.name)).map(renderField)}</div>
       {useIfindHttp && <p className="text-xs text-secondary">HTTP 目前支持日线。保存后会暂停这张卡片上需要 MCP 的更新计划。</p>}
@@ -209,14 +213,14 @@ export function SourceDetail({ source, refresh, nativeAvailable, nativeProbe }: 
       {fields.some(field => !PRIMARY.has(field.name)) && <details className="rounded-btn border border-border/60 p-3"><summary className="cursor-pointer text-sm text-secondary">高级设置</summary><div className="mt-3 pbcio-form-grid">{fields.filter(field => !PRIMARY.has(field.name)).map(renderField)}</div></details>}</>}
       <div className="flex flex-wrap items-center gap-3">{!embedded && <Button onClick={() => save.mutate()} disabled={save.isPending || toggleSource.isPending}>保存配置</Button>}<Button onClick={() => test.mutate()} disabled={save.isPending || test.isPending || nativeAvailable === false}>{embedded ? '测试研究数据' : '测试连接'}</Button><Button onClick={() => setShowUsage(true)} disabled={!enabled || nativeAvailable === false}>套用</Button>{save.isSuccess && <span role="status" className="text-sm text-secondary">已保存</span>}</div>
       <Notice error={save.error ?? test.error ?? toggleSource.error} />
-      {connection && <p role="status" className={'text-sm ' + (connection.status === 'failed' ? 'text-danger' : 'text-secondary')}>
-        {String(connection.message || '')}
-        {connection.transport === 'http' && ' · HTTP 接口'}
-        {connection.transport === 'mcp' && ' · MCP 接口'}
-        {connection.transport === 'archive' && ' · 本地归档'}
-        {typeof connection.archive_latest_filing_date === 'string' && ` · 归档内最新样本申报 ${connection.archive_latest_filing_date}`}
-        {checkedLabel && ` · 测试范围 ${checkedLabel}`}
-        {sampleRows !== null && ` · 收到 ${sampleRows.toLocaleString('zh-CN')} 条样本`}
+      {connection && <p role="status" className={'flex flex-wrap items-center gap-x-3 gap-y-1 text-sm ' + (connection.status === 'failed' ? 'text-danger' : 'text-secondary')}>
+        <span>{String(connection.message || '')}</span>
+        {connection.transport === 'http' && <span>HTTP 接口</span>}
+        {connection.transport === 'mcp' && <span>MCP 接口</span>}
+        {connection.transport === 'archive' && <span>本地归档</span>}
+        {typeof connection.archive_latest_filing_date === 'string' && <span>归档内最新样本申报 {connection.archive_latest_filing_date}</span>}
+        {checkedLabel && <span>测试范围 {checkedLabel}</span>}
+        {sampleRows !== null && <span>收到 {sampleRows.toLocaleString('zh-CN')} 条样本</span>}
       </p>}
       <p className="text-xs text-secondary">测试连接只检查接口，不会写入行情或研究数据。</p>
     </section>
@@ -382,7 +386,7 @@ function SourceSyncControls({ source, refresh, returnLink }: { source: ManagedDa
       {batchCount > 1 ? <div role="status" className="rounded-btn bg-elevated/30 p-3 text-sm">
         已提交 {batchCount} 批同步任务 <Link className="ml-2 text-accent underline" to="/research/tasks">查看更新任务</Link>
       </div> : receipt && <div role="status" className="space-y-1 rounded-btn bg-elevated/30 p-3 text-sm">
-        <p>{receipt.status === 'dispatched' && !syncInProgress(receipt) ? '分批任务已结束' : STATUS[receipt.status] || receipt.status}{receipt.result?.rows_received != null && ' · 接收 ' + receipt.result.rows_received + ' 条'}</p>
+        <p>{receipt.status === 'dispatched' && !syncInProgress(receipt) ? '分批任务已结束' : STATUS[receipt.status] || receipt.status}{receipt.result?.rows_received != null && '，接收 ' + receipt.result.rows_received + ' 条'}</p>
         {historyCoverage && <p className="text-xs text-secondary">{historyCoverage}</p>}
         {(officialFund || officialFilings || officialSummary) && <FundNavReceipt metadata={receipt.result?.metadata} />}
         {typeof receipt.result?.reason === 'string' && <p className="text-xs text-secondary">{receipt.result.reason}</p>}
@@ -393,7 +397,7 @@ function SourceSyncControls({ source, refresh, returnLink }: { source: ManagedDa
     </section>
     {plans.length > 0 && <section className="space-y-3 border-t border-border/60 pt-4"><h3 className="text-sm font-medium">自动更新</h3><p className="text-xs text-secondary">以下开关控制各项已配置的自动计划，范围按计划名称显示。</p><div className="max-h-64 overflow-auto space-y-2">{plans.map(item => {
       const coverage = planCoverage[String(item.id)]
-      return <label key={String(item.id)} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={!!item.enabled} disabled={toggle.isPending || !source.enabled} onChange={() => toggle.mutate(item.id)} /><span>{String(item.label || item.name || item.id)}<span className="ml-2 text-xs text-secondary">{frequency(Number(item.interval_minutes || 60))}</span>{coverage ? <span className="ml-2 text-xs text-secondary">增量截止日 {coverage.last_date || '—'} · 更新 {coverage.updated_at || '—'}</span> : null}</span></label>
+      return <label key={String(item.id)} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={!!item.enabled} disabled={toggle.isPending || !source.enabled} onChange={() => toggle.mutate(item.id)} /><span>{String(item.label || item.name || item.id)}<span className="ml-2 text-xs text-secondary">{frequency(Number(item.interval_minutes || 60))}</span>{coverage ? <span className="ml-2 text-xs text-secondary">增量截止日 {coverage.last_date || '—'}，更新 {coverage.updated_at || '—'}</span> : null}</span></label>
     })}</div></section>}
   </>
 }

@@ -237,3 +237,75 @@ it('task-47 额度实数：接 /usage 显示调用/上限，限额缺失时按�
   await vi.waitFor(() => expect(mocks.sources).toHaveBeenCalled())
   expect(node.textContent).not.toContain('当日 API 调用')
 })
+
+// ——— 整改批次 1（数据源页 UX，方案记录 quality-20261214/数据源页整改_批次1.md）———
+
+it('整改 1-④ 落后行带后果短句与去同步动作，未启用时禁用并提示', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-11T12:00:00Z'))
+  const onSync = vi.fn()
+  await mount(<WatermarkRow lastDate="2026-09-01" onSync={onSync} syncDisabled />)
+  expect(node.textContent).toContain('落后 101 天，这期间的新数据查不到')
+  const blocked = [...node.querySelectorAll('button')].find((el) => el.textContent === '去同步')!
+  expect(blocked).toBeTruthy()
+  expect(blocked.disabled).toBe(true)
+  expect(blocked.title).toBe('启用后可同步')
+  await mount(<WatermarkRow lastDate="2026-09-01" onSync={onSync} />)
+  const ready = [...node.querySelectorAll('button')].find((el) => el.textContent === '去同步')!
+  expect(ready.disabled).toBe(false)
+  await act(async () => ready.click())
+  expect(onSync).toHaveBeenCalledTimes(1)
+})
+
+it('整改 1-④ 去同步按水位数据集定向提交，立即同步提交后出任务链接', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-11T12:00:00Z'))
+  mocks.sources.mockResolvedValue({ sources: [SOURCE], routes: {}, schedules: [], generation: 1 })
+  mocks.coverage.mockResolvedValue({
+    datasets: [
+      { dataset: 'daily', source: 'tushare', entities: 1, rows: 10, first_date: '2026-01-01', last_date: '2026-08-01', updated_at: '2026-12-10T01:00:00Z' },
+      { dataset: 'fund_nav', source: 'tushare', entities: 1, rows: 5, first_date: '2026-01-01', last_date: '2026-09-01', updated_at: '2026-12-10T01:00:00Z' },
+    ],
+    generation: 1,
+  })
+  mocks.sync.mockResolvedValue({ job: { id: 'job-1' } })
+  await mount(<DataSourcesPage />)
+  await click('去同步')
+  await vi.waitFor(() => expect(mocks.sync).toHaveBeenCalledWith('tushare', 'fund_nav', {}, 1))
+  await vi.waitFor(() => expect(node.textContent).toContain('已给 Tushare 提交同步任务 1 个'))
+  const link = [...node.querySelectorAll('a')].find((el) => el.textContent?.includes('查看进度与回执'))!
+  expect(link.getAttribute('href')).toContain('/research/tasks?job=job-1')
+  // B-内部字段外露：概览不再展示 generation 计数。
+  expect(node.textContent).not.toContain('generation')
+})
+
+it('整改 1-③ 未启用卡给先测通再启用引导，未测试卡给测试引导，配置深链到该源', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-11T12:00:00Z'))
+  const disabled: ResearchSource = { ...SOURCE, enabled: false }
+  mocks.sources.mockResolvedValue({ sources: [disabled], routes: {}, schedules: [], generation: 1 })
+  mocks.coverage.mockResolvedValue({ datasets: [], generation: 1 })
+  await mount(<DataSourcesPage />)
+  await vi.waitFor(() => expect(node.textContent).toContain('先测通再启用'))
+  const syncButton = [...node.querySelectorAll('button')].find((el) => el.textContent === '立即同步')!
+  expect(syncButton.disabled).toBe(true)
+  expect(syncButton.title).toBe('启用后可同步')
+  const config = [...node.querySelectorAll('a')].find((el) => el.textContent === '配置')!
+  expect(config.getAttribute('href')).toContain('/settings?tab=data-sources&source=tushare')
+  await mount(<SourceCard source={SOURCE} pages={[]} onTest={vi.fn()} onSync={vi.fn()} />)
+  expect(node.textContent).toContain('还没测过连接')
+})
+
+it('整改 1-② 数据集 chips 走来源中文标签，回退原键', async () => {
+  await mount(
+    <SourceCard
+      source={{ ...SOURCE, dataset_labels: { daily: '历史日线', fund_nav: '基金净值' } }}
+      pages={['个股行情']}
+      onTest={vi.fn()}
+      onSync={vi.fn()}
+    />,
+  )
+  expect(node.textContent).toContain('历史日线')
+  expect(node.textContent).toContain('基金净值')
+  expect(node.textContent).not.toContain('daily')
+})

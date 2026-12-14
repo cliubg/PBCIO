@@ -28,38 +28,57 @@ export function StatusBadge({ displayStatus, error, errorCategory, checkedAt }: 
 }) {
   let text = statusLabel(displayStatus)
   if (displayStatus === 'succeeded') text = checkedAt ? `测试通过 ${fmtPbcioTime(checkedAt)}` : '测试通过'
-  else if (displayStatus === 'permission_failed') text = error ? `权限失败 · ${error}` : '权限失败'
-  else if (displayStatus === 'upstream_failed') text = error ? `上游失败 · ${error}` : errorCategory ? `上游失败 · ${errorCategory}` : '上游失败'
+  else if (displayStatus === 'permission_failed') text = error ? `权限失败，${error}` : '权限失败'
+  else if (displayStatus === 'upstream_failed') text = error ? `上游失败，${error}` : errorCategory ? `上游失败，${errorCategory}` : '上游失败'
   else if (displayStatus === 'not_tested') text = '未测试'
   return <span className={`text-xs ${statusClass(displayStatus)}`} data-status={displayStatus}>{text}</span>
 }
 
-/** 水位行（数据源卡内）：无 last_date 整行隐藏（规格 §6.2）。 */
-export function WatermarkRow({ lastDate, dateRole, updatedAt, rows }: {
+/** 水位行（数据源卡内）：无 last_date 整行隐藏（规格 §6.2）。
+ * 落后超期时给后果短句与「去同步」动作（整改批次 1-④）。 */
+export function WatermarkRow({ lastDate, dateRole, updatedAt, rows, onSync, syncDisabled }: {
   lastDate?: string | null
   dateRole?: string | null
   updatedAt?: string | null
   rows?: number
+  onSync?: () => void
+  syncDisabled?: boolean
 }) {
   if (!lastDate) return null
   const behind = daysBehind(lastDate)
+  const stale = behind !== null && behind > DM.stale_warn_days
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-secondary">
-      <span>水位 {lastDate}{dateRole ? ` · ${dateRole}` : ''}</span>
-      {typeof rows === 'number' && <span>· {rows} 行</span>}
-      {behind !== null && behind > DM.stale_warn_days && <span className="text-warning">落后 {behind} 天</span>}
-      {updatedAt && <span>{fmtPbcioTime(updatedAt)}</span>}
+    <div className="mt-2 space-y-1">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+        <span className="text-secondary">水位</span>
+        <span className="font-medium text-foreground">{lastDate}</span>
+        {dateRole && <span className="text-secondary">{dateRole}</span>}
+        {typeof rows === 'number' && <span className="text-secondary">{rows} 行</span>}
+        {updatedAt && <span className="text-secondary">{fmtPbcioTime(updatedAt)}</span>}
+      </div>
+      {stale && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-warning">落后 {behind} 天，这期间的新数据查不到</span>
+          {onSync && (
+            <button type="button" onClick={onSync} disabled={syncDisabled} title={syncDisabled ? '启用后可同步' : undefined}
+              className="rounded border border-warning/40 px-2 py-0.5 text-xs text-warning hover:bg-warning/10 disabled:opacity-50">去同步</button>
+          )}
+        </div>
+      )}
     </div>
   )
 }
 
-/** 数据源卡（设计稿模块一）：源名/数据集 chips/页面行/水位/健康回执/三动作。 */
+/** 数据源卡（设计稿模块一）：源名/数据集 chips/水位/健康回执/引导/页面行/三动作贴底。
+ * 整改批次 1：按钮行贴卡底对齐（1-①），水位主信息与说明分层（1-②），
+ * 未启用/未测试给「先测通再启用」引导（1-③），落后行带后果与动作（1-④），
+ * chips 用中文标签（B-内部字段外露），配置深链到该源（红线 5）。 */
 export function SourceCard({ source, pages, watermark, onTest, onSync, testing }: {
   source: ResearchSource
   pages: string[]
-  watermark?: { lastDate?: string | null; dateRole?: string | null; updatedAt?: string | null; rows?: number }
+  watermark?: { dataset?: string; lastDate?: string | null; dateRole?: string | null; updatedAt?: string | null; rows?: number }
   onTest: () => void
-  onSync: () => void
+  onSync: (dataset?: string) => void
   testing?: boolean
 }) {
   const connection = (source.connection_test ?? {}) as ResearchRow
@@ -68,8 +87,13 @@ export function SourceCard({ source, pages, watermark, onTest, onSync, testing }
   const errorCategory = typeof connection.error_category === 'string' ? connection.error_category : null
   const checkedAt = typeof connection.checked_at === 'string' ? connection.checked_at : null
   const unhealthy = displayStatus === 'permission_failed' || displayStatus === 'upstream_failed'
+  const guidance = displayStatus === 'not_enabled'
+    ? '先测通再启用：点测试连接确认可用，再到配置里启用。'
+    : displayStatus === 'not_tested'
+      ? '还没测过连接：先点测试连接确认可用。'
+      : ''
   return (
-    <section className="rounded-lg border border-border bg-surface p-3" data-element="source-card">
+    <section className="flex h-full flex-col rounded-lg border border-border bg-surface p-3" data-element="source-card">
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="text-sm font-medium">{source.display_name || source.name}</div>
@@ -79,29 +103,30 @@ export function SourceCard({ source, pages, watermark, onTest, onSync, testing }
       </div>
       <div className="mt-2 flex flex-wrap gap-1">
         {source.datasets.map(dataset => (
-          <span key={dataset} className="rounded bg-elevated px-1.5 py-0.5 text-xs text-secondary">{dataset}</span>
+          <span key={dataset} className="rounded bg-elevated px-1.5 py-0.5 text-xs text-secondary">{source.dataset_labels?.[dataset] || dataset}</span>
         ))}
       </div>
-      {pages.length > 0 && <div className="mt-2 text-xs text-secondary">页面 {pages.join('、')}</div>}
-      <WatermarkRow {...(watermark ?? {})} />
+      <WatermarkRow {...(watermark ?? {})} onSync={() => onSync(watermark?.dataset)} syncDisabled={!source.enabled} />
       {unhealthy && (
         <div className="mt-2 text-xs text-danger">
           {displayStatus === 'permission_failed' ? '权限失败' : '上游失败'}（数据同步将无法继续）
         </div>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
+      {guidance && <p className="mt-2 text-xs text-accent">{guidance}</p>}
+      {pages.length > 0 && <div className="mt-2 text-xs text-secondary">页面 {pages.join('、')}</div>}
+      <div className="mt-auto flex flex-wrap gap-2 pt-3">
         <Button onClick={onTest} disabled={testing}>测试连接</Button>
-        <Button onClick={onSync} disabled={!source.enabled}>立即同步</Button>
-        <Link to="/settings?tab=data-sources" className={buttonClass}>配置</Link>
+        <Button onClick={() => onSync()} disabled={!source.enabled} title={source.enabled ? undefined : '启用后可同步'}>立即同步</Button>
+        <Link to={'/settings?tab=data-sources&source=' + encodeURIComponent(source.name)} className={buttonClass}>配置</Link>
       </div>
     </section>
   )
 }
 
-/** 概览 stat（设计稿模块二）：数据集数+generation、最新水位、数据源数+已启用。 */
-export function OverviewBar({ datasets, generation, latest, sources, enabled }: {
+/** 概览 stat（设计稿模块二）：数据集数、最新水位、数据源数+已启用。
+ * 整改批次 1：去掉 generation 内部计数（B-内部字段外露），水位行去 `·` 分隔。 */
+export function OverviewBar({ datasets, latest, sources, enabled }: {
   datasets: number
-  generation: number
   latest?: { date: string; dataset: string; updatedAt?: string | null } | null
   sources: number
   enabled: number
@@ -111,13 +136,13 @@ export function OverviewBar({ datasets, generation, latest, sources, enabled }: 
       <div>
         <span className="text-secondary">数据集 </span>
         {datasets} 个
-        <span className="ml-2 text-xs text-secondary">generation {generation}</span>
       </div>
       {latest && (
-        <div>
-          <span className="text-secondary">最新水位 </span>
-          {latest.date} · {latest.dataset}
-          {latest.updatedAt && <span className="ml-2 text-xs text-secondary">{fmtPbcioTime(latest.updatedAt)}</span>}
+        <div className="flex flex-wrap items-center gap-x-2">
+          <span className="text-secondary">最新水位</span>
+          <span className="font-medium text-foreground">{latest.date}</span>
+          <span className="text-secondary">{latest.dataset}</span>
+          {latest.updatedAt && <span className="text-xs text-secondary">{fmtPbcioTime(latest.updatedAt)}</span>}
         </div>
       )}
       <div>
@@ -431,7 +456,9 @@ export function SyncFormV2({ fixedSource, sources, onDone }: {
   )
 }
 
-/** 数据源页容器（规格 §3.1）：轮询 sources+coverage，概览 + 卡片网格。 */
+/** 数据源页容器（规格 §3.1）：轮询 sources+coverage，概览 + 卡片网格。
+ * 整改批次 1：同步提交给结果条与任务链接（1-④）、空态带下一步（B-空态）、
+ * 错误态带重试，水位数据集用于定向补数。 */
 export function DataSourcesPage() {
   const queryClient = useQueryClient()
   const sourcesQuery = useQuery({ queryKey: QK.pbcioSources, queryFn: api.pbcioSources, refetchInterval: DM.refresh_interval_sec * 1000 })
@@ -439,14 +466,23 @@ export function DataSourcesPage() {
   // task-47：额度实数独立查询，失败/未返回不挡页面（QuotaBlock 自隐藏）。
   const usageQuery = useQuery({ queryKey: QK.pbcioUsage, queryFn: api.pbcioUsage, refetchInterval: DM.refresh_interval_sec * 1000 })
   const [actionErr, setActionErr] = useState<unknown>(null)
+  const [submitted, setSubmitted] = useState<{ name: string; jobId: string; count: number } | null>(null)
   const test = useMutation({
     mutationFn: api.pbcioTestSource,
     onSuccess: () => { void queryClient.invalidateQueries({ queryKey: QK.pbcioSources }) },
     onError: error => setActionErr(error)
   })
   const sync = useMutation({
-    mutationFn: (item: ResearchSource) => api.pbcioSync(item.name, item.datasets[0] ?? '', {}, 1),
-    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: QK.pbcioJobs }) },
+    mutationFn: ({ item, dataset }: { item: ResearchSource; dataset?: string }) =>
+      api.pbcioSync(item.name, dataset || item.datasets[0] || '', {}, 1),
+    onSuccess: (result, variables) => {
+      void queryClient.invalidateQueries({ queryKey: QK.pbcioJobs })
+      setSubmitted({
+        name: variables.item.display_name || variables.item.name,
+        jobId: result.job?.id || result.jobs?.[0]?.id || '',
+        count: result.jobs?.length ?? (result.job ? 1 : 0),
+      })
+    },
     onError: error => setActionErr(error)
   })
 
@@ -454,21 +490,40 @@ export function DataSourcesPage() {
   const coverage = coverageQuery.data?.datasets ?? []
   const loading = sourcesQuery.isLoading || coverageQuery.isLoading
   const errored = sourcesQuery.error ?? coverageQuery.error ?? actionErr
+  const retry = () => {
+    setActionErr(null)
+    void sourcesQuery.refetch()
+    void coverageQuery.refetch()
+  }
   if (loading) return <Notice loading />
-  if (errored) return <><Notice error={errored} /><QuotaBlock apiCallsToday={usageQuery.data?.apiCallsToday} apiQuotaLimit={usageQuery.data?.apiQuotaLimit} /></>
-  if (!sources.length) return <Notice empty="数据源未初始化" />
+  if (errored) return <><Notice error={errored} onRetry={retry} /><QuotaBlock apiCallsToday={usageQuery.data?.apiCallsToday} apiQuotaLimit={usageQuery.data?.apiQuotaLimit} /></>
+  if (!sources.length) return (
+    <section className="space-y-2 rounded-lg border border-border bg-surface p-4 text-sm">
+      <p>数据源未初始化。</p>
+      <p className="text-xs text-secondary">先到配置页检查数据源初始化状态，初始化后回到本页管理连接与同步。</p>
+      <Link to="/settings?tab=data-sources" className={buttonClass}>打开数据源配置</Link>
+    </section>
+  )
 
   let latest: { date: string; dataset: string; updatedAt?: string | null } | null = null
   for (const row of coverage) {
     if (row.last_date && (!latest || row.last_date > latest.date)) {
-      latest = { date: row.last_date, dataset: row.dataset, updatedAt: row.updated_at }
+      const label = sources.find(item => item.name === row.source)?.dataset_labels?.[row.dataset] || row.dataset
+      latest = { date: row.last_date, dataset: label, updatedAt: row.updated_at }
     }
   }
   return (
     <>
+      {submitted && (
+        <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-accent/20 bg-accent/5 p-3 text-sm">
+          <span>已给 {submitted.name} 提交同步任务 {submitted.count} 个。</span>
+          {submitted.jobId
+            ? <Link className="text-accent underline" to={'/research/tasks?job=' + encodeURIComponent(submitted.jobId)}>查看进度与回执</Link>
+            : <Link className="text-accent underline" to="/research/tasks">查看进度与回执</Link>}
+        </div>
+      )}
       <OverviewBar
         datasets={coverage.length}
-        generation={coverageQuery.data?.generation ?? 0}
         latest={latest}
         sources={sources.length}
         enabled={sources.filter(item => item.enabled).length}
@@ -481,10 +536,10 @@ export function DataSourcesPage() {
             pages={pagesForSource(item.name, item.datasets)}
             watermark={coverage
               .filter(row => row.source === item.name)
-              .map(row => ({ lastDate: row.last_date, dateRole: row.date_role, updatedAt: row.updated_at, rows: row.rows }))
+              .map(row => ({ dataset: row.dataset, lastDate: row.last_date, dateRole: row.date_role, updatedAt: row.updated_at, rows: row.rows }))
               .sort((a, b) => String(b.lastDate ?? '').localeCompare(String(a.lastDate ?? '')))[0]}
             onTest={() => test.mutate(item.name)}
-            onSync={() => sync.mutate(item)}
+            onSync={dataset => sync.mutate({ item, dataset })}
             testing={test.isPending && test.variables === item.name}
           />
         ))}

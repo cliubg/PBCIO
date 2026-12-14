@@ -432,6 +432,9 @@ class ResearchService:
 
     def sources(self) -> dict:
         from app.data_providers.pbcio import configured_datasets
+        # 整改批次 1：GET /sources 补数据集中文标签（dataset_labels），前端数据源卡 chips 用。
+        # 延迟导入：source_catalog 顶层 import 本模块（get_service），避免循环。
+        from .source_catalog import source_dataset_labels
 
         config = self.config()
         schedules = self.effective_schedules()
@@ -478,6 +481,7 @@ class ResearchService:
                     }
             items.append({
                 **spec, "datasets": datasets,
+                "dataset_labels": source_dataset_labels(name, datasets),
                 "enabled": saved.get("enabled", False), "config": redacted,
                 "credential_storage": storage,
                 "connection_test": connection,
