@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Sparkles } from 'lucide-react'
 import { FinancialPlot } from '@/components/charts/FinancialPlot'
 import { PageHeader } from '@/components/PageHeader'
 import { toast } from '@/components/Toast'
@@ -83,11 +82,17 @@ export function openPageAssistant(prompt?: string) {
   if (prompt) sendMessage(prompt)
 }
 
+/** 顶栏合并入口「AI 分析与动作」的固定分析项 prompt（原「AI 分析当前内容」按钮，文案原样收进菜单）。 */
+const PAGE_ANALYZE_PROMPT = '请基于当前页面选中的对象、期间、币种和已发布真实数据做研究分析，先给要点，再列关键依据、实际日期与来源，说明数据缺口。'
+
+/** 顶栏单按钮可及文案（批次 9 双按钮合并）。 */
+export const AI_ENTRY_LABEL = 'AI 分析与动作'
+export const AI_ENTRY_ARIA = '分析本页内容或执行本页动作'
+
 export function ResearchHeader({ title, path, context }: {
   title: string; path: string; context: AssistantContext
 }) {
   const location = useLocation()
-  const { sending } = useAssistantStore()
   const assistant = useAssistantAvailability()
   const liveContext = useResearchContext()
   const selectedContext = liveContext?.route === location.pathname ? liveContext : context
@@ -96,12 +101,7 @@ export function ResearchHeader({ title, path, context }: {
   const sourceLink = selectedContext.domain === '资产研究' && selectedContext.symbol ? '/settings?' + new URLSearchParams({ tab: 'data-sources', source_view: nativeSource ? 'market' : 'routing', dataset: selectedContext.dataset || 'daily', symbol: selectedContext.symbol, source: nativeSource ? '' : typeof selectedContext.filters?.source === 'string' ? selectedContext.filters.source : '' }) : ''
   usePageContext({ page: path, ...context }, true, 0)
   return <PageHeader title={title} subtitle={path} className="pl-14 md:pl-6" right={
-    <div className="flex flex-wrap items-center gap-3">{sourceLink && <Link className="text-sm text-accent underline" to={sourceLink}>来源与更新 ↗</Link>}<Button disabled={sending || !assistantReady} title={assistantReady ? undefined : '配置模型后方可使用页面 AI'} onClick={() => {
-      if (!assistantReady) return
-      const current = getResearchContext()
-      if (current?.route !== location.pathname) setResearchContext({ page: path, ...context, route: location.pathname })
-      openPageAssistant('请基于当前页面选中的对象、期间、币种和已发布真实数据做研究分析，先给要点，再列关键依据、实际日期与来源，说明数据缺口。')
-    }}><span className="inline-flex items-center gap-2"><Sparkles size={15} />{assistantReady ? 'AI 分析当前内容' : '配置模型后分析'}</span></Button><PageActionsMenu context={{ page: path, ...context }} ready={assistantReady} /></div>
+    <div className="flex flex-wrap items-center gap-3">{sourceLink && <Link className="text-sm text-accent underline" to={sourceLink}>来源与更新 ↗</Link>}<PageActionsMenu context={{ page: path, ...context }} ready={assistantReady} /></div>
   } />
 }
 
@@ -126,7 +126,12 @@ export function chipIntentTag(suggest: QuickSuggest): { text: string; action: bo
   return { text: '分析', action: false }
 }
 
-/** 页头「AI 本页动作」锚定面板：POST /suggests 生成本页 chips，点选开抽屉续聊（零高度增量）。 */
+/**
+ * 顶栏单按钮「AI 分析与动作」锚定面板（批次 9 双按钮合并）。
+ * 菜单分组呈现原两个入口的功能并集：
+ * - 组「分析当前内容」＝原独立按钮的固定分析 prompt（本文件 PAGE_ANALYZE_PROMPT）；
+ * - 组「本页动作」＝原菜单项，POST /suggests 生成本页 chips，点选开抽屉续聊，行为不变。
+ */
 export function PageActionsMenu({ context, ready }: { context: AssistantContext; ready: boolean }) {
   const location = useLocation()
   const [open, setOpen] = useState(false)
@@ -154,7 +159,19 @@ export function PageActionsMenu({ context, ready }: { context: AssistantContext;
       document.removeEventListener('mousedown', onPointerDown)
     }
   }, [open])
-  if (!ready) return null
+  if (!ready) {
+    return (
+      <button
+        type="button"
+        disabled
+        title="配置模型后方可使用页面 AI"
+        aria-label={AI_ENTRY_ARIA}
+        className="pbcio-button min-h-9 rounded-md border border-[#2563EB] px-3 py-1.5 text-sm font-semibold text-[#2563EB] hover:bg-[#2563EB]/10 disabled:opacity-50"
+      >
+        {AI_ENTRY_LABEL} <span aria-hidden="true">▾</span>
+      </button>
+    )
+  }
   const all = suggests.data ?? []
   const items = all.filter(item => !chipIntentTag(item).action || item.available !== false)
   const actionCount = items.filter(item => chipIntentTag(item).action).length
@@ -170,56 +187,68 @@ export function PageActionsMenu({ context, ready }: { context: AssistantContext;
     context.symbol ? `symbol=${context.symbol}` : '',
     context.start_date && context.end_date ? `start_date=${context.start_date}、end_date=${context.end_date}` : '',
   ].filter(Boolean)
-  // 空列表（0 条）只留按钮不弹面板；loading/error 保留面板内一行真实状态。
-  const panelVisible = open && (suggests.isLoading || Boolean(suggests.error) || items.length > 0)
+  // 点选菜单项与原按钮 1 动作同径：补本页上下文 → 关面板 → 抽屉按 prompt 续聊。
+  const runItem = (prompt: string) => {
+    const current = getResearchContext()
+    if (current?.route !== location.pathname) setResearchContext({ ...context, route: location.pathname })
+    setOpen(false)
+    openPageAssistant(prompt)
+  }
+  const itemClass = 'flex items-start gap-2 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-left text-xs leading-relaxed text-foreground hover:bg-overlay disabled:opacity-50'
   return (
     <div className="relative inline-block" ref={wrapRef}>
       <button
         type="button"
         aria-expanded={open}
         aria-haspopup="true"
-        title="本页可用的分析建议与允许动作"
+        aria-label={AI_ENTRY_ARIA}
+        title={AI_ENTRY_ARIA}
         onClick={() => setOpen(value => !value)}
         className="pbcio-button min-h-9 rounded-md border border-[#2563EB] px-3 py-1.5 text-sm font-semibold text-[#2563EB] hover:bg-[#2563EB]/10 disabled:opacity-50"
       >
-        AI 本页动作 <span aria-hidden="true">{open ? '▴' : '▾'}</span>
+        {AI_ENTRY_LABEL} <span aria-hidden="true">{open ? '▴' : '▾'}</span>
       </button>
-      {panelVisible && (
+      {open && (
         <div role="dialog" aria-label="AI 本页可做" className="absolute right-0 top-[calc(100%+8px)] z-40 w-[380px] rounded-[10px] border border-[#2563EB] bg-elevated p-3 text-left shadow-[0_14px_34px_rgba(15,23,42,0.20)]">
+          <div className="mb-1 flex items-center justify-between text-xs">
+            <b className="font-bold text-foreground">AI 本页可做</b>
+            {items.length > 0 && <span className="text-secondary">{items.length - actionCount} 建议 + {actionCount} 动作</span>}
+          </div>
+          {ctxParts.length > 0 && <div className="mb-2 text-[10.5px] leading-normal text-secondary">{ctxParts.join('，')}。建议按本页上下文实时生成</div>}
+          {/* 组 1：原「AI 分析当前内容」按钮功能，固定分析项 */}
+          <div className="mb-1 text-[10.5px] leading-normal text-secondary">分析当前内容</div>
+          <button type="button" onClick={() => runItem(PAGE_ANALYZE_PROMPT)} className={itemClass}>
+            <span className="mt-0.5 shrink-0 rounded px-1 py-px text-[9.5px] font-bold leading-4 bg-[#EEF2FF] text-[#2563EB]">分析</span>
+            <span>分析当前内容</span>
+          </button>
+          {/* 组 2：原「AI 本页动作」菜单项（chips 生成与行为不变） */}
           {suggests.isLoading ? (
-            <div className="text-xs text-secondary">正在读取本页能力…</div>
+            <div className="mt-2 border-t border-dashed border-border pt-1.5 text-xs text-secondary">正在读取本页能力…</div>
           ) : suggests.error ? (
-            <div role="alert" className="text-xs text-danger">{suggests.error instanceof Error ? suggests.error.message : String(suggests.error)}</div>
+            <div role="alert" className="mt-2 border-t border-dashed border-border pt-1.5 text-xs text-danger">{suggests.error instanceof Error ? suggests.error.message : String(suggests.error)}</div>
           ) : items.length === 0 ? null : (
             <>
-              <div className="mb-1 flex items-center justify-between text-xs">
-                <b className="font-bold text-foreground">AI 本页可做</b>
-                <span className="text-secondary">{items.length - actionCount} 建议 + {actionCount} 动作</span>
-              </div>
-              {ctxParts.length > 0 && <div className="mb-2 text-[10.5px] leading-normal text-secondary">{ctxParts.join('，')}。建议按本页上下文实时生成</div>}
-              <div className="flex flex-col gap-1.5">
-                {items.map(item => {
-                  const tag = chipIntentTag(item)
-                  const disabled = item.available === false
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      disabled={disabled}
-                      title={disabled ? '该建议当前不可用' : undefined}
-                      onClick={() => {
-                        const current = getResearchContext()
-                        if (current?.route !== location.pathname) setResearchContext({ ...context, route: location.pathname })
-                        setOpen(false)
-                        openPageAssistant(item.prompt)
-                      }}
-                      className={`flex items-start gap-2 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-left text-xs leading-relaxed text-foreground hover:bg-overlay disabled:opacity-50 ${disabled ? 'cursor-not-allowed' : ''}`}
-                    >
-                      <span className={`mt-0.5 shrink-0 rounded px-1 py-px text-[9.5px] font-bold leading-4 ${tag.action ? 'bg-[#FFF4ED] text-[#C2410C]' : 'bg-[#EEF2FF] text-[#2563EB]'}`}>{tag.text}</span>
-                      <span>{item.label}</span>
-                    </button>
-                  )
-                })}
+              <div className="mt-2 border-t border-dashed border-border pt-1.5">
+                <div className="mb-1 text-[10.5px] leading-normal text-secondary">本页动作</div>
+                <div className="flex flex-col gap-1.5">
+                  {items.map(item => {
+                    const tag = chipIntentTag(item)
+                    const disabled = item.available === false
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        disabled={disabled}
+                        title={disabled ? '该建议当前不可用' : undefined}
+                        onClick={() => runItem(item.prompt)}
+                        className={itemClass + (disabled ? ' cursor-not-allowed' : '')}
+                      >
+                        <span className={`mt-0.5 shrink-0 rounded px-1 py-px text-[9.5px] font-bold leading-4 ${tag.action ? 'bg-[#FFF4ED] text-[#C2410C]' : 'bg-[#EEF2FF] text-[#2563EB]'}`}>{tag.text}</span>
+                        <span>{item.label}</span>
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
               <div className="mt-2 border-t border-dashed border-border pt-1.5 text-[10.5px] leading-relaxed text-secondary">
                 ⌘K 打开助手。建议按本页内容生成，最多 6 条；动作执行前会先确认。
