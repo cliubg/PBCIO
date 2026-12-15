@@ -461,3 +461,103 @@ it('整改4 PlanTable 请求列走 dataset_labels 中文标签（与数据源卡
   // 此例 fixture 不含该词条，钉前端回退路径）
   expect(rows[1]!.textContent).toContain('Tushare、top_list')
 })
+
+// ——— 热修2（测试连接反馈 + 任务页加载性能，方案记录 quality-20261214/热修2_测试连接与tasks性能.md）———
+
+it('热修2-a 测试回执字段归一：status/message 映射徽章，旧 display_status 仍优先', async () => {
+  await mount(
+    <SourceCard
+      source={{ ...SOURCE, connection_test: { status: 'succeeded', checked_at: '2026-12-12T15:59:04Z', message: '测试通过，已获取测试数据' } }}
+      pages={[]}
+      onTest={vi.fn()}
+      onSync={vi.fn()}
+    />,
+  )
+  expect(node.textContent).toContain('测试通过 12-12 23:59 (+08)')
+  expect(node.textContent).not.toContain('还没测过连接')
+
+  await mount(
+    <SourceCard
+      source={{ ...SOURCE, connection_test: { status: 'failed', error_category: 'upstream', message: '上游超时' } }}
+      pages={[]}
+      onTest={vi.fn()}
+      onSync={vi.fn()}
+    />,
+  )
+  expect(node.textContent).toContain('上游失败，上游超时')
+
+  await mount(
+    <SourceCard
+      source={{ ...SOURCE, connection_test: { display_status: 'permission_failed', error: '凭证缺失' } }}
+      pages={[]}
+      onTest={vi.fn()}
+      onSync={vi.fn()}
+    />,
+  )
+  expect(node.textContent).toContain('权限失败，凭证缺失')
+})
+
+it('热修2-a 测试连接即时反馈：点击进测试中态，成功绿勾带耗时，失败红字原因可重试', async () => {
+  mocks.sources.mockResolvedValue({ sources: [SOURCE], routes: {}, schedules: [], generation: 1 })
+  mocks.coverage.mockResolvedValue({ datasets: [], generation: 1 })
+  let resolveTest: (value: unknown) => void = () => {}
+  mocks.testSource.mockImplementation(() => new Promise((resolve) => { resolveTest = resolve }))
+  await mount(<DataSourcesPage />)
+  await click('测试连接')
+  // 点击立即进入 loading 态：按钮转圈文案 + 卡上状态行
+  await vi.waitFor(() => {
+    expect(node.textContent).toContain('测试中')
+    expect(node.textContent).toContain('正在测试连接，马上给结果')
+  })
+  await act(async () => resolveTest({ status: 'succeeded', message: '测试通过，已获取测试数据', checked_at: '2026-12-15T01:00:00Z' }))
+  await vi.waitFor(() => expect(node.textContent).toContain('测试通过，耗时'))
+  expect(node.textContent).toContain('测试通过 12-15 09:00 (+08)')
+  // 失败：红字原因 + 按钮变「重试测试」，整页不进错误态
+  mocks.testSource.mockRejectedValue(new Error('连接超时'))
+  await click('测试连接')
+  await vi.waitFor(() => expect(node.textContent).toContain('测试失败：连接超时'))
+  expect(node.querySelector('[role="alert"]')?.className).toContain('text-danger')
+  expect(node.querySelector('[data-element="source-card"]')).toBeTruthy()
+  expect(node.textContent).not.toContain('数据源页仍可测试连接')
+  // 失败可重试：再点一次能重新发起并给出成功结果
+  mocks.testSource.mockResolvedValue({ status: 'succeeded', message: '测试通过，已获取测试数据', checked_at: '2026-12-15T02:00:00Z' })
+  await click('重试测试')
+  await vi.waitFor(() => expect(node.textContent).toContain('测试通过，耗时'))
+})
+
+it('热修2-b 任务页渐进加载：jobs 未返回先出手工补数与计划区，运行历史给骨架，返回后给已加载条数', async () => {
+  mocks.sources.mockResolvedValue({
+    sources: [SOURCE],
+    routes: {},
+    schedules: [{ id: 'plan-1', label: '日线补数', enabled: true, interval_minutes: 60, priority: 1, request: { source: 'tushare', dataset: 'daily', params: {} } }],
+    generation: 1,
+  })
+  let resolveJobs: (value: unknown) => void = () => {}
+  mocks.jobs.mockImplementation(() => new Promise((resolve) => { resolveJobs = resolve }))
+  await mount(<DataPlansPage />)
+  // jobs 慢不再拦整页：补数表单与更新计划区先可用
+  await vi.waitFor(() => expect(node.textContent).toContain('手工补数'))
+  expect(node.textContent).toContain('日线补数')
+  expect(node.textContent).toContain('正在读取任务记录')
+  expect(node.querySelector('[data-element="runs-skeleton"]')).toBeTruthy()
+  resolveJobs({
+    jobs: [{ ...JOB_BASE, id: 'job-1', status: 'succeeded', created_at: new Date(Date.now() - 60 * 60_000).toISOString() }],
+  })
+  await vi.waitFor(() => expect(node.textContent).toContain('已加载 1 条任务记录'))
+  expect(node.textContent).toContain('运行历史（1）')
+  expect(node.querySelector('[data-element="runs-skeleton"]')).toBeNull()
+})
+
+it('热修2-b 任务记录单独失败只影响任务区块，计划与补数仍可用且可重试', async () => {
+  mocks.sources.mockResolvedValue({ sources: [SOURCE], routes: {}, schedules: [], generation: 1 })
+  mocks.jobs.mockRejectedValue(new Error('任务接口超时'))
+  await mount(<DataPlansPage />)
+  await vi.waitFor(() => expect(node.textContent).toContain('任务记录没能加载出来'))
+  expect(node.textContent).toContain('任务接口超时')
+  expect(node.textContent).toContain('手工补数')
+  mocks.jobs.mockResolvedValue({ jobs: [] })
+  const retry = [...node.querySelectorAll('button')].find((el) => el.textContent === '重试')!
+  expect(retry).toBeTruthy()
+  await act(async () => retry.click())
+  await vi.waitFor(() => expect(node.textContent).toContain('已加载 0 条任务记录'))
+})

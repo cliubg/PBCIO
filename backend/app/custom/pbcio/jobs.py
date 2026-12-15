@@ -11,7 +11,7 @@ import time
 import uuid
 from collections.abc import Callable
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -33,6 +33,10 @@ class _ReceiptView:
     ordered: tuple[dict, ...]
     by_request: dict[str, list[dict]]
     queued: tuple[dict, ...]
+    # 增量刷新依据（热修2）：文件名 → (mtime_ns, size) 与已读记录。任务回执只增不改
+    # 语义外的重写极少，缓存失效时只重读新增/变化的文件，不再全量重读历史。
+    files: tuple[tuple[str, int, int], ...] = ()
+    by_name: dict[str, dict] = field(default_factory=dict)
 
 
 class ResearchJobs:
@@ -81,14 +85,33 @@ class ResearchJobs:
             # current index and copy records before returning or editing them.
             cached = self._job_view
             if cached is None or cached.signature != signature:
-                records = [read_json(path, {}) for path in self.root.glob("*.json")]
-                records.sort(key=lambda row: row["created_at"], reverse=True)
+                # 热修2：目录 mtime 一变（任何一次任务写盘）就全量重读全部回执文件，
+                # 历史任务文件无上限累积（实测用户运行时 1416 个且以约 200/天 增长），
+                # 每次 /jobs 轮询都付 O(全部历史) 的读盘+解析成本。改为按文件
+                # (mtime_ns, size) 增量刷新：只重读新增/变化的文件，删除的文件剔除。
+                previous = dict(cached.files) if cached else {}
+                by_name = dict(cached.by_name) if cached else {}
+                current: dict[str, tuple[int, int]] = {}
+                for path in self.root.glob("*.json"):
+                    try:
+                        info = path.stat()
+                    except FileNotFoundError:
+                        continue
+                    current[path.name] = (info.st_mtime_ns, info.st_size)
+                for name in previous.keys() - current.keys():
+                    by_name.pop(name, None)
+                for name, state in current.items():
+                    if previous.get(name) != state:
+                        by_name[name] = read_json(self.root / name, {})
+                records = sorted(by_name.values(), key=lambda row: row["created_at"], reverse=True)
                 by_request: dict[str, list[dict]] = {}
                 for record in records:
                     by_request.setdefault(record["identity"], []).append(record)
                 queued = sorted((record for record in records if record["status"] == "queued"),
                                 key=lambda job: (job["priority"], job["created_at"]))
-                self._job_view = cached = _ReceiptView(signature, tuple(records), by_request, tuple(queued))
+                self._job_view = cached = _ReceiptView(
+                    signature, tuple(records), by_request, tuple(queued),
+                    tuple(sorted(current.items())), by_name)
             return cached
 
     def list(self, limit: int = 100) -> list[dict]:
