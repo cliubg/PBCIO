@@ -137,7 +137,7 @@ def test_receipt_targets_are_resolved_from_page_and_action() -> None:
         {"page_id": "asset.index.detail", "symbol": "000300.SH"},
     )
 
-    assert stock == "/research/stocks?tab=stock&symbol=600519.SH"
+    assert stock == "/research/stocks?tab=overview&symbol=600519.SH"
     assert index == "/research/indices?market=CN&symbol=000300.SH"
     assert reminder == "/research/tracking?tab=monitor"
     assert assistant_actions.resolve_receipt_target("create_strategy", {}) == "/screener"
@@ -540,7 +540,7 @@ async def test_action_execution_failure_keeps_canonical_receipt_metadata(monkeyp
     assert payload["idempotency"] == "resource_set"
     assert payload["readback_tool"] == "research_status"
     assert payload["readback_args"] == {"symbol": "AAPL.US"}
-    assert payload["receipt_target"] == "/research/stocks?tab=stock&symbol=AAPL.US"
+    assert payload["receipt_target"] == "/research/stocks?tab=overview&symbol=AAPL.US"
     assert payload["resource_id"] == "AAPL.US"
 
 

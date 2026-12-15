@@ -300,7 +300,7 @@ export function Overview() {
       >
         <div className="min-w-0">
           <div className="text-sm font-semibold text-foreground">离线样本研究</div>
-          <p className="mt-1 text-xs text-secondary">无需私人密钥或 AI，先查看内置演示数据中的 600519.SH 日线、来源、截止日和价格口径。</p>
+          <p className="mt-1 text-xs text-secondary">无需私人密钥或 AI，先查看内置演示数据中的 000300.SH 指数日线、来源、截止日和价格口径。</p>
         </div>
         <span className="rounded-full bg-accent/15 px-2.5 py-1 text-xs font-medium text-accent">开始研究 ↗</span>
       </Link>

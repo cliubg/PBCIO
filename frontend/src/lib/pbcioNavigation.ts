@@ -13,7 +13,8 @@ export const PBCIO_GROUPS = [
 
 const LABELS: Record<string, string> = { '/': '总览', '/market-dashboard': '市场看板', '/research/stocks': '跨市场股票研究', '/research/indices': '指数研究', '/research/strategies': '本机策略库', '/screener': '选股策略', '/factors': '因子研究', '/backtest': '回测验证', '/research/optimize': '组合优化', '/research/tracking': '本机策略跟踪', '/data': '行情数据同步' }
 export const pbcioNavLabel = (id: string, original: string) => LABELS[id] || original
-export const pbcioNavTarget = (id: string, original: string) => id === '/research/stocks' ? '/research/stocks?tab=stock' : original
+// 个股研究标签已删除（2026-12-16）：侧栏「股票」直接落市场概览，不再指向 ?tab=stock。
+export const pbcioNavTarget = (id: string, original: string) => id === '/research/stocks' ? '/research/stocks?tab=overview' : original
 
 export function pbcioAvailable(entries: readonly { id: string }[]): boolean {
   return entries.some(item => item.id === '/research/stocks')
