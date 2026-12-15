@@ -173,6 +173,29 @@ export async function decideAssistantAction(callId: string, approve: boolean): P
   }
 }
 
+// 发出前的硬上限(与后端 routes.HistoryMessage 校验对齐): 条数 ≤200(防 422),
+// 单条正文 ≤20000 字符、单条思考 ≤8000 字符, 超长截断并标注 — 会话历史与
+// 长思考绝不整包原样塞给模型(2026-12-15 热修: 3 万字级 reasoning_content 曾把
+// 输入顶到 12 万 token)。更细的历史窗口与 token 预算由后端 chat_service 收口。
+const CHAT_MAX_MESSAGES = 200
+const CHAT_MAX_CONTENT_CHARS = 20000
+const CHAT_MAX_REASONING_CHARS = 8000
+
+/** 发出前收敛历史: 只带最近 200 条, 单条正文/思考超长截断并标注。 */
+export function clampChatHistory(messages: ChatHistoryMessage[]): ChatHistoryMessage[] {
+  return messages.slice(-CHAT_MAX_MESSAGES).map(message => {
+    const out: ChatHistoryMessage = { ...message }
+    if (out.content.length > CHAT_MAX_CONTENT_CHARS) {
+      out.content = out.content.slice(0, CHAT_MAX_CONTENT_CHARS) + '…[已截断]'
+    }
+    if (out.reasoning_content && out.reasoning_content.length > CHAT_MAX_REASONING_CHARS) {
+      const mark = '…[思考已截断]'
+      out.reasoning_content = mark + out.reasoning_content.slice(-(CHAT_MAX_REASONING_CHARS - mark.length))
+    }
+    return out
+  })
+}
+
 /** 对话主入口: POST NDJSON, 逐行 yield 事件; signal 支持中断。 */
 export async function* assistantChatStream(
   body: { messages: ChatHistoryMessage[]; context?: AssistantContext },
@@ -181,7 +204,7 @@ export async function* assistantChatStream(
   const res = await fetch('/api/custom/assistant/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, messages: clampChatHistory(body.messages) }),
     signal,
   })
   if (!res.ok) {

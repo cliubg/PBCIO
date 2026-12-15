@@ -74,10 +74,13 @@ export function useAssistantAvailability() {
 }
 
 export function openPageAssistant(prompt?: string) {
+  // 有研究上下文则先补上下文再续聊; 无上下文也照常开抽屉发送(热修1:
+  // 原 `if (!current) return` 会把点击静默吞掉, 界面上表现为「点了没反应」)。
   const current = getResearchContext()
-  if (!current) return
-  setPageContext(current)
-  setResearchContext(current)
+  if (current) {
+    setPageContext(current)
+    setResearchContext(current)
+  }
   openAssistant()
   if (prompt) sendMessage(prompt)
 }
@@ -134,6 +137,7 @@ export function chipIntentTag(suggest: QuickSuggest): { text: string; action: bo
  */
 export function PageActionsMenu({ context, ready }: { context: AssistantContext; ready: boolean }) {
   const location = useLocation()
+  const { sending } = useAssistantStore()
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
   const contextKey = JSON.stringify(context)
@@ -188,7 +192,11 @@ export function PageActionsMenu({ context, ready }: { context: AssistantContext;
     context.start_date && context.end_date ? `start_date=${context.start_date}、end_date=${context.end_date}` : '',
   ].filter(Boolean)
   // 点选菜单项与原按钮 1 动作同径：补本页上下文 → 关面板 → 抽屉按 prompt 续聊。
+  // 生成中置灰(热修1): sendMessage 在发送中会静默丢弃新 prompt, 不给可见反馈,
+  // 表现为「点了没反应」; 恢复原直发按钮的 sending 禁用语义, 点不动也看得出原因。
+  const sendingTitle = '生成中，完成后可再次发起'
   const runItem = (prompt: string) => {
+    if (sending) return
     const current = getResearchContext()
     if (current?.route !== location.pathname) setResearchContext({ ...context, route: location.pathname })
     setOpen(false)
@@ -217,7 +225,7 @@ export function PageActionsMenu({ context, ready }: { context: AssistantContext;
           {ctxParts.length > 0 && <div className="mb-2 text-[10.5px] leading-normal text-secondary">{ctxParts.join('，')}。建议按本页上下文实时生成</div>}
           {/* 组 1：原「AI 分析当前内容」按钮功能，固定分析项 */}
           <div className="mb-1 text-[10.5px] leading-normal text-secondary">分析当前内容</div>
-          <button type="button" onClick={() => runItem(PAGE_ANALYZE_PROMPT)} className={itemClass}>
+          <button type="button" disabled={sending} title={sending ? sendingTitle : undefined} onClick={() => runItem(PAGE_ANALYZE_PROMPT)} className={itemClass + (sending ? ' cursor-not-allowed' : '')}>
             <span className="mt-0.5 shrink-0 rounded px-1 py-px text-[9.5px] font-bold leading-4 bg-[#EEF2FF] text-[#2563EB]">分析</span>
             <span>分析当前内容</span>
           </button>
@@ -233,13 +241,14 @@ export function PageActionsMenu({ context, ready }: { context: AssistantContext;
                 <div className="flex flex-col gap-1.5">
                   {items.map(item => {
                     const tag = chipIntentTag(item)
-                    const disabled = item.available === false
+                    const unavailable = item.available === false
+                    const disabled = unavailable || sending
                     return (
                       <button
                         key={item.id}
                         type="button"
                         disabled={disabled}
-                        title={disabled ? '该建议当前不可用' : undefined}
+                        title={unavailable ? '该建议当前不可用' : sending ? sendingTitle : undefined}
                         onClick={() => runItem(item.prompt)}
                         className={itemClass + (disabled ? ' cursor-not-allowed' : '')}
                       >
