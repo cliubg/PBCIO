@@ -41,6 +41,25 @@ from app.services.tool_catalog import RUN_BACKTEST
 # 单轮最多保留的用户/助手消息条数(约 8 轮对话), 更早历史截断以控 token。
 _MAX_HISTORY_MESSAGES = 16
 
+# 历史上下文硬上限(粗估 tokens): 超出从最旧一条起丢弃, 永远保留最新一条问题。
+# 2026-12-15 热修: 长会话整包历史 + 每轮思考(reasoning_content 3 万字级) +
+# 工具往返累积曾把单次请求顶到 12 万 token 直接报「输入过长」, 故加硬上限。
+_HISTORY_TOKEN_BUDGET = 8000
+
+# 单条思考(reasoning_content)字符硬上限, 超出保尾截断并标注。
+# DeepSeek 工具轮要求回传 reasoning_content, 保留字段但截断超长部分。
+_MAX_REASONING_CHARS = 8000
+
+# 单条正文/工具结果字符硬上限, 超出保头截断并标注(防单条全量塞入)。
+_MAX_MESSAGE_CHARS = 20000
+
+_TRUNCATED_MARK = "…[已截断]"
+_REASONING_TRUNCATED_MARK = "…[思考已截断]"
+_CONTEXT_TRUNCATED_NOTE = (
+    "\n(上下文超限: 较早或过长的对话已截断, 被截断处标有「…[已截断]」;"
+    "请基于保留内容回答, 需要更早细节时提醒用户可开新对话补问。)"
+)
+
 # 工具轮次检查点(非硬限): 到达后弹「是否继续」卡(与动作确认卡同机制),
 # 继续则重置计数再跑一个周期, 停止或超时优雅收尾 — 防失控展开的同时不掐断复杂编排。
 # 实际值在设置页 AI 配置里可调(ai_round_checkpoint, 0=不检查), 此处仅兜底默认。
@@ -73,7 +92,8 @@ def _classify_exception(exc: Exception) -> dict[str, str]:
     if "上下文窗口" in text or "输入过长" in text:
         return _error_event(
             "input_too_long",
-            f"{text} 可开启新对话或缩短提问后重试。",
+            f"{text}",
+            "点「新对话」新开会话后重试, 或在 设置 → AI 中调大『上下文窗口』(需所选模型支持)。",
         )
     if "Codex CLI" in text and "超时" in text:
         return _error_event("timeout", text)
@@ -82,28 +102,96 @@ def _classify_exception(exc: Exception) -> dict[str, str]:
     return _error_event("model", text or exc.__class__.__name__)
 
 
+def _cap_head(text: str, limit: int = _MAX_MESSAGE_CHARS) -> str:
+    """正文/工具结果硬上限: 超长保头截断并标注(结果开头含状态与结构)。"""
+    if len(text) <= limit:
+        return text
+    return text[: max(0, limit - len(_TRUNCATED_MARK))] + _TRUNCATED_MARK
+
+
+def _cap_reasoning(text: str) -> str:
+    """思考硬上限: 超长保尾截断并标注(结论在思考末尾), 字段保留供工具轮回传。"""
+    if len(text) <= _MAX_REASONING_CHARS:
+        return text
+    keep = max(0, _MAX_REASONING_CHARS - len(_REASONING_TRUNCATED_MARK))
+    return _REASONING_TRUNCATED_MARK + text[-keep:]
+
+
 def _truncate_history(
     history: list[dict[str, str]], *, reasoning_context: str | None = None,
 ) -> tuple[list[dict[str, str]], bool]:
-    """保留最近 N 条消息; 返回 (截断后历史, 是否发生了截断)。"""
+    """保留最近 N 条消息并压进 token 硬上限; 返回 (截断后历史, 是否发生了截断)。
+
+    截断顺序(最不重要优先): 条数窗口 → 单条正文/思考超长截断标注 →
+    按 _HISTORY_TOKEN_BUDGET 从最旧一条丢弃; 永远保留最新一条问题。
+    """
     clean = []
+    capped = False
     for item in history:
         if item.get("role") not in {"user", "assistant"} or not str(item.get("content") or "").strip():
             continue
-        message = {"role": item["role"], "content": str(item["content"])}
+        content = _cap_head(str(item["content"]))
+        capped = capped or content != str(item["content"])
+        message = {"role": item["role"], "content": content}
         if (item["role"] == "assistant" and isinstance(item.get("reasoning_content"), str)
                 and item.get("reasoning_context") in (None, reasoning_context)):
-            message["reasoning_content"] = item["reasoning_content"]
+            reasoning = _cap_reasoning(item["reasoning_content"])
+            capped = capped or reasoning != item["reasoning_content"]
+            message["reasoning_content"] = reasoning
         clean.append(message)
-    if len(clean) <= _MAX_HISTORY_MESSAGES:
-        return clean, False
-    start = len(clean) - _MAX_HISTORY_MESSAGES
-    # 截断后必须以 user 开头, 丢弃窗口开头的连续 assistant 消息。
-    while start < len(clean) and clean[start]["role"] != "user":
-        start += 1
-    if start >= len(clean):
-        return clean[-1:], False
-    return clean[start:], True
+    dropped = False
+    if len(clean) > _MAX_HISTORY_MESSAGES:
+        start = len(clean) - _MAX_HISTORY_MESSAGES
+        # 截断后必须以 user 开头, 丢弃窗口开头的连续 assistant 消息。
+        while start < len(clean) and clean[start]["role"] != "user":
+            start += 1
+        clean = clean[start:] if start < len(clean) else clean[-1:]
+        dropped = True
+    # token 硬上限: 从最旧一条丢起, 永远保留最新一条(本轮问题)。
+    while len(clean) > 1 and _estimate_input_tokens(clean) > _HISTORY_TOKEN_BUDGET:
+        clean = clean[1:]
+        dropped = True
+    while len(clean) > 1 and clean[0]["role"] != "user":
+        clean = clean[1:]
+        dropped = True
+    return clean, dropped or capped
+
+
+def _tool_round_indexes(req_messages: list[dict[str, Any]]) -> list[list[int]]:
+    """定位工具轮: 每个 assistant(tool_calls) 消息 + 其后连续 tool 消息的下标组。"""
+    rounds: list[list[int]] = []
+    i = 1
+    while i < len(req_messages):
+        message = req_messages[i]
+        if message.get("role") == "assistant" and message.get("tool_calls"):
+            indexes = [i]
+            j = i + 1
+            while j < len(req_messages) and req_messages[j].get("role") == "tool":
+                indexes.append(j)
+                j += 1
+            rounds.append(indexes)
+            i = j
+        else:
+            i += 1
+    return rounds
+
+
+def _shrink_tool_rounds(req_messages: list[dict[str, Any]], budget_tokens: int) -> int:
+    """工具轮累积超预算时, 把最旧一轮(assistant 工具调用 + 其结果)成对丢弃。
+
+    永远保留最新一轮(工具结果是模型继续作答的依据); 丢弃轮数返回给调用方,
+    由调用方在 system 消息里标注截断。仅剩一轮仍超预算时不丢, 交给
+    _guard_input_budget 报可执行的错。
+    """
+    dropped = 0
+    while True:
+        rounds = _tool_round_indexes(req_messages)
+        if len(rounds) <= 1 or _estimate_input_tokens(req_messages) <= budget_tokens:
+            break
+        for index in reversed(rounds[0]):
+            req_messages.pop(index)
+        dropped += 1
+    return dropped
 
 
 def _estimate_input_tokens(messages: list[dict[str, Any]]) -> int:
@@ -126,7 +214,8 @@ def _guard_input_budget(messages: list[dict[str, Any]]) -> None:
     if estimated + reserve > window:
         raise ValueError(
             f"输入过长: 估算输入约 {estimated} tokens, 加上输出预算 {reserve} tokens, "
-            f"超过上下文窗口 {window}。请缩短输入, 或在 AI 设置中调大『上下文窗口』。"
+            f"超过上下文窗口 {window}。可点「新对话」新开会话后重试, "
+            f"或在 设置 → AI 中调大『上下文窗口』(需所选模型支持更大窗口)。"
         )
 
 
@@ -190,12 +279,15 @@ async def chat_stream(
         return
 
     if was_truncated:
-        yield _line({"type": "notice", "message": f"对话较长, 已仅保留最近 {_MAX_HISTORY_MESSAGES // 2} 轮作为上下文。"})
+        yield _line({"type": "notice", "message": f"对话较长, 已截断较早或过长的上下文, 至多保留最近 {_MAX_HISTORY_MESSAGES // 2} 轮。"})
 
     req_messages: list[dict[str, Any]] = [
         {"role": "system", "content": build_system_prompt(context)},
         *truncated,
     ]
+    if was_truncated:
+        # 在请求里标注截断, 模型据此不再假称掌握被截掉的上下文。
+        req_messages[0]["content"] += _CONTEXT_TRUNCATED_NOTE
     schemas = assistant_tools.build_tool_schemas(context)
     research_selection = (context or {}).get("engine_research")
     tool_ctx = assistant_tools.ToolContext.build(
@@ -369,7 +461,19 @@ async def chat_stream(
             text_seen = False
             tool_rounds = 0
             round_checkpoint = _round_checkpoint()
+            context_note_added = was_truncated
             while True:
+                # 工具轮累积(思考回传 + 工具结果)超预算时, 从最旧一轮成对丢弃。
+                window = current_ai_context_window()
+                dropped_rounds = _shrink_tool_rounds(
+                    req_messages,
+                    window - current_ai_max_output_tokens(),
+                ) if window > 0 else 0
+                if dropped_rounds and not context_note_added:
+                    req_messages[0]["content"] += (
+                        f"\n(上下文超限: {dropped_rounds} 轮较早的工具往返已截断, 仅保留最近的工具结果。)"
+                    )
+                    context_note_added = True
                 _guard_input_budget(req_messages)
                 round_text: list[str] = []
                 tool_calls: list[dict[str, Any]] = []
@@ -432,9 +536,10 @@ async def chat_stream(
                 if round_text:
                     assistant_message["content"] = "".join(round_text)
                     text_seen = True
-                # DeepSeek 思考模式要求工具轮的 reasoning_content 原样回传, 否则下一轮 400。
+                # DeepSeek 思考模式要求工具轮的 reasoning_content 原样回传, 否则下一轮 400;
+                # 超长思考按硬上限保尾截断(字段保留), 防单轮 3 万字级思考反复塞满上下文。
                 if reasoning_content is not None:
-                    assistant_message["reasoning_content"] = reasoning_content
+                    assistant_message["reasoning_content"] = _cap_reasoning(reasoning_content)
                 req_messages.append(assistant_message)
 
                 for call in tool_calls:
@@ -445,7 +550,7 @@ async def chat_stream(
                     req_messages.append({
                         "role": "tool",
                         "tool_call_id": call["id"],
-                        "content": json.dumps(result, ensure_ascii=False),
+                        "content": _cap_head(json.dumps(result, ensure_ascii=False)),
                     })
         except Exception as exc:  # noqa: BLE001 — 单轮失败收敛为 error 事件, 不打断流
             await queue.put(_classify_exception(exc))
