@@ -478,16 +478,20 @@ def run_now(
         def _daily_chunk_progress(cur: int, tot: int) -> None:
             emit("sync_daily", 12 + int(33 * cur / tot),
                  f"日K 批次 {cur}/{tot}", stage_pct=int(100 * cur / tot), skip_log=True)
+        # 窗口终点含当日收盘, 不止当天零点: 15:35 定时跑若当天分区未建(盘中配额挂/
+        # 停机), 终点=当天零点会完全拉不到当日数据(2026-12-15 事故), 收盘后必须补到今天。
+        # 顺带修正「覆盖 N 天」口径: 窗口 [start, 当日收盘] 含首尾两端, 天数 = 差值 + 1。
+        gap_fill_end = _dt.combine(today, _dt.max.time())
         written_daily = kline_sync.sync_and_persist_daily_batch(
             universe, repo, capset,
             start_date=_dt.combine(start_date, _dt.min.time()),
-            end_date=_dt.combine(today, _dt.min.time()),
+            end_date=gap_fill_end,
             on_chunk_done=_daily_chunk_progress,
         )
-        gap_days = (today - start_date).days
-        new_daily_days = gap_days
-        emit("sync_daily", 45, f"日K 完成,覆盖 {gap_days} 天")
-        logger.info("sync_daily: [%s ~ %s] done, %d days", start_date, today, gap_days)
+        covered_days = (today - start_date).days + 1
+        new_daily_days = covered_days
+        emit("sync_daily", 45, f"日K 完成,覆盖 {covered_days} 天(含当日)")
+        logger.info("sync_daily: [%s ~ %s] done, %d days (含当日)", start_date, today, covered_days)
     else:
         # 首次：无任何数据 → batch 拉 1 年
         start_date = today - _td(days=365)
@@ -569,22 +573,35 @@ def run_now(
             emit("sync_adj", 50 + int(10 * cur / tot),
                  f"除权因子批次 {cur}/{tot}", stage_pct=int(100 * cur / tot), skip_log=True)
         adj_symbols = _adjustment_symbols(repo, universe, adj_start.date(), adj_end.date())
-        written_adj, affected_symbols = kline_sync.sync_adj_factor(
-            adj_symbols, repo, capset,
-            start_time=adj_start, end_time=adj_end,
-            on_chunk_done=_adj_chunk_progress,
-        )
-        adj_coverage = adjustment_coverage_summary(
-            adjustment_path, adj_symbols, adj_start.date(), adj_end.date(),
-        )
-        if affected_symbols:
-            _refresh_single_view(repo, "adj_factor")
-            emit("sync_adj", 60, f"除权因子完成,新增 {len(affected_symbols)} 只个股")
-            logger.info("sync_adj: [%s ~ %s] done, %d symbols", adj_start_str, adj_end_str, len(affected_symbols))
+        try:
+            written_adj, affected_symbols = kline_sync.sync_adj_factor(
+                adj_symbols, repo, capset,
+                start_time=adj_start, end_time=adj_end,
+                on_chunk_done=_adj_chunk_progress,
+            )
+        except ProviderRequestError as exc:
+            # 软失败 (2026-12-15 扶摇 4001 日配额打穿事故): 配额/上游故障只废除权
+            # 这一个阶段, 后续 compute_enriched、指数/ETF 日K 照跑; 回执如实记
+            # adj_factor=partial + stage 错误, 末尾仍按既有语义抛 PipelineStageError,
+            # 不伪造 succeeded。
+            stage_errors.append(f"sync_adj: {exc}")
+            stage_state["adj_factor"] = {
+                "status": "partial", "error_category": "partial_sync", "error": str(exc),
+            }
+            emit("sync_adj", 60, "除权因子本次未取得,管道继续(其余阶段照跑)")
+            logger.warning("sync_adj: [%s ~ %s] soft-failed: %s", adj_start_str, adj_end_str, exc)
         else:
-            emit("sync_adj", 60, "除权因子完成,无新增")
-            logger.info("sync_adj: [%s ~ %s] no new factors", adj_start_str, adj_end_str)
-        _invalidate("adj_factor")
+            adj_coverage = adjustment_coverage_summary(
+                adjustment_path, adj_symbols, adj_start.date(), adj_end.date(),
+            )
+            if affected_symbols:
+                _refresh_single_view(repo, "adj_factor")
+                emit("sync_adj", 60, f"除权因子完成,新增 {len(affected_symbols)} 只个股")
+                logger.info("sync_adj: [%s ~ %s] done, %d symbols", adj_start_str, adj_end_str, len(affected_symbols))
+            else:
+                emit("sync_adj", 60, "除权因子完成,无新增")
+                logger.info("sync_adj: [%s ~ %s] no new factors", adj_start_str, adj_end_str)
+            _invalidate("adj_factor")
     else:
         skipped.append("sync_adj")
         stage_state["adj_factor"] = {
