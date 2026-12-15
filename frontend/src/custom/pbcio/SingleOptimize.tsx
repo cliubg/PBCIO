@@ -497,15 +497,16 @@ export function SingleOptimize() {
             </section>
           )}
 
-          <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4" aria-label="来源与覆盖">
-            <div className="space-y-1 text-xs text-secondary">
-              <p className="text-sm font-medium text-foreground">来源与覆盖</p>
-              <p>同步运行（≤{SYNC_MAX_COMBINATIONS} 组合）· 数据来源：策略引擎日线</p>
-              {result.note && <p>{result.note}</p>}
-            </div>
-          </section>
         </>
       )}
+      {/* 批次 2 九段骨架段 7：页底「来源与口径」折叠常驻（页头锚点可达；原结果区「来源与覆盖」内容归位于此）。 */}
+      <details id="page-sources" aria-label="来源与口径" className="rounded-lg border border-border p-4">
+        <summary className="cursor-pointer text-sm font-medium">来源与口径</summary>
+        <div className="mt-2 space-y-1 text-xs text-secondary">
+          <p>同步运行（≤{SYNC_MAX_COMBINATIONS} 组合），数据来源：策略引擎日线。</p>
+          {result?.note && <p>{result.note}</p>}
+        </div>
+      </details>
     </div>
   )
 }

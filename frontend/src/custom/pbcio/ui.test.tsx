@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { AsOfBadge, ComparisonChart, LineChart, Tabs, YieldCurveChart } from './ui'
+import { AsOfBadge, ComparisonChart, LineChart, Notice, Tabs, YieldCurveChart } from './ui'
 
 let root: Root
 let host: HTMLDivElement
@@ -63,4 +63,37 @@ it('三个图表空态复用 Notice 文案', async () => {
   expect(text).toContain('暂无沪深300数据')
   expect(text).toContain('暂无可比较数据')
   expect(text).toContain('暂无收益率曲线数据')
+})
+
+it('批次2：Notice 错误态按四要素呈现并带重试按钮', async () => {
+  const onRetry = vi.fn()
+  await act(async () => root.render(
+    <Notice
+      error={new Error('503 覆盖服务不可用')}
+      onRetry={onRetry}
+      subject="数据覆盖状态"
+      stillWorks="首任务入口照常可用"
+      lastSuccess="2026-12-11"
+      recovery={<>点重试重新读取；仍失败可核对数据覆盖</>}
+    />,
+  ))
+  const alert = host.querySelector('[role="alert"]')!
+  expect(alert.textContent).toContain('数据覆盖状态读取失败：503 覆盖服务不可用')
+  expect(alert.textContent).toContain('还能用：首任务入口照常可用')
+  expect(alert.textContent).toContain('最后成功：2026-12-11')
+  expect(alert.textContent).toContain('恢复：点重试重新读取；仍失败可核对数据覆盖')
+  const retry = Array.from(alert.querySelectorAll('button')).find(button => button.textContent === '重试')!
+  expect(retry).toBeTruthy()
+  await act(async () => retry.click())
+  expect(onRetry).toHaveBeenCalledTimes(1)
+})
+
+it('批次2：Notice 四要素缺省值兜底，未传 onRetry 不渲染重试按钮', async () => {
+  await act(async () => root.render(<Notice error={'接口挂了'} />))
+  const alert = host.querySelector('[role="alert"]')!
+  expect(alert.textContent).toContain('本页数据读取失败：接口挂了')
+  expect(alert.textContent).toContain('还能用：页面其余已加载内容不受影响')
+  expect(alert.textContent).toContain('最后成功：以数据管理各数据集记录为准')
+  expect(alert.textContent).toContain('恢复：点重试重新读取')
+  expect(alert.querySelector('button')).toBeNull()
 })
