@@ -234,7 +234,7 @@ export function Dashboard() {
           className="mb-1.5 flex flex-wrap items-center justify-between gap-3 rounded-card border border-accent/30 bg-accent/[0.06] px-4 py-3 text-sm hover:bg-accent/[0.10]"
         >
           <span className="font-medium text-foreground">离线样本研究</span>
-          <span className="text-xs text-secondary">无需 Key · 内置演示数据 · 查看 600519.SH ↗</span>
+          <span className="text-xs text-secondary">无需 Key · 内置演示数据 · 查看 000300.SH ↗</span>
         </Link>
       )}
       {/* 无本地数据常驻引导卡片 —— 一键触发盘后管道获取数据(无 Key 也可) */}

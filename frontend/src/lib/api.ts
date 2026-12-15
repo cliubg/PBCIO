@@ -2909,15 +2909,17 @@ export interface LabReport {
 // ===== API surface =====
 export const PBCIO_SAMPLE_BUNDLE_ID = 'pbcio-demo-2026-12-01-v1'
 
+// 个股研究标签已删除（2026-12-16 用户指令）：样本首跑入口统一落到指数样本研究
+// （/research/indices 的 SampleIndexDiagnostic）。stock 变体不再存在，避免入口
+// 指向已删界面后在市场概览原地打转（P5）。
 export function pbcioFirstSuccessUrl(
   bundleId = PBCIO_SAMPLE_BUNDLE_ID,
-  symbol = '600519.SH',
-  assetType: 'stock' | 'index' = 'stock',
-  start = assetType === 'index' ? '2026-11-02' : '2026-11-02',
+  symbol = '000300.SH',
+  start = '2026-11-02',
   end = '2026-12-01',
 ): string {
   const params = new URLSearchParams({
-    tab: assetType === 'index' ? 'index' : 'stock',
+    tab: 'index',
     market: 'CN',
     symbol,
     data_mode: 'sample',
@@ -2926,9 +2928,7 @@ export function pbcioFirstSuccessUrl(
     end,
     view: 'price',
   })
-  return assetType === 'index'
-    ? `/research/indices?${params}`
-    : `/research/stocks?${params}`
+  return `/research/indices?${params}`
 }
 
 export const api = {

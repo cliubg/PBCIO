@@ -6,7 +6,9 @@ export function researchLink(entity: ResearchRow): string {
   const query = new URLSearchParams({ symbol })
   if (entity.asset_type === 'fund') return '/research/funds?' + query
   if (entity.asset_type === 'index' || entity.asset_type === 'stock') {
-    query.set('tab', entity.asset_type === 'index' ? 'index' : 'stock')
+    // 个股研究标签已删除（2026-12-16）：stock 落市场概览（旧 ?tab=stock 会重定向到此），
+    // index 保留指数标签。
+    query.set('tab', entity.asset_type === 'index' ? 'index' : 'overview')
     query.set('market', String(entity.market || 'CN'))
     return '/research/stocks?' + query
   }

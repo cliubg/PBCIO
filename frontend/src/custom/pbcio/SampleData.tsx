@@ -44,8 +44,7 @@ export function SampleData() {
           <h2 className="font-medium">直接打开样例研究</h2>
           <p className="text-xs text-secondary">以下链接以样本模式打开研究页，读取的就是上方清单中的样例数据。</p>
           <div className="flex flex-wrap gap-4 text-sm">
-            <Link className="text-accent underline" to={pbcioFirstSuccessUrl()}>股票样本研究（600519.SH）</Link>
-            <Link className="text-accent underline" to={pbcioFirstSuccessUrl(undefined, '000300.SH', 'index')}>指数样本研究（000300.SH）</Link>
+            <Link className="text-accent underline" to={pbcioFirstSuccessUrl()}>指数样本研究（000300.SH）</Link>
           </div>
         </section>
       </>}
