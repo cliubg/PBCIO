@@ -1399,10 +1399,27 @@ it('keeps the source investment type independent from the fund category in queri
 it('uses the explicit catalog operation in a legacy fund profile', async () => {
   vi.mocked(api.pbcioCatalog).mockResolvedValue({ items: [{ symbol: '510300.SH', name: '样本ETF', market: 'CN', asset_type: 'fund', category: '指数型-股票', operation_type: 'ETF' }], total: 1 })
   vi.mocked(api.pbcioObservations).mockImplementation(async dataset => ({ symbol: '510300.SH', dataset, source: 'tushare', rows: dataset === 'fund_profiles' ? [{ symbol: '510300.SH', name: '样本ETF', operation_type: '股票型' }] : [], summary: {}, generation: 1 }))
-  await mount(<Funds />, '/research/funds?symbol=510300.SH')
+  await mount(<Funds />, '/research/funds?symbol=510300.SH&view=profile')
   const terms = [...host.querySelectorAll('dt')]
   const operation = terms.find(term => term.textContent === '运作类型')!
   expect(operation.nextElementSibling?.textContent).toBe('ETF')
+})
+
+it('热修3：点进基金默认落在净值视图，进入即见净值结论', async () => {
+  const symbol = '000001.OF'
+  vi.mocked(api.pbcioCatalog).mockResolvedValue({ items: [{ symbol, name: '华夏成长', market: 'CN', asset_type: 'fund', category: '混合型' }], total: 1 })
+  vi.mocked(api.pbcioObservations).mockImplementation(async dataset => ({
+    symbol, dataset, source: 'tushare', generation: 1,
+    summary: dataset === 'fund_nav' ? { count: 2, start_date: '2026-12-04', end_date: '2026-12-08' } : {},
+    rows: dataset === 'fund_nav' ? [
+      { date: '2026-12-04', unit_nav: 1.2, value: 1.2 },
+      { date: '2026-12-08', unit_nav: 1.21, value: 1.21 },
+    ] : [],
+  }))
+  vi.spyOn(api, 'pbcioFundPerformance').mockResolvedValue({ series: [], basis: '样本', reason: '样本无净值' })
+  await mount(<Funds />, `/research/funds?symbol=${symbol}`)
+  expect(host.textContent).toContain('最新净值日 2026-12-08')
+  expect(getResearchContext()?.filters?.view).toBe('nav')
 })
 
 it.each([
@@ -2757,9 +2774,9 @@ it('aligns the commodity branch with the four-layer structure and keeps bond-onl
 it.each([
   ['DCOILWTICO', 'WTI 库欣现货价格', false],
   ['DCOILBRENTEU', 'Brent 现货价格', false],
-  ['XAUUSD.FXCM', '黄金现货买入报价', true],
-  ['XAGUSD.FXCM', '白银现货买入报价', true],
-])('keeps %s quote identity distinct on the commodity page', async (symbol, identity, spotBuyingQuote) => {
+  ['XAUUSD.FXCM', '伦敦金现货（FXCM 报价）', true],
+  ['XAGUSD.FXCM', '伦敦银现货（FXCM 报价）', true],
+])('keeps %s quote identity distinct on the commodity page', async (symbol, identity, fxcmSpot) => {
   vi.mocked(api.pbcioObservations).mockResolvedValue({
     symbol, dataset: 'series', source: 'eia', generation: 1,
     summary: { count: 1, start_date: '2026-12-08', end_date: '2026-12-08', last: 70, change_ratio: 0 },
@@ -2774,8 +2791,13 @@ it.each([
 
   const conclusion = host.querySelector('[aria-label="当前结论"]')!
   expect(conclusion.textContent).toContain(identity)
-  expect(conclusion.textContent).toContain('非期货结算价')
-  if (spotBuyingQuote) expect(conclusion.textContent).toContain('非 LBMA 定盘价')
+  if (fxcmSpot) {
+    // 热修3：金银身份写清伦敦金/银现货（FXCM 报价），并排除 LBMA 定盘价与 COMEX 期货结算价。
+    expect(conclusion.textContent).toContain('非 LBMA 定盘价')
+    expect(conclusion.textContent).toContain('非 COMEX 期货结算价')
+  } else {
+    expect(conclusion.textContent).toContain('非期货结算价')
+  }
   const prompt = host.querySelector<HTMLButtonElement>('[aria-label="页面 AI"] button[data-prompt]')!.getAttribute('data-prompt')!
   expect(prompt).toContain('现货报价不得当作定盘价或期货结算价')
 })
@@ -2877,7 +2899,7 @@ it('uses current manager tenure independently from the NAV history end date and 
     { name: '已离任乙', begin_date: '2020-01-01', end_date: '2023-01-01', appointment_state: 'historical' },
     { name: '未来丙', begin_date: '2099-01-01', appointment_state: 'upcoming' },
   ] : dataset === 'fund_classifications' ? [{ category: '债券型-中短债' }] : [] }))
-  await mount(<Funds />, '/research/funds?symbol=000001.OF&end=2021-01-01')
+  await mount(<Funds />, '/research/funds?symbol=000001.OF&end=2021-01-01&view=profile')
   expect(host.textContent).toContain('现任基金经理 现任甲')
   expect(host.textContent).not.toContain('已离任乙')
   expect(host.textContent).not.toContain('未来丙')
