@@ -113,6 +113,11 @@ it('点选固定分析项真正发起请求: 补上下文、开抽屉、prompt �
   await act(async () => { await vi.waitFor(() => expect(chatBodies().length).toBe(1)) })
   const body = chatBodies()[0]
   expect(body.messages.some(m => m.content.includes('请基于当前页面选中的对象、期间、币种和已发布真实数据做研究分析'))).toBe(true)
+  // W9: 固定分析 prompt 的三段结构与数字引用约束必须原样进请求体
+  const sent = body.messages.find(m => m.content.includes('请基于当前页面选中的对象'))?.content ?? ''
+  expect(sent).toContain('按固定三段输出')
+  expect(sent).toContain('三、限制与数据边界')
+  expect(sent).toContain('每个数字必须来自页面已有数据')
   expect(getAssistantSnapshot().open).toBe(true)
   // 抽屉消息已落会话(用户可见, 不是「点了没反应」)
   const active = getAssistantSnapshot().sessions.find(s => s.id === getAssistantSnapshot().activeId)

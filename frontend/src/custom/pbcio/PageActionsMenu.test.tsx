@@ -208,7 +208,7 @@ it('分组呈现：固定分析项与本页动作菜单项都保留', async () =
   expect(labels.some(text => text?.includes('准备重试失败任务'))).toBe(true)
 })
 
-it('点选固定分析项按原「AI 分析当前内容」prompt 发送', async () => {
+it('点选固定分析项按 W9 三段结构 prompt 发送（结论 / 依据 / 限制与数据边界 + 数字只引用页面已有数据）', async () => {
   await renderMenu()
   await openPanel()
   const fixed = [...host.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
@@ -216,7 +216,15 @@ it('点选固定分析项按原「AI 分析当前内容」prompt 发送', async 
   expect(fixed).toBeDefined()
   await act(async () => fixed?.click())
   expect(host.querySelector('[role="dialog"]')).toBeNull()
-  expect(mocks.sendMessage).toHaveBeenCalledWith('请基于当前页面选中的对象、期间、币种和已发布真实数据做研究分析，先给要点，再列关键依据、实际日期与来源，说明数据缺口。')
+  expect(mocks.sendMessage).toHaveBeenCalledWith('请基于当前页面选中的对象、期间、币种和已发布真实数据做研究分析，按固定三段输出：一、结论：先给判断；二、依据：逐条引用页面已有数据的字段与数值，标明实际日期与来源，说明数据缺口；三、限制与数据边界：写明口径、截止日与不能推出的结论。每个数字必须来自页面已有数据，不许编造页面上没有的数字，不许引用内部字段（数据版本号、文件路径）；页面没有的数字直接写「页面未提供」。')
+  // 三段骨架与数字引用约束的结构性钉子（改 prompt 时两处断言一起更新）
+  const sent = String(mocks.sendMessage.mock.calls[0]?.[0] ?? '')
+  expect(sent).toContain('按固定三段输出')
+  expect(sent).toContain('一、结论')
+  expect(sent).toContain('二、依据')
+  expect(sent).toContain('三、限制与数据边界')
+  expect(sent).toContain('每个数字必须来自页面已有数据')
+  expect(sent).toContain('不许编造')
   expect(mocks.openAssistant).toHaveBeenCalledTimes(1)
 })
 
