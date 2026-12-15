@@ -92,8 +92,12 @@ const PAGE_ANALYZE_PROMPT = '请基于当前页面选中的对象、期间、币
 export const AI_ENTRY_LABEL = 'AI 分析与动作'
 export const AI_ENTRY_ARIA = '分析本页内容或执行本页动作'
 
-export function ResearchHeader({ title, path, context }: {
+export function ResearchHeader({ title, path, context, titleExtra, sourceFoldHref }: {
   title: string; path: string; context: AssistantContext
+  /** 批次 2 九段骨架段 1：数据模式徽标（可选，不传不渲染，缺口页外观不变）。 */
+  titleExtra?: ReactNode
+  /** 批次 2 九段骨架段 1：页底「来源与口径」折叠锚点（可选，传入才渲染入口）。 */
+  sourceFoldHref?: string
 }) {
   const location = useLocation()
   const assistant = useAssistantAvailability()
@@ -103,8 +107,12 @@ export function ResearchHeader({ title, path, context }: {
   const nativeSource = selectedContext.filters?.source === 'tsp' || (selectedContext.market === 'CN' && selectedContext.asset_type === 'stock' && selectedContext.dataset === 'financials')
   const sourceLink = selectedContext.domain === '资产研究' && selectedContext.symbol ? '/settings?' + new URLSearchParams({ tab: 'data-sources', source_view: nativeSource ? 'market' : 'routing', dataset: selectedContext.dataset || 'daily', symbol: selectedContext.symbol, source: nativeSource ? '' : typeof selectedContext.filters?.source === 'string' ? selectedContext.filters.source : '' }) : ''
   usePageContext({ page: path, ...context }, true, 0)
-  return <PageHeader title={title} subtitle={path} className="pl-14 md:pl-6" right={
-    <div className="flex flex-wrap items-center gap-3">{sourceLink && <Link className="text-sm text-accent underline" to={sourceLink}>来源与更新 ↗</Link>}<PageActionsMenu context={{ page: path, ...context }} ready={assistantReady} /></div>
+  return <PageHeader title={title} subtitle={path} titleExtra={titleExtra} className="pl-14 md:pl-6" right={
+    <div className="flex flex-wrap items-center gap-3">
+      {sourceFoldHref && <a className="text-sm text-accent underline" href={sourceFoldHref}>来源与口径</a>}
+      {sourceLink && <Link className="text-sm text-accent underline" to={sourceLink}>来源与更新 ↗</Link>}
+      <PageActionsMenu context={{ page: path, ...context }} ready={assistantReady} />
+    </div>
   } />
 }
 
@@ -284,15 +292,41 @@ export function AskAI({ label, prompt }: { label: string; prompt: string }) {
   }}>{assistantReady ? label : '配置模型后分析'}</Button>
 }
 
-export function Notice({ error, loading, empty, onRetry, retryLabel = '重试' }: {
+/**
+ * 批次 2 状态矩阵 error 态：错误文案四要素（哪项失败 / 还能用什么 /
+ * 最后成功日期 / 怎么恢复）+ 重试按钮。四个说明位均有默认值，
+ * 调用方按页面语义覆盖；不传 onRetry 时不渲染重试按钮（task-91 兼容）。
+ */
+export function Notice({ error, loading, empty, onRetry, retryLabel = '重试', subject, stillWorks, lastSuccess, recovery }: {
   error?: unknown
   loading?: boolean
   empty?: string
-  /** task-91: 错误态带重试入口。传入则在原因文案后渲染重试按钮；不传保持原样。 */
+  /** task-91: 错误态带重试入口。传入则在恢复行渲染重试按钮；不传保持原样。 */
   onRetry?: () => void
   retryLabel?: string
+  /** 四要素之一：哪项失败（默认「本页数据」）。 */
+  subject?: string
+  /** 四要素之一：还能用什么（默认「页面其余已加载内容」）。 */
+  stillWorks?: ReactNode
+  /** 四要素之一：最后成功日期（默认指向数据管理记录）。 */
+  lastSuccess?: string
+  /** 四要素之一：怎么恢复的补充说明（重试按钮恒随恢复行出现）。 */
+  recovery?: ReactNode
 }) {
-  if (error) return <div role="alert" className="rounded-md border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{error instanceof Error ? error.message : String(error)}{onRetry && <button type="button" onClick={onRetry} className="ml-2 rounded border border-danger/40 px-2 py-0.5 text-xs text-danger hover:bg-danger/10">{retryLabel}</button>}</div>
+  if (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    return (
+      <div role="alert" className="space-y-1 rounded-md border border-danger/30 bg-danger/5 p-3 text-sm text-danger">
+        <p>{subject || '本页数据'}读取失败：{message}</p>
+        <p className="text-secondary">还能用：{stillWorks || '页面其余已加载内容不受影响'}</p>
+        <p className="text-secondary">最后成功：{lastSuccess || '以数据管理各数据集记录为准'}</p>
+        <p className="text-secondary">
+          恢复：{recovery || '点重试重新读取；仍失败到数据管理检查数据源'}
+          {onRetry && <button type="button" onClick={onRetry} className="ml-2 rounded border border-danger/40 px-2 py-0.5 text-xs text-danger hover:bg-danger/10">{retryLabel}</button>}
+        </p>
+      </div>
+    )
+  }
   if (loading) return <div role="status" className="py-8 text-sm text-secondary">正在读取已发布数据…</div>
   if (empty) return <div className="py-8 text-sm text-secondary">{empty}</div>
   return null
