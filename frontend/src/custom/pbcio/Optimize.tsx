@@ -386,6 +386,13 @@ export function Optimize() {
   const backtestEntry = result?.selected && hasPositiveWeight
     ? backtestWeightsEntry(result.selected.weights, result.params.start, result.params.end)
     : null
+  // 批次 2：情景错误态的「最后成功日」＝所选标的 asset_stats 最后交易日的最小值
+  // （与预设窗口钳制同一口径，只读展示，不改请求）。
+  const assetStats = result?.asset_stats
+  const scenarioLastDates = (result?.params.assets ?? [])
+    .map(asset => assetStats?.[asset]?.last_date)
+    .filter((date): date is string => Boolean(date))
+  const scenarioDataEnd = scenarioLastDates.length ? scenarioLastDates.reduce((min, date) => (date < min ? date : min)) : null
 
   return (
     <>
@@ -395,6 +402,8 @@ export function Optimize() {
         // task-51: 后端 research.optimize 只读注册(allowlist 空集);
         // /portfolio/optimize 为幂等计算、无既有动作 spec → action_ids 维持 []。
         context={{ page_id: 'research.optimize', action_ids: [], domain: '策略研究', dataset: 'daily' }}
+        titleExtra={<span className="inline-flex items-center rounded-full border border-border bg-elevated px-2 py-0.5 text-[10px] leading-4 text-secondary">已发布数据</span>}
+        sourceFoldHref="#page-sources"
       />
       <div className="pbcio-body space-y-5">
         <Tabs
@@ -409,11 +418,22 @@ export function Optimize() {
           <>
         <section className="space-y-3 rounded-lg border border-border p-4" aria-label="优化配置">
           <h2 className="font-medium">优化配置</h2>
+          {/* 批次 2 状态矩阵 error 四要素：哪项失败 / 还能用什么 / 最后成功日 / 怎么恢复。 */}
           <Notice
             error={symbolsQuery.error}
             loading={symbolsQuery.isLoading}
+            subject="标的池"
+            stillWorks="已加载的结果与单资产 Tab 不受影响"
+            recovery={<>点重试重新读取；仍失败可<Link className="text-accent underline" to="/research/coverage">核对数据覆盖</Link></>}
             onRetry={() => { void symbolsQuery.refetch() }}
           />
+          {/* 空态红线：池空且非加载非错误时，不渲染空选择区，给一句带行动引导的话。 */}
+          {!symbolsQuery.isLoading && !symbolsQuery.error && pool.length === 0 && (
+            <p className="text-sm text-secondary">
+              标的池还没有可用标的：先核对数据覆盖，发布日线后再运行优化。
+              <Link className="ml-1 text-accent underline" to="/research/coverage">核对数据覆盖 ↗</Link>
+            </p>
+          )}
           {pool.length > 0 && (
             <div className="space-y-3">
               <div>
@@ -597,24 +617,27 @@ export function Optimize() {
               ) : (
                 <p className="text-sm text-secondary">本次无有效前沿点（约束可能过紧），可放宽约束后重试。</p>
               )}
-              <p className="text-xs text-secondary">{result.note}</p>
             </section>
 
             {/* task-79（spec §2.2 布局）：⑤情景对比 + 权重分配并排。 */}
             <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
             <section className="space-y-3 rounded-lg border border-border p-4" aria-label="情景对比">
               <h2 className="font-medium">情景对比 · 组合 vs 等权基准</h2>
+              {/* 批次 2 状态矩阵 error 四要素。 */}
               <Notice
                 error={scenarioQuery.error}
                 loading={scenarioQuery.isLoading}
+                subject="情景对比"
+                stillWorks="结果四卡、有效前沿与权重分配不受影响"
+                lastSuccess={scenarioDataEnd ?? undefined}
                 onRetry={() => { void scenarioQuery.refetch() }}
               />
               {scenarioQuery.data && !scenarioQuery.data.available && (
                 <p className="text-sm text-secondary" role="status">{scenarioQuery.data.reason}</p>
               )}
-              {/* W7 空态先行：情景 0 行给提示，不留空白。 */}
+              {/* W7 空态先行：情景 0 行给带行动引导的一句，不留空白。 */}
               {scenarioQuery.data?.available && (scenarioQuery.data.scenarios ?? []).length === 0 && (
-                <p className="text-sm text-secondary">本次情景无可用结果。</p>
+                <p className="text-sm text-secondary">本次情景无可用结果，可换窗口或换标的后重跑。</p>
               )}
               {scenarioQuery.data?.available && (scenarioQuery.data.scenarios ?? []).length > 0 && (
                 <div className="overflow-x-auto">
@@ -719,20 +742,39 @@ export function Optimize() {
             </section>
             </div>
 
-            <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4" aria-label="来源与覆盖">
-              <div className="space-y-1 text-xs text-secondary">
-                <p className="text-sm font-medium text-foreground">来源与覆盖</p>
-                <p>{result.note}</p>
-                <p>标的池 {pool.length} 个标的（来自已发布日线）；窗口 {result.params.start} → {result.params.end}。</p>
-                <details aria-label="技术细节">
-                  <summary className="cursor-pointer select-none">技术细节</summary>
-                  <p className="mt-0.5">多资产优化读取已发布日线（ResearchStore manifest daily[tushare]）；单资产优化读取策略引擎日线（repo daily[strategy]）。两套数据相互独立。</p>
-                </details>
-              </div>
-              <Button onClick={exportWeights} disabled={!result.selected}>导出权重 CSV</Button>
-            </section>
           </>
         )}
+        {/* 批次 2 九段骨架段 6/7/9：页底折叠区与下一步（常驻，页头「来源与口径」锚点可达）。 */}
+        <div className="space-y-3">
+          <details aria-label="解释与限制" className="rounded-lg border border-border p-4">
+            <summary className="cursor-pointer text-sm font-medium">解释与限制</summary>
+            <div className="mt-2 space-y-1 text-xs text-secondary">
+              <p>结果按所选方法、窗口与约束求解；不可用时按数据不足、参数非法、可降级、无解四类给固定说明与动作。</p>
+              {result?.note && <p>{result.note}</p>}
+            </div>
+          </details>
+          <details id="page-sources" aria-label="来源与口径" className="rounded-lg border border-border p-4">
+            <summary className="cursor-pointer text-sm font-medium">来源与口径</summary>
+            <div className="mt-2 space-y-1 text-xs text-secondary">
+              <p>标的池 {pool.length} 个标的（来自已发布日线）{result ? '；窗口 ' + result.params.start + ' → ' + result.params.end : ''}。</p>
+              <p>{scenarioDataEnd ? '覆盖最后成功日 ' + scenarioDataEnd + '；' : ''}最后成功日以数据管理各数据集记录为准。</p>
+              <details aria-label="技术细节">
+                <summary className="cursor-pointer select-none">技术细节</summary>
+                <p className="mt-0.5">多资产优化读取已发布日线（ResearchStore manifest daily[tushare]）；单资产优化读取策略引擎日线（repo daily[strategy]）。两套数据相互独立。</p>
+              </details>
+            </div>
+          </details>
+          {/* 九段骨架段 9：下一步（导出与核对覆盖；一键回测按方案 W8 落结果区右上，不重复）。 */}
+          {result?.selected && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4" aria-label="下一步">
+              <p className="text-xs text-secondary">权重可导出留档，或核对这组结果的数据覆盖。</p>
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={exportWeights}>导出权重 CSV</Button>
+                <Link className={buttonClass + ' inline-flex items-center gap-1.5'} to="/research/coverage">核对数据覆盖 ↗</Link>
+              </div>
+            </div>
+          )}
+        </div>
           </>
         )}
         {tab === 'single' && <SingleOptimize />}

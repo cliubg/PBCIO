@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { api, pbcioFirstSuccessUrl } from '@/lib/api'
@@ -6,7 +6,7 @@ import { QK } from '@/lib/queryKeys'
 import type { ResearchRow } from '@/lib/pbcioTypes'
 import { DailyReminders } from './Reminders'
 import { StrategyDashboard } from './StrategyDashboard'
-import { Button, inputClass, LineChart, Metrics, Notice, PagedRecords, Records, ResearchHeader, Tabs, actionError, formatNumber, statusLabel, usePageContext, useSelection } from './ui'
+import { AsOfBadge, Button, inputClass, LineChart, Metrics, Notice, PagedRecords, Records, ResearchHeader, Tabs, actionError, formatNumber, statusLabel, usePageContext, useSelection } from './ui'
 import { researchLink } from './researchLinks'
 
 const Screener = lazy(() => import('@/pages/Screener').then(module => ({ default: module.Screener })))
@@ -272,17 +272,54 @@ export function Tracking() {
 export function Overview() {
   const { params, update } = useSelection()
   const tab = params.get('tab') || 'work'
-  const coverage = useQuery({ queryKey: QK.pbcioCoverage, queryFn: api.pbcioCoverage, refetchInterval: 30000 })
-  const quant = useQuery({ queryKey: QK.pbcioQuant, queryFn: api.pbcioQuant, refetchInterval: 30000 })
+  // 批次 2 状态矩阵：三个喂错误态的查询失败立即浮出（task-91 同款 retry:false）。
+  const coverage = useQuery({ queryKey: QK.pbcioCoverage, queryFn: api.pbcioCoverage, refetchInterval: 30000, retry: false })
+  const quant = useQuery({ queryKey: QK.pbcioQuant, queryFn: api.pbcioQuant, refetchInterval: 30000, retry: false })
   const favorites = useQuery({ queryKey: QK.pbcioFavorites, queryFn: api.pbcioFavorites })
   const usDirectory = useQuery({ queryKey: QK.pbcioCatalog({ market: 'US', asset_type: 'stock', limit: 1 }), queryFn: () => api.pbcioCatalog({ market: 'US', asset_type: 'stock', limit: 1 }), refetchInterval: 60000 })
   const fundCatalog = useQuery({ queryKey: QK.pbcioCatalog({ market: 'CN', asset_type: 'fund', limit: 1 }), queryFn: () => api.pbcioCatalog({ market: 'CN', asset_type: 'fund', limit: 1 }), refetchInterval: 60000 })
-  const jobs = useQuery({ queryKey: QK.pbcioJobs, queryFn: api.pbcioJobs, refetchInterval: 15000 })
+  const jobs = useQuery({ queryKey: QK.pbcioJobs, queryFn: api.pbcioJobs, refetchInterval: 15000, retry: false })
   const samples = useQuery({ queryKey: QK.pbcioSamples, queryFn: api.pbcioSamples })
   const firstSuccessUrl = pbcioFirstSuccessUrl(samples.data?.active_bundle_id)
   const datasets = coverage.data?.datasets ?? []
   const usDaily = datasets.find(row => row.dataset === 'daily' && row.source === 'yahoo')
-  const failures = (jobs.data?.jobs ?? []).filter(row => ['failed', 'partial'].includes(row.status) || !!row.error)
+  const jobList = jobs.data?.jobs ?? []
+  const failures = jobList.filter(row => ['failed', 'partial'].includes(row.status) || !!row.error)
+  // 批次 2 九段骨架段 3「当前结论」：一句话主结论 + 指标 + 截止日状态标签。
+  const coverageDates = datasets.map(row => row.last_date).filter((date): date is string => Boolean(date)).sort()
+  const coverageAsOf = coverageDates.length ? coverageDates[coverageDates.length - 1] : null
+  const jobSuccessDates = jobList
+    .filter(row => row.status === 'succeeded' && row.finished_at)
+    .map(row => String(row.finished_at).slice(0, 10))
+    .sort()
+  const lastSuccess = coverageAsOf || (jobSuccessDates.length ? jobSuccessDates[jobSuccessDates.length - 1] : undefined)
+  const conclusionParts: string[] = []
+  if (coverage.data && datasets.length) {
+    conclusionParts.push('已发布数据 ' + datasets.length + ' 个数据集可用' + (coverageAsOf ? '，覆盖截至 ' + coverageAsOf : ''))
+  }
+  if (jobs.data && jobList.length) {
+    conclusionParts.push(failures.length
+      ? '最近 ' + jobList.length + ' 项任务有 ' + failures.length + ' 项失败或部分完成'
+      : '最近 ' + jobList.length + ' 项任务全部完成')
+  }
+  const conclusion = conclusionParts.length ? conclusionParts.join('；') + '。' : ''
+  const conclusionMetrics: { label: string; value: ReactNode; note?: ReactNode }[] = []
+  if (coverage.data && datasets.length) {
+    conclusionMetrics.push({ label: '数据集', value: datasets.length + ' 个', note: coverageAsOf ? '覆盖至 ' + coverageAsOf : '已发布' })
+  }
+  if (jobs.data && jobList.length) {
+    conclusionMetrics.push({
+      label: '待处理任务',
+      value: failures.length + ' 项',
+      note: failures.length ? '失败或部分完成，可在任务页重试' : '最近任务全部完成',
+    })
+  }
+  const doneCount = jobList.length - failures.length
+  const failedSources = [
+    coverage.error && '数据覆盖状态',
+    jobs.error && '任务列表',
+    quant.error && '量化策略状态',
+  ].filter((item): item is string => Boolean(item))
   const assets = [
     { name: '股票与指数', path: '/research/stocks', detail: '美股挂牌目录 ' + (usDirectory.data?.total?.toLocaleString() || '读取中') + ' 项 · 历史与缺口见数据覆盖' + (usDaily?.last_date ? ' · ' + usDaily.last_date : '') },
     { name: '债券与利差', path: '/research/bonds', detail: '国债、政策债和信用曲线 · 同口径利差' },
@@ -290,7 +327,13 @@ export function Overview() {
     { name: '公募基金', path: '/research/funds', detail: fundCatalog.data ? fundCatalog.data.total.toLocaleString() + ' 项基金登记档案 · 分类、经理与净值' : '基金目录、经理任职与披露资料' },
   ]
   return <>
-    <ResearchHeader title="总览" path="总览 / 工作总览" context={{ page_id: 'overview.home', action_ids: [], domain: '总览', dataset: 'overview' }} />
+    <ResearchHeader
+      title="总览"
+      path="总览 / 工作总览"
+      context={{ page_id: 'overview.home', action_ids: [], domain: '总览', dataset: 'overview' }}
+      titleExtra={<span className="inline-flex items-center rounded-full border border-border bg-elevated px-2 py-0.5 text-[10px] leading-4 text-secondary">已发布数据</span>}
+      sourceFoldHref="#page-sources"
+    />
     <div className="pbcio-body space-y-5">
       <Tabs value={tab} choices={[['work', '工作总览'], ['watch', '我的关注']]} onChange={value => update({ tab: value })} />
       <Link
@@ -302,22 +345,86 @@ export function Overview() {
           <div className="text-sm font-semibold text-foreground">离线样本研究</div>
           <p className="mt-1 text-xs text-secondary">无需私人密钥或 AI，先查看内置演示数据中的 000300.SH 指数日线、来源、截止日和价格口径。</p>
         </div>
-        <span className="rounded-full bg-accent/15 px-2.5 py-1 text-xs font-medium text-accent">开始研究 ↗</span>
+        <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-white">开始研究 ↗</span>
       </Link>
-      <Notice error={coverage.error ?? quant.error} loading={coverage.isLoading} />
+      <Notice
+        error={coverage.error ?? jobs.error ?? quant.error}
+        loading={coverage.isLoading}
+        subject={failedSources.join('、') || undefined}
+        stillWorks="首任务入口与资产研究入口照常可用"
+        lastSuccess={lastSuccess}
+        recovery={<>点重试重新读取；仍失败可<Link className="text-accent underline" to="/research/coverage">核对数据覆盖</Link></>}
+        onRetry={() => { void coverage.refetch(); void jobs.refetch(); void quant.refetch() }}
+      />
       {tab === 'watch' ? <>
         <h2 className="font-medium">跨市场关注</h2>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{favorites.data?.symbols.map(symbol => <FavoriteResearchLink key={symbol} symbol={symbol} />)}</div>
         {!favorites.isLoading && !favorites.data?.symbols.length && <Notice empty="尚无跨市场关注。可在股票和指数研究页加入关注，再从这里返回同一研究对象。" />}
         <Link className="text-sm text-accent underline" to="/watchlist">在用 A 股自选分组</Link>
       </> : <>
+        {/* 九段骨架段 3：当前结论（每屏一个主结论；数据未到或全空时整段隐藏）。 */}
+        {conclusion && (
+          <section aria-label="当前结论" className="space-y-3 rounded-lg border border-border p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-medium">当前结论</h2>
+              <AsOfBadge date={coverageAsOf} />
+            </div>
+            <p className="text-sm">{conclusion}</p>
+            <Metrics items={conclusionMetrics} />
+            {/* 九段骨架段 4：主证据——最近任务成败占比条（悬停显数，点击去向见下方待处理卡）。 */}
+            {jobList.length > 0 && (
+              <figure aria-label="最近任务成败占比" className="space-y-1">
+                <div
+                  className="flex h-2 w-full overflow-hidden rounded border border-border"
+                  title={'完成 ' + doneCount + ' 项，失败或部分 ' + failures.length + ' 项'}
+                >
+                  <div className="bg-accent/75" style={{ width: (doneCount / jobList.length * 100) + '%' }} />
+                  <div className="bg-danger/70" style={{ width: (failures.length / jobList.length * 100) + '%' }} />
+                </div>
+                <figcaption className="text-xs text-secondary">最近 {jobList.length} 项任务：完成 {doneCount} 项，失败或部分 {failures.length} 项。</figcaption>
+              </figure>
+            )}
+          </section>
+        )}
+        {/* 九段骨架段 9「下一步」语义前置（方案 H3）：无失败时整块隐藏。 */}
+        {jobs.data && failures.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4" aria-label="待处理事项">
+            <div><h2 className="font-medium">待处理事项</h2><p className="mt-1 text-sm text-secondary">最近 {jobList.length} 项更新中有 {failures.length} 项失败或部分完成</p></div>
+            <Link className="text-sm text-accent underline" to="/research/tasks">查看任务与重试 ↗</Link>
+          </div>
+        )}
+        {/* 九段骨架段 5：辅助证据（四卡是入口不是结论，方案 H4 顺序下移一位）。 */}
         <h2 className="font-medium">资产研究</h2>
-        <div className="grid gap-3 sm:grid-cols-2">{assets.map(asset => <Link key={asset.name} to={asset.path} className="space-y-2 rounded-lg border border-border bg-surface p-4 hover:bg-overlay"><div className="font-semibold">{asset.name} ↗</div><p className="text-xs text-secondary">{asset.detail}</p></Link>)}</div>
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4"><div><h2 className="font-medium">待处理事项</h2><p className="mt-1 text-sm text-secondary">最近 {jobs.data?.jobs.length ?? 0} 项更新中有 {failures.length} 项失败或部分完成</p></div><Link className="text-sm text-accent underline" to="/research/tasks">查看任务与重试 ↗</Link></div>
-        <h2 className="font-medium">六套量化策略</h2>
-        <Records rows={quant.data?.strategies ?? []} columns={[['name', '策略'], ['status', '状态'], ['input_as_of', '数据截止'], ['reason', '需处理事项']]} />
-        <div className="flex flex-wrap gap-4 text-sm"><Link className="text-accent underline" to="/research/strategies">进入策略库 ↗</Link><Link className="text-accent underline" to="/research/coverage">核对完整数据覆盖 ↗</Link></div>
+        <div aria-label="资产研究" className="grid gap-3 sm:grid-cols-2">{assets.map(asset => <Link key={asset.name} to={asset.path} className="space-y-2 rounded-lg border border-border bg-surface p-4 hover:bg-overlay"><div className="font-semibold">{asset.name} ↗</div><p className="text-xs text-secondary">{asset.detail}</p></Link>)}</div>
+        {/* 九段骨架段 5：辅助证据默认收起（方案 H5），0 行整块隐藏。 */}
+        {quant.data && quant.data.strategies.length > 0 && (
+          <details aria-label="六套量化策略" className="rounded-lg border border-border p-4">
+            <summary className="cursor-pointer font-medium">六套量化策略</summary>
+            <div className="mt-3">
+              <Records rows={quant.data.strategies} columns={[['name', '策略'], ['status', '状态'], ['input_as_of', '数据截止'], ['reason', '需处理事项']]} />
+            </div>
+          </details>
+        )}
+        <div className="flex flex-wrap gap-4 text-sm" aria-label="下一步"><Link className="text-accent underline" to="/research/strategies">进入策略库 ↗</Link><Link className="text-accent underline" to="/research/coverage">核对完整数据覆盖 ↗</Link></div>
       </>}
+      {/* 九段骨架段 6/7：页底折叠区（方案 H7，两个 Tab 都在，页头锚点可达）。 */}
+      <div className="space-y-2">
+        <details aria-label="解释与限制" className="rounded-lg border border-border p-4">
+          <summary className="cursor-pointer text-sm font-medium">解释与限制</summary>
+          <div className="mt-2 space-y-1 text-xs text-secondary">
+            <p>覆盖与任务统计只含已发布数据，任务计数随最近任务滚动更新。</p>
+            <p>离线样本研究是内置演示数据，不伪装实时行情。</p>
+          </div>
+        </details>
+        <details id="page-sources" aria-label="来源与口径" className="rounded-lg border border-border p-4">
+          <summary className="cursor-pointer text-sm font-medium">来源与口径</summary>
+          <div className="mt-2 space-y-1 text-xs text-secondary">
+            <p>覆盖、任务与策略状态来自本机已发布数据；各数据集最后成功日以数据管理记录为准。</p>
+            {coverageAsOf && <p>覆盖最后成功日 {coverageAsOf}。</p>}
+            <p>资产研究四卡的日期为对应数据集的覆盖最后成功日。</p>
+          </div>
+        </details>
+      </div>
     </div>
   </>
 }

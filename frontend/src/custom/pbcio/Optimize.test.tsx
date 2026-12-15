@@ -628,3 +628,74 @@ it('批次8 W8：回测这组权重——URL 参数带权重与窗口，回测�
   expect(url.searchParams.get('window_start')).toBe('2023-12-14')
   expect(url.searchParams.get('window_end')).toBe('2026-12-13')
 })
+
+it('批次2 九段骨架：多资产页段位齐全且按序，页头徽标与来源锚点常驻', async () => {
+  // 运行前：页头锚点与页底折叠已在位（锚点不落空）。
+  await render()
+  expect(host.querySelector('header')?.querySelector('a[href="#page-sources"]')).not.toBeNull()
+  expect(host.querySelector('#page-sources')).not.toBeNull()
+  expect(host.querySelector('[aria-label="解释与限制"]')).not.toBeNull()
+
+  await runTwo()
+  await until(() => host.querySelector('[aria-label="结果概览"]') !== null, '结果概览')
+  await until(() => host.querySelector('[aria-label="情景对比"] table') !== null, '情景表')
+
+  const header = host.querySelector('header')!
+  expect(header.textContent).toContain('已发布数据')
+  expect(header.textContent).toContain('AI 分析与动作')
+
+  const order = [
+    '[role="tablist"]',
+    '[aria-label="优化配置"]',
+    '[aria-label="生效参数回显"]',
+    '[aria-label="结果概览"]',
+    '[aria-label="有效前沿"]',
+    '[aria-label="情景对比"]',
+    '[aria-label="权重分配"]',
+    '[aria-label="解释与限制"]',
+    '[aria-label="来源与口径"]',
+    '[aria-label="下一步"]',
+  ].map(selector => {
+    const node = host.querySelector(selector)
+    expect(node, '缺少段位: ' + selector).not.toBeNull()
+    return Array.from(host.querySelectorAll('*')).indexOf(node!)
+  })
+  expect(order).toEqual([...order].sort((left, right) => left - right))
+
+  // 段 6 解释与限制收本次口径（原文进折叠，正文不再挂口径长句）。
+  const explain = host.querySelector<HTMLDetailsElement>('[aria-label="解释与限制"]')!
+  expect(explain.textContent).toContain(NOTE)
+  // 段 7 来源与口径：池、窗口与最后成功日。
+  const sources = host.querySelector<HTMLDetailsElement>('#page-sources')!
+  sources.open = true
+  expect(sources.textContent).toContain('标的池 20 个标的（来自已发布日线）')
+  expect(sources.textContent).toContain('窗口 2023-12-14 → 2026-12-13')
+  expect(sources.textContent).toContain('覆盖最后成功日 2026-12-11')
+  // 段 9 下一步：导出与核对覆盖（一键回测按 W8 留在结果区右上）。
+  const next = host.querySelector('[aria-label="下一步"]')!
+  expect(next.textContent).toContain('导出权重 CSV')
+  expect(next.querySelector('a[href="/research/coverage"]')).not.toBeNull()
+  expect(host.querySelector('a[href^="/backtest"]')).not.toBeNull()
+})
+
+it('批次2 空态：标的池返回空给带行动引导的一句，不渲染空选择区', async () => {
+  vi.mocked(api.pbcioPortfolioSymbols).mockResolvedValue({ source: 'tushare', symbols: [] })
+  await render()
+  await act(async () => new Promise(resolve => setTimeout(resolve, 0)))
+  expect(host.textContent).toContain('标的池还没有可用标的')
+  expect(host.querySelector('[aria-label="优化配置"] a[href="/research/coverage"]')).not.toBeNull()
+  const chips = Array.from(host.querySelectorAll('button[aria-pressed]')).filter(button => button.getAttribute('role') !== 'tab')
+  expect(chips).toHaveLength(0)
+})
+
+it('批次2 error 四要素：标的池接口失败给哪项失败、还能用什么与恢复动作', async () => {
+  vi.mocked(api.pbcioPortfolioSymbols).mockRejectedValue(new Error('503 标的池服务不可用'))
+  await render()
+  await until(() => host.querySelector('[role="alert"]') !== null, '标的池 error 行')
+  const alert = host.querySelector('[role="alert"]')!
+  expect(alert.textContent).toContain('标的池读取失败：503 标的池服务不可用')
+  expect(alert.textContent).toContain('还能用：已加载的结果与单资产 Tab 不受影响')
+  expect(alert.textContent).toContain('恢复：')
+  const retry = Array.from(alert.querySelectorAll('button')).find(button => button.textContent === '重试')!
+  expect(retry).toBeTruthy()
+})
