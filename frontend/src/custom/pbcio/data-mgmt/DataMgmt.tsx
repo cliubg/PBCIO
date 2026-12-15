@@ -113,7 +113,8 @@ type WatermarkItem = { dataset?: string; lastDate?: string | null; dateRole?: st
  * 整改批次 1：按钮行贴卡底对齐（1-①），水位主信息与说明分层（1-②），
  * 未启用/未测试给「先测通再启用」引导（1-③），落后行带后果与动作（1-④），
  * chips 用中文标签（B-内部字段外露），配置深链到该源（红线 5）。
- * 整改批次 4：多数据集水位可展开查看，落后项标警示，默认仍只显示最新。 */
+ * 整改批次 4：多数据集水位可展开查看，落后项标警示，默认仍只显示最新。
+ * 横切遗留收口：「立即同步」提交该源全部已启用数据集（批次 1 遗留 2）。 */
 export function SourceCard({ source, pages, watermark, watermarks, onTest, onSync, testing, testResult }: {
   source: ResearchSource
   pages: string[]
@@ -121,6 +122,7 @@ export function SourceCard({ source, pages, watermark, watermarks, onTest, onSyn
   /** 该源全部数据集水位（最新在前）；缺省或单条时无展开入口，行为与批次 1 一致。 */
   watermarks?: WatermarkItem[]
   onTest: () => void
+  /** dataset 有值=只同步该数据集（去同步定向补数）；不传=同步该源全部已启用数据集（立即同步）。 */
   onSync: (dataset?: string) => void
   testing?: boolean
   /** 测试连接即时结果（热修2）：优先于磁盘回执展示，成功带耗时、失败带原因。 */
@@ -220,7 +222,10 @@ export function SourceCard({ source, pages, watermark, watermarks, onTest, onSyn
             ? <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 animate-spin rounded-full border-[1.5px] border-current border-t-transparent" aria-hidden />测试中…</span>
             : testResult?.status === 'failed' ? '重试测试' : '测试连接'}
         </Button>
-        <Button onClick={() => onSync()} disabled={!source.enabled} title={source.enabled ? undefined : '启用后可同步'}>立即同步</Button>
+        {/* 横切遗留（批次 1 遗留 2）：多数据集源同步全部已启用数据集，文案如实报数量；单数据集源文案与行为不变。 */}
+        <Button onClick={() => onSync()} disabled={!source.enabled} title={source.enabled ? undefined : '启用后可同步'}>
+          {source.datasets.length > 1 ? `同步全部（${source.datasets.length} 个数据集）` : '立即同步'}
+        </Button>
         <Link to={'/settings?tab=data-sources&source=' + encodeURIComponent(source.name)} className={buttonClass}>配置</Link>
       </div>
     </section>
@@ -606,14 +611,20 @@ export function DataSourcesPage() {
     }
   })
   const sync = useMutation({
-    mutationFn: ({ item, dataset }: { item: ResearchSource; dataset?: string }) =>
-      api.pbcioSync(item.name, dataset || item.datasets[0] || '', {}, 1),
-    onSuccess: (result, variables) => {
+    // 横切遗留（批次 1 遗留 2）：不带 dataset = 「立即同步」，逐个 POST /sync 提交该源
+    // 全部已启用数据集（payload 与既有单数据集调用一致）；带 dataset = 「去同步」按水位
+    // 数据集定向补数。任一提交失败沿既有整页错误态，成功则按批次 1 反馈条报总数与深链。
+    mutationFn: async ({ item, dataset }: { item: ResearchSource; dataset?: string }) => {
+      const targets = dataset ? [dataset] : (item.datasets.length ? item.datasets : [''])
+      const results = await Promise.all(targets.map(target => api.pbcioSync(item.name, target, {}, 1)))
+      return results
+    },
+    onSuccess: (results, variables) => {
       void queryClient.invalidateQueries({ queryKey: QK.pbcioJobs })
       setSubmitted({
         name: variables.item.display_name || variables.item.name,
-        jobId: result.job?.id || result.jobs?.[0]?.id || '',
-        count: result.jobs?.length ?? (result.job ? 1 : 0),
+        jobId: results.map(result => result.job?.id || result.jobs?.[0]?.id || '').find(Boolean) || '',
+        count: results.reduce((total, result) => total + (result.jobs?.length ?? (result.job ? 1 : 0)), 0),
       })
     },
     onError: error => setActionErr(error)
