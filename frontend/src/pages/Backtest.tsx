@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, BookmarkCheck, FlaskConical, Info, ShieldCheck } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
@@ -12,6 +12,7 @@ import { isEngineDigest, useEngineResearchContext } from '@/lib/engineResearchCo
 import { QK } from '@/lib/queryKeys'
 import { usePageContext } from '@/lib/researchContext'
 import { AiPageActions } from '@/custom/pbcio/AiPageActions'
+import { optimizeUrlCandidate } from './backtest/optimizeUrlCandidate'
 
 type Tab = 'strategy' | 'robustness'
 
@@ -99,11 +100,22 @@ export function Backtest() {
 
   // 跨页「载入复测」: 因子页候选弹窗经 router state 传入 (location.state), 消费后清除防止刷新重复载入
   const stateCandidate = (location.state as { loadCandidate?: ResearchCandidate } | null)?.loadCandidate ?? null
+  // W8 遗留收口: optimize「一键回测」URL 参数直驱。URL 候选挂载时读一次(地址栏手改=整页重载),
+  // 与 router state 两通道并存, 优先级 router state > URL > 默认; 一次导航只回填一次,
+  // 同达时 state 先用并跳过 URL, 避免重复回填与重复提示。
+  const [urlCandidate] = useState<ResearchCandidate | null>(() => optimizeUrlCandidate(location.search))
+  const urlAppliedRef = useRef(false)
   useEffect(() => {
-    if (!stateCandidate) return
-    setPendingLoad(stateCandidate)
-    navigate({ pathname: location.pathname, search: location.search }, { replace: true })
-  }, [stateCandidate, location.pathname, location.search, navigate])
+    if (stateCandidate) {
+      urlAppliedRef.current = true
+      setPendingLoad(stateCandidate)
+      navigate({ pathname: location.pathname, search: location.search }, { replace: true })
+      return
+    }
+    if (!urlCandidate || urlAppliedRef.current) return
+    urlAppliedRef.current = true
+    setPendingLoad(urlCandidate)
+  }, [stateCandidate, urlCandidate, location.pathname, location.search, navigate])
 
   // AI P2: 回测页注册 + 执行类动作升格 run_backtest (item 14, 执行类用户已拍板全开);
   // 放在快照/重定向分支之前, 保证各分支都不是 legacy 上下文。
