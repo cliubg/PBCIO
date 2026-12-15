@@ -31,7 +31,7 @@ export function IndexAnalysisOverview({ data }: { data: IndexAnalysis }) {
   const cards = [
     {
       label: '恐贪指数',
-      value: fear.available ? `${fear.score?.toFixed(1)} · ${fear.label}` : '—',
+      value: fear.available ? `${fear.score?.toFixed(1)}，${fear.label}` : '—',
       note: '0 恐惧 → 100 贪婪',
       percent: barWidth(fear.score),
       bar: 'bg-warning',
@@ -46,7 +46,7 @@ export function IndexAnalysisOverview({ data }: { data: IndexAnalysis }) {
     {
       label: 'PE 历史分位',
       value: valuation?.available && valuation.percentile !== undefined ? `${valuation.percentile.toFixed(1)}%` : '—',
-      note: valuation?.available ? `PE ${valuation.latest_pe?.toFixed(2)} · ${valuation.latest_date || '—'}` : '估值数据不足',
+      note: valuation?.available ? `PE ${valuation.latest_pe?.toFixed(2)}，${valuation.latest_date || '—'}` : '估值数据不足',
       percent: barWidth(valuation?.percentile),
       bar: 'bg-info',
     },
@@ -60,7 +60,7 @@ export function IndexAnalysisOverview({ data }: { data: IndexAnalysis }) {
     {
       label: '年化波动 / 52 周回撤',
       value: metrics.available ? `${metrics.volatility_20d?.toFixed(2)}% / ${signed(metrics.drawdown_52w)}` : '—',
-      note: '20 日年化波动 · 52 周回撤',
+      note: '20 日年化波动、52 周回撤',
       percent: undefined,
       bar: '',
     },
@@ -96,7 +96,7 @@ export function IndexAnalysisOverview({ data }: { data: IndexAnalysis }) {
           </div>
         ))}
       </dl>
-      {drawdown?.max_drawdown_pct !== undefined && <p className="text-[10px] text-muted">全历史最大回撤 {drawdown.max_drawdown_pct.toFixed(2)}%{drawdown.max_drawdown_recovery_date ? ` · 已修复 ${drawdown.max_drawdown_recovery_date}` : ' · 尚未修复'}。</p>}
+      {drawdown?.max_drawdown_pct !== undefined && <p className="text-[10px] text-muted">全历史最大回撤 {drawdown.max_drawdown_pct.toFixed(2)}%{drawdown.max_drawdown_recovery_date ? `，已修复 ${drawdown.max_drawdown_recovery_date}` : '，尚未修复'}。</p>}
     </section>
   )
 }

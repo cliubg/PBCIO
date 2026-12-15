@@ -155,10 +155,10 @@ export function CandidateQueryPanel({ response, loading, error, selectedKeys, on
           {SORT_OPTIONS.map(option => <option key={option} value={option}>{candidateSortLabel(option)}</option>)}
         </select>
         <span className="text-muted">
-          按 {candidateSortLabel(sort)} · 区间 {requestedWindow.start} → {requestedWindow.end}
-          {windowNote ? ` · ${windowNote}` : ''}
-          {candidates[0]?.latest_daily_date ? ` · 日线截止 ${candidates[0].latest_daily_date}` : ''}
-          {candidates[0]?.source ? ` · 来源 ${candidates[0].source}` : ''}
+          按 {candidateSortLabel(sort)}，区间 {requestedWindow.start} → {requestedWindow.end}
+          {windowNote ? `，${windowNote}` : ''}
+          {candidates[0]?.latest_daily_date ? `，日线截止 ${candidates[0].latest_daily_date}` : ''}
+          {candidates[0]?.source ? `，来源 ${candidates[0].source}` : ''}
         </span>
       </div>
 

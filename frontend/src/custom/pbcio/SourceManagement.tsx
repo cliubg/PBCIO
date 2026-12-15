@@ -82,7 +82,7 @@ export function NativePipelinePanel() {
         <div>
           <h2 className="text-sm font-medium">原生数据管道</h2>
           <p className="text-xs text-secondary">
-            最近运行 {status.data?.last_pipeline_run || '—'} · 下次计划 {status.data?.next_pipeline_run || '—'}
+            最近运行 {status.data?.last_pipeline_run || '—'}，下次计划 {status.data?.next_pipeline_run || '—'}
           </p>
         </div>
         <Button onClick={() => run.mutate()} disabled={run.isPending}>{run.isPending ? '提交中…' : '立即运行'}</Button>
@@ -282,7 +282,7 @@ export function SyncForm({ fixedSource }: { fixedSource?: string }) {
       <Button disabled={!source?.enabled || schedule.isPending} onClick={() => schedule.mutate()}>启用定时更新</Button>
     </div>
     {sync.isSuccess && <p role="status" className="text-sm text-secondary">已提交 {sync.data.jobs?.length ?? 1} 个任务，请在更新任务中查看实际结果。</p>}
-    {receipt.data && <p role="status" className="text-sm">本次实际状态：{STATUS_LABELS[receipt.data.job.status] || receipt.data.job.status} · 返回 {String(receipt.data.job.result?.rows_received ?? '—')} 行{receipt.data.job.error ? ' · ' + receipt.data.job.error : ''}</p>}
+    {receipt.data && <p role="status" className="text-sm">本次实际状态：{STATUS_LABELS[receipt.data.job.status] || receipt.data.job.status}，返回 {String(receipt.data.job.result?.rows_received ?? '—')} 行{receipt.data.job.error ? '，' + receipt.data.job.error : ''}</p>}
     {syncJobId && <div className="flex flex-wrap gap-3"><Link to={'/research/tasks?job=' + encodeURIComponent(syncJobId)} className="text-sm text-accent underline">查看这次试拉的结果、分批进度与重试 ↗</Link>{params.get('route') && <Button onClick={() => update({ source_view: 'routing' })}>返回该标的主源预览</Button>}</div>}
     {schedule.isSuccess && <p role="status" className="text-sm text-secondary">自动更新计划已保存，运行回执可查。</p>}
   </section>

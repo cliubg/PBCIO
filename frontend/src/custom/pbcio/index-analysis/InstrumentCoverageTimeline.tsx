@@ -108,7 +108,7 @@ export function InstrumentCoverageTimeline({ start, end, rows, summary, latestDa
         </div>
         <div className="rounded-md border border-border bg-surface p-2">
           <dt className="text-[10px] text-muted">最新发布</dt>
-          <dd className="mt-1 font-mono text-xs text-foreground">{latestDate || '未确认'}{source ? ` · ${source}` : ''}</dd>
+          <dd className="mt-1 font-mono text-xs text-foreground">{latestDate || '未确认'}{source ? `，${source}` : ''}</dd>
         </div>
       </dl>
       <div className="space-y-2" role="img" aria-label="指数查询窗口与实际发布覆盖时间线">

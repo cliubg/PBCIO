@@ -36,7 +36,7 @@ function ReturnChart({ data }: { data: CrossSectionData }) {
     <div className="rounded-lg border border-border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-xs font-medium text-foreground">区间收益横截面</h4>
-        <span className="text-[10px] text-muted">按收益排序 · {data.range?.start || '—'} 至 {data.range?.end || '—'}</span>
+        <span className="text-[10px] text-muted">按收益排序，{data.range?.start || '—'} 至 {data.range?.end || '—'}</span>
       </div>
       <svg viewBox={`0 0 ${width} ${height}`} className="mt-2 w-full" role="img"
         aria-label={`${MARKET_LABELS[data.market]}${data.category}指数区间收益横截面`}>
@@ -48,7 +48,7 @@ function ReturnChart({ data }: { data: CrossSectionData }) {
           const barWidth = Math.max(2, Math.abs(valueX - zero))
           return <g key={item.symbol}>
             <text x={left - 10} y={y + 13} textAnchor="end" className="fill-current text-[10px] text-secondary">
-              {duplicateNames.has(item.name) ? item.name + ' · ' + item.symbol : item.name}
+              {duplicateNames.has(item.name) ? item.name + '，' + item.symbol : item.name}
             </text>
             <rect x={barX} y={y + 3} width={barWidth} height={14} rx={3}
               fill={item.period_return_pct >= 0 ? '#F04438' : '#12B76A'} opacity={0.8} />
@@ -82,7 +82,7 @@ function ReturnDistribution({ data }: { data: CrossSectionData }) {
     <div className="rounded-lg border border-border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-xs font-medium text-foreground">区间收益分布</h4>
-        <span className="text-[10px] text-muted">当前批次 {total} 个可用指数 · 大于 0 为上涨区间</span>
+        <span className="text-[10px] text-muted">当前批次 {total} 个可用指数，大于 0 为上涨区间</span>
       </div>
       <svg viewBox={`0 0 ${width} ${height}`} className="mt-2 w-full" role="img"
         aria-label="指数区间收益分布">
@@ -105,7 +105,7 @@ function ReturnDistribution({ data }: { data: CrossSectionData }) {
             {item.count > 0 && <text x={x + barWidth / 2} y={y - 4} textAnchor="middle" className="fill-current text-[9px] text-secondary">{item.count}</text>}
             <text x={x + barWidth / 2} y={height - 20} textAnchor="middle" className="fill-current text-[8px] text-muted"
               transform={`rotate(-24 ${x + barWidth / 2} ${height - 20})`}>{item.label}</text>
-            <title>{item.label} · {item.count} 个 · {item.pct.toFixed(1)}%</title>
+            <title>{item.label}，{item.count} 个，{item.pct.toFixed(1)}%</title>
           </g>
         })}
         <text x={left} y={height - 5} className="fill-current text-[9px] text-muted">区间价格变化</text>
@@ -140,7 +140,7 @@ function RiskReturnScatter({ data }: { data: CrossSectionData }) {
     <div className="rounded-lg border border-border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-xs font-medium text-foreground">收益—风险散点</h4>
-        <span className="text-[10px] text-muted">横轴：20日波动 · 纵轴：区间收益 · 气泡：回撤</span>
+        <span className="text-[10px] text-muted">横轴：20日波动，纵轴：区间收益，气泡：回撤</span>
       </div>
       <svg viewBox={`0 0 ${width} ${height}`} className="mt-2 w-full" role="img"
         aria-label={`${MARKET_LABELS[data.market]}${data.category}指数收益风险散点`}>
@@ -153,11 +153,11 @@ function RiskReturnScatter({ data }: { data: CrossSectionData }) {
         <line x1={left} x2={width - right} y1={y(0)} y2={y(0)} className="stroke-muted/60" />
         {items.map(item => {
           const radius = 5 + Math.abs(item.drawdown_52w ?? 0) / maxDrawdown * 7
-          const label = duplicateNames.has(item.name) ? item.name + ' · ' + item.symbol : item.name
+          const label = duplicateNames.has(item.name) ? item.name + '，' + item.symbol : item.name
           return <g key={item.symbol}>
             <circle cx={x(Number(item.volatility_20d))} cy={y(item.period_return_pct)} r={radius}
               fill={item.period_return_pct >= 0 ? '#F04438' : '#12B76A'} opacity={0.78}>
-              <title>{label} · {signed(item.period_return_pct)} · 波动 {item.volatility_20d?.toFixed(2)}% · 回撤 {signed(item.drawdown_52w)}</title>
+              <title>{label}，{signed(item.period_return_pct)}，波动 {item.volatility_20d?.toFixed(2)}%，回撤 {signed(item.drawdown_52w)}</title>
             </circle>
             <text x={x(Number(item.volatility_20d))} y={y(item.period_return_pct) - radius - 4}
               textAnchor="middle" className="fill-current text-[8px] text-secondary">{label}</text>
@@ -281,7 +281,7 @@ export function IndexCrossSection() {
               {data.missing.map(item => (
                 <Link key={item.symbol} className="text-warning underline"
                   to={`/settings?tab=data-sources&source_view=routing&dataset=daily&symbol=${encodeURIComponent(item.symbol)}`}>
-                  {item.name} · 去同步 ↗
+                  {item.name} 去同步 ↗
                 </Link>
               ))}
             </div>

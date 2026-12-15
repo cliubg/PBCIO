@@ -51,7 +51,7 @@ export function RelativeStrengthCard({
         </div>
         <label className="text-[10px] text-secondary">比较基准
           <select aria-label="相对强弱基准" className={inputClass} value={benchmark} onChange={event => onBenchmarkChange(event.target.value)}>
-            {RELATIVE_BENCHMARKS.map(([value, label]) => <option key={value} value={value}>{label} · {value}</option>)}
+            {RELATIVE_BENCHMARKS.map(([value, label]) => <option key={value} value={value}>{label}，{value}</option>)}
           </select>
         </label>
       </div>
@@ -69,7 +69,7 @@ export function RelativeStrengthCard({
           <div className="grid grid-cols-2 gap-2 text-[10px] text-secondary md:grid-cols-4">
             <span>指数波动 <b className="font-mono text-foreground">{fmt(data.asset_volatility_20d)}%</b></span>
             <span>基准波动 <b className="font-mono text-foreground">{fmt(data.benchmark_volatility_20d)}%</b></span>
-            <span>相对波动 <b className="font-mono text-foreground">{fmt(data.relative_volatility)}×</b></span>
+            <span>相对波动 <b className="font-mono text-foreground">{fmt(data.relative_volatility)} 倍</b></span>
             <span>共同观察 <b className="font-mono text-foreground">{data.observations ?? '—'} 日</b></span>
           </div>
           {data.series && data.series.length >= 2 && <ComparisonChart series={data.series} scope={`relative-${symbol}-${benchmark}`} />}

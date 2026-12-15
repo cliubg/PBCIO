@@ -7,7 +7,7 @@ function corr(value: number | null | undefined): string {
 }
 
 function pairLabel(pair?: { left: { name: string }; right: { name: string }; correlation: number; samples: number }): string {
-  return pair ? `${pair.left.name} × ${pair.right.name}` : '—'
+  return pair ? `${pair.left.name} 与 ${pair.right.name}` : '—'
 }
 
 function cellStyle(value: number | null | undefined, diagonal: boolean): { backgroundColor?: string; color?: string } {
@@ -41,12 +41,12 @@ export function IndexCorrelationMatrix({ data }: { data?: IndexCrossSection['cor
         {
           label: '相关性最高',
           value: corr(data.highest_pair?.correlation),
-          note: data.highest_pair ? `${pairLabel(data.highest_pair)} · ${data.highest_pair.samples} 日` : '—',
+          note: data.highest_pair ? `${pairLabel(data.highest_pair)}，${data.highest_pair.samples} 日` : '—',
         },
         {
           label: '相关性最低',
           value: corr(data.lowest_pair?.correlation),
-          note: data.lowest_pair ? `${pairLabel(data.lowest_pair)} · ${data.lowest_pair.samples} 日` : '—',
+          note: data.lowest_pair ? `${pairLabel(data.lowest_pair)}，${data.lowest_pair.samples} 日` : '—',
         },
       ]} />
       <div className="overflow-x-auto">
@@ -55,13 +55,13 @@ export function IndexCorrelationMatrix({ data }: { data?: IndexCrossSection['cor
             <tr>
               <th className="sticky left-0 z-10 min-w-28 bg-surface pr-2 text-left text-[9px] font-medium text-muted">指数</th>
               {symbols.map(item => <th key={item.symbol} className="w-14 text-center text-[8px] font-medium text-muted"
-                title={`${item.name} · ${item.symbol}`}>{item.symbol.replace(/\..*$/, '')}</th>)}
+                title={`${item.name}，${item.symbol}`}>{item.symbol.replace(/\..*$/, '')}</th>)}
             </tr>
           </thead>
           <tbody>
             {symbols.map((rowItem, rowIndex) => <tr key={rowItem.symbol}>
               <th className="sticky left-0 z-10 min-w-28 bg-surface pr-2 text-left text-[9px] font-medium text-secondary"
-                title={`${rowItem.name} · ${rowItem.symbol}`}>{rowItem.name}</th>
+                title={`${rowItem.name}，${rowItem.symbol}`}>{rowItem.name}</th>
               {symbols.map((columnItem, columnIndex) => {
                 const cell = matrix[rowIndex]?.[columnIndex]
                 const value = cell?.correlation
@@ -69,7 +69,7 @@ export function IndexCorrelationMatrix({ data }: { data?: IndexCrossSection['cor
                 return <td key={columnItem.symbol} className="p-0">
                   <div className="flex h-8 w-14 items-center justify-center rounded border border-border/40 font-mono text-[9px] font-medium text-foreground"
                     style={cellStyle(value, diagonal)}
-                    title={`${rowItem.name} × ${columnItem.name} · 相关系数 ${corr(value)} · 共同收益日 ${cell?.samples ?? '—'}`}>
+                    title={`${rowItem.name} 与 ${columnItem.name}，相关系数 ${corr(value)}，共同收益日 ${cell?.samples ?? '—'}`}>
                     {corr(value)}
                   </div>
                 </td>

@@ -46,7 +46,7 @@ function SeasonalityChart({ data }: {
     <div className="rounded-lg border border-border bg-base/20 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-xs font-medium text-foreground">季节性剖面</h4>
-        <span className="text-[10px] text-muted">上：月度收益中位数 · 下：上涨月份占比</span>
+        <span className="text-[10px] text-muted">上：月度收益中位数，下：上涨月份占比</span>
       </div>
       <svg viewBox={`0 0 ${width} ${height}`} className="mt-2 w-full" role="img"
         aria-label="指数月度季节性剖面">
@@ -81,7 +81,7 @@ function SeasonalityChart({ data }: {
             <text x={center} y={height - 28} textAnchor="middle" className="fill-current text-[9px] text-secondary">{MONTHS[index]}</text>
             <text x={center} y={height - 9} textAnchor="middle" className="fill-current text-[8px] text-muted">n={item.samples}</text>
             <title>
-              {MONTHS[index]} · {item.samples} 个完整月份 · 中位数 {signed(value)} · 胜率 {fmt(win, 1)} · 最佳 {pointLabel(item.best_month)} · 最差 {pointLabel(item.worst_month)}
+              {MONTHS[index]}，{item.samples} 个完整月份，中位数 {signed(value)}，胜率 {fmt(win, 1)}，最佳 {pointLabel(item.best_month)}，最差 {pointLabel(item.worst_month)}
             </title>
           </g>
         })}
@@ -128,8 +128,8 @@ export function MonthlySeasonality({ result }: { result?: IndexMonthlyReturns })
       </div>
       <Metrics items={[
         { label: '完整月份', value: `${data.samples ?? 0} 个`, note: `覆盖 ${data.years ?? '—'} 个年份` },
-        { label: '最强月中位', value: signed(strongest.median_return_pct), note: `${MONTHS[strongest.month - 1]} · 胜率 ${fmt(strongest.positive_pct, 1)}` },
-        { label: '最弱月中位', value: signed(weakest.median_return_pct), note: `${MONTHS[weakest.month - 1]} · 胜率 ${fmt(weakest.positive_pct, 1)}` },
+        { label: '最强月中位', value: signed(strongest.median_return_pct), note: `${MONTHS[strongest.month - 1]}，胜率 ${fmt(strongest.positive_pct, 1)}` },
+        { label: '最弱月中位', value: signed(weakest.median_return_pct), note: `${MONTHS[weakest.month - 1]}，胜率 ${fmt(weakest.positive_pct, 1)}` },
       ]} />
       <SeasonalityChart data={data.months ?? []} />
       <details className="rounded-lg border border-border p-3">

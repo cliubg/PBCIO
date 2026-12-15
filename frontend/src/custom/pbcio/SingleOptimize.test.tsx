@@ -310,7 +310,7 @@ it('task-78 DEV-4：结果排名表只显示 top5 且首行高亮，页面文案
   expect(rows).toHaveLength(5)
   expect(rows[0].className).toContain('bg-accent/10')
   expect(rows[1].className).not.toContain('bg-accent/10')
-  expect(host.textContent).toContain('结果排名 · top 5 / 18 组合')
+  expect(host.textContent).toContain('结果排名：top 5 / 18 组合')
   expect(host.textContent).not.toContain('在建')
   expect(host.textContent).not.toContain('未上线')
 })

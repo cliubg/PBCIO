@@ -77,7 +77,7 @@ export function IndexDataSourceStatus({ data, symbol, sources: availableSources 
               </div>
               <div className="mt-1 text-[10px] text-muted">
                 {available
-                  ? [count, date ? `截至 ${date}` : '日期未确认'].filter(Boolean).join(' · ')
+                  ? [count, date ? `截至 ${date}` : '日期未确认'].filter(Boolean).join('，')
                   : registered
                     ? '尚无已发布记录'
                     : '日期未确认'}
@@ -91,7 +91,7 @@ export function IndexDataSourceStatus({ data, symbol, sources: availableSources 
               {health && (
                 <div className={`mt-1 border-t border-border/60 pt-1 text-[9px] leading-4 ${['failed', 'partial'].includes(healthStatus) ? 'text-warning' : 'text-muted'}`}>
                   <span>{healthLabel(healthStatus)}</span>
-                  {typeof health.checked_at === 'string' && <span className="ml-1">· {health.checked_at.slice(0, 16).replace('T', ' ')}</span>}
+                  {typeof health.checked_at === 'string' && <span className="ml-1">{health.checked_at.slice(0, 16).replace('T', ' ')}</span>}
                   {typeof health.job_id === 'string' && health.job_id && <Link to={'/research/tasks?job=' + encodeURIComponent(health.job_id)} className="ml-1 text-accent underline">查看任务 ↗</Link>}
                   {typeof health.error === 'string' && health.error && <span className="block truncate" title={health.error}>{health.error}</span>}
                 </div>

@@ -44,7 +44,7 @@ function MarketRiskReturnChart({ markets }: { markets: { name: string; market: s
     <div className="rounded-lg border border-border p-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-xs font-medium text-foreground">收益—风险象限</h3>
-        <span className="text-[10px] text-muted">横轴：20日波动 · 纵轴：区间收益 · 气泡：回撤</span>
+        <span className="text-[10px] text-muted">横轴：20日波动，纵轴：区间收益，气泡：回撤</span>
       </div>
       <svg viewBox={`0 0 ${width} ${height}`} className="mt-2 h-60 w-full" role="img"
         aria-label="宽基收益与风险象限图">
@@ -63,7 +63,7 @@ function MarketRiskReturnChart({ markets }: { markets: { name: string; market: s
           return <g key={point.market}>
             <circle cx={x(volatility)} cy={y(value)} r={radius} fill={MARKET_COLORS[point.market]} opacity={0.78} />
             <text x={x(volatility)} y={y(value) - radius - 6} textAnchor="middle" className="fill-current text-[10px] font-medium text-foreground">{point.name}</text>
-            <text x={x(volatility)} y={y(value) + radius + 12} textAnchor="middle" className="fill-current text-[9px] text-muted">{signed(value)}% · {fmt(volatility)}%</text>
+            <text x={x(volatility)} y={y(value) + radius + 12} textAnchor="middle" className="fill-current text-[9px] text-muted">{signed(value)}%，{fmt(volatility)}%</text>
           </g>
         })}
         {[xLow, (xLow + xHigh) / 2, xHigh].map(value => (
@@ -83,9 +83,9 @@ function MarketLeadership({ markets }: { markets: { name: string; period_return_
   const deepest = [...available].sort((left, right) => Number(left.drawdown_52w) - Number(right.drawdown_52w))[0]
   return (
     <div className="grid gap-2 rounded-lg border border-border bg-base/30 p-3 text-xs sm:grid-cols-3">
-      <div><span className="text-muted">区间收益领先</span><div className="mt-1 font-medium text-foreground">{leader.name} · <span className={Number(leader.period_return_pct) >= 0 ? 'text-bull' : 'text-bear'}>{signed(leader.period_return_pct)}%</span></div></div>
-      <div><span className="text-muted">20日波动最低</span><div className="mt-1 font-medium text-foreground">{calmest.name} · {fmt(calmest.volatility_20d)}%</div></div>
-      <div><span className="text-muted">52周回撤最深</span><div className="mt-1 font-medium text-foreground">{deepest.name} · {fmt(deepest.drawdown_52w)}%</div></div>
+      <div><span className="text-muted">区间收益领先</span><div className="mt-1 font-medium text-foreground">{leader.name} <span className={Number(leader.period_return_pct) >= 0 ? 'text-bull' : 'text-bear'}>{signed(leader.period_return_pct)}%</span></div></div>
+      <div><span className="text-muted">20日波动最低</span><div className="mt-1 font-medium text-foreground">{calmest.name} {fmt(calmest.volatility_20d)}%</div></div>
+      <div><span className="text-muted">52周回撤最深</span><div className="mt-1 font-medium text-foreground">{deepest.name} {fmt(deepest.drawdown_52w)}%</div></div>
     </div>
   )
 }
@@ -114,8 +114,8 @@ function MarketQuality({ markets }: { markets: IndexMarketOverview['markets'] })
                   {aligned ? '共同日对齐' : quality.status === 'insufficient' ? '共同日不足' : `最新日滞后 ${quality.latest_lag_days ?? '—'} 天`}
                 </span>
               </div>
-              <div className="mt-1 text-[10px] text-secondary">{market.source || '来源未注明'} · {quality.first_date} → {quality.latest_date}</div>
-              <div className="mt-1 text-[10px] text-muted">共同日 {quality.common_observations}/{quality.observations} 个观察 · 占本市场样本 {quality.common_coverage_pct.toFixed(1)}%</div>
+              <div className="mt-1 text-[10px] text-secondary">{market.source || '来源未注明'}，{quality.first_date} → {quality.latest_date}</div>
+              <div className="mt-1 text-[10px] text-muted">共同日 {quality.common_observations}/{quality.observations} 个观察，占本市场样本 {quality.common_coverage_pct.toFixed(1)}%</div>
             </div>
           )
         })}
@@ -139,7 +139,7 @@ export function IndexMarketOverview() {
           <h2 className="text-sm font-semibold text-foreground">宽基总览</h2>
           <p className="mt-1 text-xs leading-5 text-secondary">沪深300、恒生指数与标普500在同一已发布日期集合上归一比较；先看区域相对走势，再进入单一指数拆解。</p>
         </div>
-        {data?.common_start && <span className="rounded-full bg-elevated px-2 py-1 text-[10px] text-secondary">{data.common_start} → {data.common_end} · {data.common_observations} 个共同日</span>}
+        {data?.common_start && <span className="rounded-full bg-elevated px-2 py-1 text-[10px] text-secondary">{data.common_start} → {data.common_end}，{data.common_observations} 个共同日</span>}
       </div>
       <Notice error={query.error} loading={query.isLoading} />
       {data && !data.available && <Notice empty={data.reason} />}
@@ -153,7 +153,7 @@ export function IndexMarketOverview() {
                     <Link to={`/research/indices?market=${market.market}&symbol=${encodeURIComponent(market.symbol)}`}
                       className="text-sm font-medium text-accent hover:underline">{market.name}</Link>
                     {market.latest_date ? (
-                      <div className="mt-0.5 font-mono text-[10px] text-muted">{market.symbol} · {market.latest_date}</div>
+                      <div className="mt-0.5 font-mono text-[10px] text-muted">{market.symbol}，{market.latest_date}</div>
                     ) : null}
                   </div>
                   <span className="rounded bg-elevated px-1.5 py-0.5 text-[10px] text-secondary">{market.market}</span>
@@ -161,7 +161,7 @@ export function IndexMarketOverview() {
                 {market.available ? (
                   <>
                     <div className={`mt-3 font-mono text-xl font-semibold ${(market.period_return_pct ?? 0) >= 0 ? 'text-bull' : 'text-bear'}`}>{signed(market.period_return_pct)}%</div>
-                    <div className="mt-0.5 text-[10px] text-muted">区间价格变化 · 共同日期基期</div>
+                    <div className="mt-0.5 text-[10px] text-muted">区间价格变化，共同日期基期</div>
                     <div className="mt-2 grid grid-cols-2 gap-2 border-t border-border pt-2 text-[10px] text-secondary">
                       <span>20日波动 <b className="font-mono text-foreground">{fmt(market.volatility_20d)}%</b></span>
                       <span>52周回撤 <b className="font-mono text-foreground">{fmt(market.drawdown_52w)}%</b></span>

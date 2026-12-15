@@ -124,7 +124,7 @@ function FrontierChart({ frontier, randomPortfolios, assetStats }: {
           height="6"
           fill="#111827"
         >
-          <title>{item.code + ' · 波动 ' + pct(item.stat.volatility as number) + ' · 收益 ' + pct(item.stat.annual_return as number)}</title>
+          <title>{item.code + '，波动 ' + pct(item.stat.volatility as number) + '，收益 ' + pct(item.stat.annual_return as number)}</title>
         </rect>
       ))}
       <polyline points={line} fill="none" stroke="#3B82F6" strokeWidth="2" />
@@ -437,7 +437,7 @@ export function Optimize() {
           {pool.length > 0 && (
             <div className="space-y-3">
               <div>
-                <div className="mb-1.5 text-xs text-secondary">标的池（{pool.length} 个 · 已选 {selected.length}）</div>
+                <div className="mb-1.5 text-xs text-secondary">标的池（{pool.length} 个，已选 {selected.length}）</div>
                 <div className="flex flex-wrap gap-1.5">
                   {pool.map(symbol => {
                     const on = selected.includes(symbol)
@@ -599,7 +599,7 @@ export function Optimize() {
             {/* W7 四段式②：前沿图；0 点空态先行，不渲染空图。 */}
             <section className="space-y-3 rounded-lg border border-border p-4" aria-label="有效前沿">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-medium">有效前沿 · 年化波动 vs 年化收益</h2>
+                <h2 className="font-medium">有效前沿：年化波动 vs 年化收益</h2>
                 <div className="flex flex-wrap gap-1.5 text-xs text-secondary">
                   <span className="rounded border border-border px-1.5 py-0.5">{result.params.method}</span>
                   <span className="rounded border border-border px-1.5 py-0.5">mode {result.params.mode}</span>
@@ -611,7 +611,7 @@ export function Optimize() {
                 <>
                   <FrontierChart frontier={frontier} randomPortfolios={result.random_portfolios} assetStats={result.asset_stats} />
                   <p className="text-xs text-secondary">
-                    {'窗口 ' + result.params.window_days + ' 日 · ' + (observations ?? '—') + ' 交易日 · 背景散点为随机组合分布，方块为单个标的 · 权重合计 100%、不做空'}
+                    {'窗口 ' + result.params.window_days + ' 日，' + (observations ?? '—') + ' 交易日，背景散点为随机组合分布，方块为单个标的，权重合计 100%、不做空'}
                   </p>
                 </>
               ) : (
@@ -622,7 +622,7 @@ export function Optimize() {
             {/* task-79（spec §2.2 布局）：⑤情景对比 + 权重分配并排。 */}
             <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
             <section className="space-y-3 rounded-lg border border-border p-4" aria-label="情景对比">
-              <h2 className="font-medium">情景对比 · 组合 vs 等权基准</h2>
+              <h2 className="font-medium">情景对比：组合 vs 等权基准</h2>
               {/* 批次 2 状态矩阵 error 四要素。 */}
               <Notice
                 error={scenarioQuery.error}
@@ -646,7 +646,7 @@ export function Optimize() {
                       <tr className="text-left text-xs text-secondary">
                         <th className="py-1 font-normal">情景</th>
                         <th className="py-1 font-normal">窗口 / 冲击</th>
-                        <th className="py-1 font-normal">组合 累计·回撤·波动</th>
+                        <th className="py-1 font-normal">组合 累计、回撤、波动</th>
                         <th className="py-1 font-normal">等权基准</th>
                         <th className="py-1 text-right font-normal">Δ 累计</th>
                       </tr>
@@ -665,7 +665,7 @@ export function Optimize() {
                                 </span>
                               </td>
                               <td className="py-1.5 text-secondary" colSpan={4}>
-                                {'已跳过 · ' + (row.skip_reason || '数据不足')}
+                                {'已跳过，' + (row.skip_reason || '数据不足')}
                               </td>
                             </tr>
                           )
@@ -683,8 +683,8 @@ export function Optimize() {
                             <td className="py-1.5 tabular-nums">
                               {shock ? '单日一次性冲击（首日收益重写）' : row.window.start + ' → ' + row.window.end}
                             </td>
-                            <td className="py-1.5 tabular-nums">{pct(row.portfolio.cum_return)} · {pct(row.portfolio.max_drawdown)} · {pct(row.portfolio.volatility)}</td>
-                            <td className="py-1.5 tabular-nums text-secondary">{pct(row.benchmark.cum_return)} · {pct(row.benchmark.max_drawdown)} · {pct(row.benchmark.volatility)}</td>
+                            <td className="py-1.5 tabular-nums">{pct(row.portfolio.cum_return)}、{pct(row.portfolio.max_drawdown)}、{pct(row.portfolio.volatility)}</td>
+                            <td className="py-1.5 tabular-nums text-secondary">{pct(row.benchmark.cum_return)}、{pct(row.benchmark.max_drawdown)}、{pct(row.benchmark.volatility)}</td>
                             <td className={'py-1.5 text-right tabular-nums ' + (row.delta.cum_return > 0 ? 'text-bull' : row.delta.cum_return < 0 ? 'text-bear' : 'text-secondary')}>
                               {(deltaPct > 0 ? '+' : '') + deltaPct.toFixed(1)}pp
                             </td>
@@ -696,15 +696,15 @@ export function Optimize() {
                 </div>
               )}
               <p className="text-xs text-secondary">
-                {'被测组合为你选定的权重 · 窗口 ' + result.params.start + ' → ' + result.params.end + ' · 对照为同窗口等权组合'
-                  + (scenarioQuery.data?.note ? ' · ' + scenarioQuery.data.note : '')}
+                {'被测组合为你选定的权重，窗口 ' + result.params.start + ' → ' + result.params.end + '，对照为同窗口等权组合'
+                  + (scenarioQuery.data?.note ? '，' + scenarioQuery.data.note : '')}
               </p>
             </section>
             <section className="space-y-3 rounded-lg border border-border p-4" aria-label="权重分配">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-medium">权重分配</h2>
                 <div className="flex flex-wrap gap-1.5 text-xs text-secondary">
-                  <span className="rounded border border-border px-1.5 py-0.5">权重和=1 · 不允许做空</span>
+                  <span className="rounded border border-border px-1.5 py-0.5">权重和=1，不允许做空</span>
                   <span className="rounded border border-border px-1.5 py-0.5">按{result.params.mode === 'min-vol' ? '最小波动' : '最大夏普'}点求解</span>
                 </div>
               </div>

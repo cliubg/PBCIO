@@ -23,7 +23,7 @@ function titleOf(chart: AssistantChart): ReactNode {
     <>
       {chart.name || chart.symbol}
       {chart.name ? <span className="ml-1.5 font-mono text-muted">{chart.symbol}</span> : null}
-      <span className="ml-1.5 text-muted">· {chart.kind === 'daily_kline' ? '日K' : '分时'}</span>
+      <span className="ml-1.5 text-muted">{chart.kind === 'daily_kline' ? '日K' : '分时'}</span>
     </>
   )
 }
@@ -97,7 +97,7 @@ function KlineCard({ chart }: { chart: Extract<AssistantChart, { kind: 'daily_kl
     <ChartShell
       chart={chart}
       meta={`近 ${n} 日`}
-      footerLeft={`低 ${fmt(min)} · 高 ${fmt(max)}`}
+      footerLeft={`低 ${fmt(min)}，高 ${fmt(max)}`}
       footerRight={
         <>
           最新 <span className="text-foreground">{fmt(last)}</span>
@@ -178,7 +178,7 @@ function IntradayCard({ chart }: { chart: Extract<AssistantChart, { kind: 'intra
     <ChartShell
       chart={chart}
       meta={`${points[0][0]} – ${points[n - 1][0]}`}
-      footerLeft={`低 ${fmt(min)} · 高 ${fmt(max)}`}
+      footerLeft={`低 ${fmt(min)}，高 ${fmt(max)}`}
       footerRight={
         <>
           最新 <span className="text-foreground">{fmt(last)}</span>

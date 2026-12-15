@@ -16,7 +16,7 @@ import type { KlineRow } from '@/lib/api'
  */
 
 /** 位置/风险卡注（两页同文案，稿面 note 行）。 */
-export const KLINE_PROFILE_SOURCE = 'kline 批量日K · days=250 参数（同端点）'
+export const KLINE_PROFILE_SOURCE = 'kline 批量日K，days=250 参数（同端点）'
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 

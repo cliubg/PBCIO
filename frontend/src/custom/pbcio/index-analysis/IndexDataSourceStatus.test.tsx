@@ -49,8 +49,8 @@ it('shows the actual row count and cutoff for every available input', async () =
     },
   })} /></MemoryRouter>))
 
-  expect(host.textContent).toContain('1,924 行 · 截至 2026-12-08')
-  expect(host.textContent).toContain('2,240 行 · 截至 2026-12-08')
+  expect(host.textContent).toContain('1,924 行，截至 2026-12-08')
+  expect(host.textContent).toContain('2,240 行，截至 2026-12-08')
   expect(host.textContent).toContain('读取区间 2019-01-02 → 2026-12-08')
   expect(host.textContent).toContain('未同步来源')
   expect(host.textContent).toContain('未找到指数估值来源')

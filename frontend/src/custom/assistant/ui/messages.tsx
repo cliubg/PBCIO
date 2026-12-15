@@ -73,9 +73,9 @@ function AnswerDisclaimer() {
     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-border/60 pt-1.5 text-[10px] leading-relaxed text-muted">
       <span className="inline-flex items-center gap-1">
         <ShieldAlert className="h-3 w-3 shrink-0" />
-        风险提示: AI 生成内容仅供参考, 不构成投资建议
+        风险提示：AI 生成内容仅供参考，不构成投资建议
       </span>
-      <span>数据为本地快照, 可能存在延迟或口径差异, 请以交易所官方披露为准</span>
+      <span>数据为本地快照，可能存在延迟或口径差异，请以交易所官方披露为准</span>
     </div>
   )
 }
@@ -230,14 +230,14 @@ export const FootprintCard = memo(function FootprintCard({ calls }: { calls: Too
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
           <span className={cn(active && 'animate-pulse')}>
             {awaiting
-              ? `等待确认操作 (${done.length}/${calls.length})…`
+              ? `等待确认操作（${done.length}/${calls.length}）…`
               : running
-                ? `正在调用工具 (${done.length}/${calls.length})…`
+                ? `正在调用工具（${done.length}/${calls.length}）…`
                 : `已调用 ${calls.length} 个工具`}
           </span>
           {!active && done.length > 0 && (
             <span className="font-mono text-muted">
-              · {totalMs >= 1000 ? `${(totalMs / 1000).toFixed(1)}s` : `${totalMs}ms`}
+              {totalMs >= 1000 ? `${(totalMs / 1000).toFixed(1)}s` : `${totalMs}ms`}
             </span>
           )}
           {doneStatuses.map(status => (
@@ -246,10 +246,10 @@ export const FootprintCard = memo(function FootprintCard({ calls }: { calls: Too
               data-tool-status={status}
               className={cn('font-medium', footprintStatusClass(status))}
             >
-              · {FOOTPRINT_STATUS_COPY[status]}
+              {FOOTPRINT_STATUS_COPY[status]}
             </span>
           ))}
-          {awaiting && <span className="text-danger">· 需要确认</span>}
+          {awaiting && <span className="text-danger">需要确认</span>}
         </span>
         <ChevronDown
           className={cn('ml-auto h-3.5 w-3.5 shrink-0 text-muted transition-transform duration-150 ease-smooth', expanded && 'rotate-180')}
@@ -328,7 +328,7 @@ function ConfirmCard({ call }: { call: ToolCallRecord }) {
     <div className="mt-1 ml-5 rounded-card border border-border bg-elevated/60 p-2">
       <div className="flex items-center gap-1.5 text-foreground">
         <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-danger" />
-        <span className="font-medium">{confirm.label}{isRounds ? ' · 需要你的选择' : ' · 需要你的确认'}</span>
+        <span className="font-medium">{confirm.label}{isRounds ? '，需要你的选择' : '，需要你的确认'}</span>
       </div>
       <div className="mt-1 leading-relaxed text-secondary">{confirm.risk}</div>
       {isPinnedBacktest ? <div className="mt-1.5 space-y-1 text-secondary">

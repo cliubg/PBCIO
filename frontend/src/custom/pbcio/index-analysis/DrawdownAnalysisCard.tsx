@@ -37,7 +37,7 @@ function UnderwaterChart({ data }: { data: IndexDrawdownAnalysis }) {
     <div className="rounded-lg border border-border bg-base/20 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-xs font-medium text-foreground">水下曲线</h4>
-        <span className="text-[10px] text-muted">0% 为历史新高 · 曲线越深表示距峰值回撤越大</span>
+        <span className="text-[10px] text-muted">0% 为历史新高，曲线越深表示距峰值回撤越大</span>
       </div>
       <svg viewBox={`0 0 ${width} ${height}`} className="mt-2 w-full" role="img"
         aria-label={`指数水下回撤曲线，${series[0].date} 至 ${latest.date}`}>
@@ -106,7 +106,7 @@ export function DrawdownAnalysisCard({ data }: { data?: IndexDrawdownAnalysis })
           label: '当前回撤',
           value: signed(data.current_drawdown_pct),
           note: (data.current_drawdown_pct ?? 0) < 0
-            ? `峰值 ${data.current_peak_date || '—'} · 水下 ${days(data.current_underwater_days)}`
+            ? `峰值 ${data.current_peak_date || '—'}，水下 ${days(data.current_underwater_days)}`
             : '当前处于历史新高',
         },
         {
@@ -126,7 +126,7 @@ export function DrawdownAnalysisCard({ data }: { data?: IndexDrawdownAnalysis })
         ...(longest ? [{
           label: '最长水下期',
           value: days(longest.calendar_days),
-          note: `${longest.start_date} 至 ${longest.end_date}${longest.ongoing ? ' · 仍在进行' : ''}`,
+          note: `${longest.start_date} 至 ${longest.end_date}${longest.ongoing ? '，仍在进行' : ''}`,
         }] : []),
       ]} />
       <UnderwaterChart data={data} />
