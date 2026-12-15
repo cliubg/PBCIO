@@ -83,6 +83,8 @@ beforeEach(() => {
   vi.spyOn(api, 'pbcioSingleOptimize').mockResolvedValue({ available: true, reason: null })
   // 默认无数据范围可钳（enriched/daily 皆空）→ 走原窗口，保持既有用例语义不变。
   vi.spyOn(api, 'dataStatus').mockResolvedValue({ stats_pending: false } as DataStatus)
+  // 热修3：标的名提示走 instruments 名称接口（不硬编码），查不到回退纯代码。
+  vi.spyOn(api, 'instrumentNames').mockResolvedValue({ names: { '600519.SH': '贵州茅台' } })
 })
 
 afterEach(async () => {
@@ -172,6 +174,17 @@ it('表单契约：objective 默认 sortino 且仅 PRIMARY_OBJECTIVES，K 段 4�
   expect(host.textContent).toContain('同步运行最多 500 组')
   expect(host.textContent).not.toContain('POST /api')
   expect(buttonByText('运行优化').hasAttribute('disabled')).toBe(true)
+})
+
+it('热修3：键入标的即显示解析名称，查不到名称不显示', async () => {
+  await render()
+  const symbol = inputByLabel('单资产标的')
+  await act(async () => setInput(symbol, '600519.SH'))
+  await until(() => (host.textContent || '').includes('贵州茅台'), '标的名称提示')
+  expect(host.textContent).toContain('贵州茅台')
+  await act(async () => setInput(symbol, 'NOSUCH.SZ'))
+  await until(() => !(host.textContent || '').includes('贵州茅台'), '未知名回退纯代码')
+  expect(host.textContent).not.toContain('贵州茅台')
 })
 
 it('组合数护栏：未勾参数提示、勾选后组合数徽标、标的含逗号禁用', async () => {

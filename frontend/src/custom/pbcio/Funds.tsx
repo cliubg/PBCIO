@@ -251,7 +251,8 @@ export function Funds() {
   const symbol = params.get('symbol') || ''
   const start = params.get('start') || defaults.start
   const end = params.get('end') || defaults.end
-  const view = params.get('view') || 'profile'
+  // 默认落净值视图：点进基金先见净值结论与曲线（热修3 2026-12-15 用户实测「点进去缺净值」）。
+  const view = params.get('view') || 'nav'
   const benchmark = params.get('benchmark') || '000300.SH'
   const offset = Number(params.get('offset') || 0)
   const query = { q, asset_type: 'fund', category, operation, investment, invest_type: investType, market: 'CN', offset, limit: 40 }
