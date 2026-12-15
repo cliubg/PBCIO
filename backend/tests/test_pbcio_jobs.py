@@ -1,6 +1,58 @@
 from app.custom.pbcio.jobs import ResearchJobs
 
 
+def test_receipt_view_rereads_only_changed_files_on_invalidation(tmp_path, monkeypatch):
+    """热修2：任务目录缓存失效时只重读新增/变化的回执文件，历史文件不重复读。
+
+    实测用户运行时 1416 个回执文件且持续增长，旧实现每次目录 mtime 变化
+    （任何一次任务写盘）都全量重读全部文件；本测试钉住增量语义。
+    """
+    from pathlib import Path
+
+    from app.custom.pbcio import jobs as jobs_module
+    from app.custom.pbcio.store import read_json as raw_read_json
+    from app.custom.pbcio.store import write_json
+
+    worker = ResearchJobs(tmp_path, lambda _: {'rows_received': 1}, lambda: [])
+    first = worker.submit({'source': 'sample', 'dataset': 'daily', 'params': {'symbol': 'A'}})
+    second = worker.submit({'source': 'sample', 'dataset': 'daily', 'params': {'symbol': 'B'}})
+    worker.list()  # 预热缓存到当前文件状态
+
+    original_reader = jobs_module.read_json
+    reads = []
+
+    def read(path, default):
+        reads.append(Path(path).name)
+        return original_reader(path, default)
+
+    monkeypatch.setattr(jobs_module, 'read_json', read)
+
+    # 目录未变 → 复用缓存，零读盘
+    assert len(worker.list()) == 2
+    assert reads == []
+
+    # 原子替换一个回执（等价 run_one 完成时的写盘）→ 只重读这一个文件
+    record = raw_read_json(worker.root / f'{second["id"]}.json', {})
+    record['status'] = 'succeeded'
+    record['result'] = {'rows_received': 1}
+    write_json(worker.root / f'{second["id"]}.json', record)
+    view = worker.list()
+    assert reads == [f'{second["id"]}.json']
+    assert [row['id'] for row in view] == [second['id'], first['id']]
+    assert view[0]['status'] == 'succeeded'
+    assert view[1]['status'] == 'queued'
+
+    # 新增一个任务 → 只再读一个新文件；创建时间倒序仍正确
+    third = worker.submit({'source': 'sample', 'dataset': 'daily', 'params': {'symbol': 'C'}})
+    assert [row['id'] for row in worker.list()] == [third['id'], second['id'], first['id']]
+    assert reads == [f'{second["id"]}.json', f'{third["id"]}.json']
+
+    # 删除的文件从视图剔除，其余记录不重读
+    (worker.root / f'{first["id"]}.json').unlink()
+    assert [row['id'] for row in worker.list()] == [third['id'], second['id']]
+    assert reads == [f'{second["id"]}.json', f'{third["id"]}.json']
+
+
 def test_unchanged_job_directory_reuses_view_and_atomic_updates_refresh_it(tmp_path, monkeypatch):
     from app.custom.pbcio import jobs
 

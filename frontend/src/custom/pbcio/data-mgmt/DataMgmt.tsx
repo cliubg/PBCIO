@@ -14,10 +14,44 @@ import { pagesForSource } from './page_datasets'
 import { JOB_TERMINAL, errorMessage, statusClass, statusLabel } from './shared'
 import type { JobSummary, ScheduleRow } from './shared'
 import { FailedJobsCard } from './FailedJobsCard'
-import { RunsTable } from './RunsTable'
+import { RunsTable, formatDuration } from './RunsTable'
 import { SyncFormQuick } from './SyncFormQuick'
 
 // 状态语义表 / 计划与作业行类型已挪至 ./shared（task-69：新组件与本文件组装不形成循环 import）。
+
+/** 测试连接的即时结果（热修2）：成功带耗时，失败带原因，来源卡直接展示不等轮询回读。 */
+export type TestOutcome = {
+  status: 'succeeded' | 'partial' | 'failed'
+  message: string
+  elapsedMs?: number
+  checkedAt?: string | null
+}
+
+/** 测试回执 → 徽章口径（热修2）。
+ * 后端 test_source_connection 写盘的回执字段是 status/message/checked_at
+ * （backend/tests/test_pbcio_connection_tests.py 钉住 status 口径），
+ * 旧组件读 display_status/error 从未命中，测完徽章仍显示「未测试」——
+ * 这里补映射：failed 按 error_category 归入权限/未配置/上游失败（与后端
+ * _health_display_status 同口径），成功/部分成功直取；error 文案取 error ?? message。 */
+export function connectionBadge(raw: ResearchRow): { displayStatus: string; error: string | null; checkedAt: string | null } {
+  const category = typeof raw.error_category === 'string' ? raw.error_category.toLowerCase() : ''
+  const explicit = typeof raw.display_status === 'string' ? raw.display_status : ''
+  const status = typeof raw.status === 'string' ? raw.status : ''
+  let displayStatus = explicit
+  if (!displayStatus) {
+    if (status === 'failed') {
+      displayStatus = ['permission', 'quota', 'auth', 'authentication'].includes(category)
+        ? 'permission_failed'
+        : ['credential', 'configuration'].includes(category) ? 'not_configured' : 'upstream_failed'
+    } else if (status) {
+      displayStatus = status
+    }
+  }
+  const error = typeof raw.error === 'string' && raw.error
+    ? raw.error
+    : typeof raw.message === 'string' && raw.message ? raw.message : null
+  return { displayStatus, error, checkedAt: typeof raw.checked_at === 'string' ? raw.checked_at : null }
+}
 
 /** 状态徽章（健康回执）：succeeded 展示「测试通过 <时间> (+08)」，失败类带原因。 */
 export function StatusBadge({ displayStatus, error, errorCategory, checkedAt }: {
@@ -80,7 +114,7 @@ type WatermarkItem = { dataset?: string; lastDate?: string | null; dateRole?: st
  * 未启用/未测试给「先测通再启用」引导（1-③），落后行带后果与动作（1-④），
  * chips 用中文标签（B-内部字段外露），配置深链到该源（红线 5）。
  * 整改批次 4：多数据集水位可展开查看，落后项标警示，默认仍只显示最新。 */
-export function SourceCard({ source, pages, watermark, watermarks, onTest, onSync, testing }: {
+export function SourceCard({ source, pages, watermark, watermarks, onTest, onSync, testing, testResult }: {
   source: ResearchSource
   pages: string[]
   watermark?: WatermarkItem
@@ -89,6 +123,8 @@ export function SourceCard({ source, pages, watermark, watermarks, onTest, onSyn
   onTest: () => void
   onSync: (dataset?: string) => void
   testing?: boolean
+  /** 测试连接即时结果（热修2）：优先于磁盘回执展示，成功带耗时、失败带原因。 */
+  testResult?: TestOutcome | null
 }) {
   const [showAllWm, setShowAllWm] = useState(false)
   const wmList = (watermarks ?? []).filter(item => Boolean(item.lastDate))
@@ -97,10 +133,12 @@ export function SourceCard({ source, pages, watermark, watermarks, onTest, onSyn
     item.dataset !== watermark?.dataset && (daysBehind(item.lastDate) ?? -1) > DM.stale_warn_days).length
   const wmLabel = (dataset?: string) => (dataset ? source.dataset_labels?.[dataset] || dataset : undefined)
   const connection = (source.connection_test ?? {}) as ResearchRow
-  const displayStatus = String(connection.display_status ?? (source.enabled ? 'not_tested' : 'not_enabled'))
-  const error = typeof connection.error === 'string' ? connection.error : null
+  const live: ResearchRow | null = testResult
+    ? { status: testResult.status, message: testResult.message, checked_at: testResult.checkedAt ?? undefined }
+    : null
+  const { displayStatus: rawStatus, error, checkedAt } = connectionBadge((live ?? connection) as ResearchRow)
+  const displayStatus = rawStatus || (source.enabled ? 'not_tested' : 'not_enabled')
   const errorCategory = typeof connection.error_category === 'string' ? connection.error_category : null
-  const checkedAt = typeof connection.checked_at === 'string' ? connection.checked_at : null
   const unhealthy = displayStatus === 'permission_failed' || displayStatus === 'upstream_failed'
   const guidance = displayStatus === 'not_enabled'
     ? '先测通再启用：点测试连接确认可用，再到配置里启用。'
@@ -114,7 +152,9 @@ export function SourceCard({ source, pages, watermark, watermarks, onTest, onSyn
           <div className="text-sm font-medium">{source.display_name || source.name}</div>
           <div className="text-xs text-secondary">{source.name}</div>
         </div>
-        <StatusBadge displayStatus={displayStatus} error={error} errorCategory={errorCategory} checkedAt={checkedAt} />
+        {testing
+          ? <span className="text-xs text-accent" data-status="testing">测试中…</span>
+          : <StatusBadge displayStatus={displayStatus} error={error} errorCategory={errorCategory} checkedAt={checkedAt} />}
       </div>
       <div className="mt-2 flex flex-wrap gap-1">
         {source.datasets.map(dataset => (
@@ -163,8 +203,23 @@ export function SourceCard({ source, pages, watermark, watermarks, onTest, onSyn
       )}
       {guidance && <p className="mt-2 text-xs text-accent">{guidance}</p>}
       {pages.length > 0 && <div className="mt-2 text-xs text-secondary">页面 {pages.join('、')}</div>}
+      {/* 热修2：测试全程可见——进行中给状态行，完成后给结果（成功带耗时，失败带原因）。 */}
+      {testing && <p role="status" className="mt-2 text-xs text-secondary">正在测试连接，马上给结果…</p>}
+      {!testing && testResult && (testResult.status === 'failed'
+        ? <p role="alert" className="mt-2 text-xs text-danger">测试失败：{testResult.message || '未取到失败原因，请查看运行日志'}</p>
+        : (
+          <p role="status" className="mt-2 text-xs text-bear">
+            ✓ {testResult.status === 'partial' ? '接口可连接，部分测试数据未返回' : '测试通过'}
+            {typeof testResult.elapsedMs === 'number' ? `，耗时 ${formatDuration(testResult.elapsedMs)}` : ''}
+            {testResult.checkedAt ? `（${fmtPbcioTime(testResult.checkedAt)}）` : ''}
+          </p>
+        ))}
       <div className="mt-auto flex flex-wrap gap-2 pt-3">
-        <Button onClick={onTest} disabled={testing}>测试连接</Button>
+        <Button onClick={onTest} disabled={testing}>
+          {testing
+            ? <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-3 animate-spin rounded-full border-[1.5px] border-current border-t-transparent" aria-hidden />测试中…</span>
+            : testResult?.status === 'failed' ? '重试测试' : '测试连接'}
+        </Button>
         <Button onClick={() => onSync()} disabled={!source.enabled} title={source.enabled ? undefined : '启用后可同步'}>立即同步</Button>
         <Link to={'/settings?tab=data-sources&source=' + encodeURIComponent(source.name)} className={buttonClass}>配置</Link>
       </div>
@@ -525,10 +580,30 @@ export function DataSourcesPage() {
   const usageQuery = useQuery({ queryKey: QK.pbcioUsage, queryFn: api.pbcioUsage, refetchInterval: DM.refresh_interval_sec * 1000 })
   const [actionErr, setActionErr] = useState<unknown>(null)
   const [submitted, setSubmitted] = useState<{ name: string; jobId: string; count: number } | null>(null)
+  // 热修2：测试连接按源记录结果（成功带耗时、失败带原因），失败不再把整页换成错误态。
+  const [testOutcomes, setTestOutcomes] = useState<Record<string, TestOutcome>>({})
   const test = useMutation({
-    mutationFn: api.pbcioTestSource,
-    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: QK.pbcioSources }) },
-    onError: error => setActionErr(error)
+    mutationFn: async (name: string) => {
+      const startedAt = performance.now()
+      const receipt = await api.pbcioTestSource(name)
+      return { name, receipt, elapsedMs: performance.now() - startedAt }
+    },
+    onSuccess: ({ name, receipt, elapsedMs }) => {
+      const status = String(receipt.status ?? '')
+      setTestOutcomes(prev => ({
+        ...prev,
+        [name]: {
+          status: (status === 'succeeded' || status === 'partial' ? status : 'failed') as TestOutcome['status'],
+          message: typeof receipt.message === 'string' ? receipt.message : '',
+          elapsedMs,
+          checkedAt: typeof receipt.checked_at === 'string' ? receipt.checked_at : new Date().toISOString(),
+        }
+      }))
+      void queryClient.invalidateQueries({ queryKey: QK.pbcioSources })
+    },
+    onError: (error, name) => {
+      setTestOutcomes(prev => ({ ...prev, [name]: { status: 'failed', message: errorMessage(error), checkedAt: null } }))
+    }
   })
   const sync = useMutation({
     mutationFn: ({ item, dataset }: { item: ResearchSource; dataset?: string }) =>
@@ -602,6 +677,7 @@ export function DataSourcesPage() {
               onTest={() => test.mutate(item.name)}
               onSync={dataset => sync.mutate({ item, dataset })}
               testing={test.isPending && test.variables === item.name}
+              testResult={testOutcomes[item.name] ?? null}
             />
           )
         })}
@@ -628,6 +704,7 @@ export function DataPlansPage() {
   const plans = (sourcesQuery.data?.schedules ?? []) as unknown as ScheduleRow[]
   const planCoverage = sourcesQuery.data?.plan_coverage ?? {}
   const sources = sourcesQuery.data?.sources ?? []
+  const jobs = jobsQuery.data?.jobs ?? []
 
   const detail = useQuery({
     queryKey: QK.pbcioJob(expandedId ?? ''),
@@ -668,20 +745,20 @@ export function DataPlansPage() {
     return () => clearTimeout(timer)
   }, [jobsQuery.dataUpdatedAt, highlightId])
 
-  const loading = sourcesQuery.isLoading || jobsQuery.isLoading
-  const loadError = sourcesQuery.error ?? jobsQuery.error
-  const errored = loadError ?? actionErr
+  // 热修2：任务记录（jobs）不再整页拦加载。补数表单与更新计划只依赖 sources，
+  // 先渲染先生效；jobs 单独骨架/错误态。整页错误只剩 sources 加载失败与操作失败。
+  const loadError = sourcesQuery.error ?? actionErr
   const retryLoad = () => {
     setActionErr(null)
     void sourcesQuery.refetch()
     void jobsQuery.refetch()
   }
-  if (loading) return <Notice loading />
-  if (errored) return (
+  if (sourcesQuery.isLoading) return <Notice loading />
+  if (loadError) return (
     <div className="space-y-2">
-      <Notice error={errored} onRetry={retryLoad} />
+      <Notice error={loadError} onRetry={retryLoad} />
       <p className="text-xs text-secondary">
-        {loadError ? '更新计划与任务记录没能加载出来。' : '刚才的改动没有保存成功。'}
+        {sourcesQuery.error ? '更新计划与任务记录没能加载出来。' : '刚才的改动没有保存成功。'}
         数据源页仍可测试连接、立即同步和查看水位。点「重试」重新加载本页。
       </p>
     </div>
@@ -717,24 +794,45 @@ export function DataPlansPage() {
         onRun={plan => run.mutate(plan)}
         pendingId={togglingId ?? (run.isPending ? run.variables?.id : undefined)}
       />
-      {/* v3-② 失败任务卡（规格 M2，0 条整块隐藏）。 */}
-      <FailedJobsCard
-        jobs={jobsQuery.data?.jobs ?? []}
-        onRetry={id => retry.mutate(id)}
-        onDetail={id => setExpandedId(id)}
-      />
-      {/* v3-③ 运行历史（规格 M3）：按计划分组，替换原 JobFlow 组装位；JobFlow 组件保留。 */}
-      <RunsTable
-        jobs={jobsQuery.data?.jobs ?? []}
-        plans={plans}
-        highlightId={highlightId}
-        expandedId={expandedId}
-        detail={detail.data?.job ?? null}
-        onExpand={setExpandedId}
-        onRetry={id => retry.mutate(id)}
-        windowHours={windowHours}
-        onViewOlder={windowHours === DM.jobs_summary_window_h ? () => setWindowHours(24 * 7) : undefined}
-      />
+      {/* 热修2：任务记录区块独立加载态——骨架+已加载条数，jobs 慢/失败不再拖住全页。 */}
+      {jobsQuery.isLoading ? (
+        <section aria-label="运行历史" className="space-y-2">
+          <h2 className="text-sm font-medium">运行历史</h2>
+          <div className="space-y-2" aria-hidden>
+            {[0, 1, 2].map(row => <div key={row} className="h-9 animate-pulse rounded bg-elevated" data-element="runs-skeleton" />)}
+          </div>
+          <p role="status" className="text-xs text-secondary">正在读取任务记录（最近 100 条摘要）…</p>
+        </section>
+      ) : jobsQuery.error ? (
+        <section aria-label="运行历史" className="space-y-2">
+          <Notice error={jobsQuery.error} onRetry={() => void jobsQuery.refetch()} />
+          <p className="text-xs text-secondary">任务记录没能加载出来。手工补数和更新计划不受影响，点「重试」再读一次。</p>
+        </section>
+      ) : (
+        <>
+          <p role="status" className="text-xs text-secondary" data-element="jobs-loaded">
+            已加载 {jobs.length} 条任务记录{jobsQuery.isFetching ? '，正在刷新…' : ''}
+          </p>
+          {/* v3-② 失败任务卡（规格 M2，0 条整块隐藏）。 */}
+          <FailedJobsCard
+            jobs={jobs}
+            onRetry={id => retry.mutate(id)}
+            onDetail={id => setExpandedId(id)}
+          />
+          {/* v3-③ 运行历史（规格 M3）：按计划分组，替换原 JobFlow 组装位；JobFlow 组件保留。 */}
+          <RunsTable
+            jobs={jobs}
+            plans={plans}
+            highlightId={highlightId}
+            expandedId={expandedId}
+            detail={detail.data?.job ?? null}
+            onExpand={setExpandedId}
+            onRetry={id => retry.mutate(id)}
+            windowHours={windowHours}
+            onViewOlder={windowHours === DM.jobs_summary_window_h ? () => setWindowHours(24 * 7) : undefined}
+          />
+        </>
+      )}
     </>
   )
 }
