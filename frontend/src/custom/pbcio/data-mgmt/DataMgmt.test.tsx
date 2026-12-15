@@ -288,7 +288,7 @@ it('整改 1-③ 未启用卡给先测通再启用引导，未测试卡给测试
   mocks.coverage.mockResolvedValue({ datasets: [], generation: 1 })
   await mount(<DataSourcesPage />)
   await vi.waitFor(() => expect(node.textContent).toContain('先测通再启用'))
-  const syncButton = [...node.querySelectorAll('button')].find((el) => el.textContent === '立即同步')!
+  const syncButton = [...node.querySelectorAll('button')].find((el) => el.textContent === '同步全部（2 个数据集）')!
   expect(syncButton.disabled).toBe(true)
   expect(syncButton.title).toBe('启用后可同步')
   const config = [...node.querySelectorAll('a')].find((el) => el.textContent === '配置')!
@@ -560,4 +560,49 @@ it('热修2-b 任务记录单独失败只影响任务区块，计划与补数仍
   expect(retry).toBeTruthy()
   await act(async () => retry.click())
   await vi.waitFor(() => expect(node.textContent).toContain('已加载 0 条任务记录'))
+})
+
+// ——— 横切遗留收口（quality-20261214 批次 1/4 遗留 + 热修 3 遗留 3）———
+
+it('横切遗留2 多数据集源「同步全部」逐个提交该源全部已启用数据集并回执任务数，单数据集源文案与行为不变', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-11T12:00:00Z'))
+  mocks.sources.mockResolvedValue({ sources: [SOURCE], routes: {}, schedules: [], generation: 1 })
+  mocks.coverage.mockResolvedValue({
+    datasets: [
+      { dataset: 'daily', source: 'tushare', entities: 1, rows: 10, first_date: '2026-01-01', last_date: '2026-12-08', updated_at: '2026-12-10T01:00:00Z' },
+      { dataset: 'fund_nav', source: 'tushare', entities: 1, rows: 5, first_date: '2026-01-01', last_date: '2026-12-10', updated_at: '2026-12-10T01:00:00Z' },
+    ],
+    generation: 1,
+  })
+  mocks.sync.mockImplementation((_source: string, dataset: string) => Promise.resolve({ job: { id: `job-${dataset}` } }))
+  await mount(<DataSourcesPage />)
+  // 按钮文案如实报数量：两个数据集的源不再叫「立即同步」
+  let syncAll: HTMLButtonElement | undefined
+  await vi.waitFor(() => {
+    syncAll = [...node.querySelectorAll('button')].find((el) => el.textContent === '同步全部（2 个数据集）')
+    expect(syncAll).toBeTruthy()
+  })
+  expect([...node.querySelectorAll('button')].some((el) => el.textContent === '立即同步')).toBe(false)
+  await act(async () => syncAll!.click())
+  await vi.waitFor(() => expect(mocks.sync).toHaveBeenCalledTimes(2))
+  expect(mocks.sync.mock.calls.map((call) => call[1]).sort()).toEqual(['daily', 'fund_nav'])
+  mocks.sync.mock.calls.forEach((call) => expect(call).toEqual([expect.anything(), expect.anything(), {}, 1]))
+  // 沿批次 1 反馈模式：任务总数 + 任务深链
+  await vi.waitFor(() => expect(node.textContent).toContain('已给 Tushare 提交同步任务 2 个'))
+  const link = [...node.querySelectorAll('a')].find((el) => el.textContent?.includes('查看进度与回执'))!
+  expect(link.getAttribute('href')).toContain('/research/tasks?job=job-daily')
+  // 单数据集源：文案与行为都保持原样
+  qc.clear()
+  mocks.sources.mockResolvedValue({ sources: [{ ...SOURCE, datasets: ['daily'] }], routes: {}, schedules: [], generation: 1 })
+  mocks.sync.mockClear()
+  await mount(<DataSourcesPage />)
+  let single: HTMLButtonElement | undefined
+  await vi.waitFor(() => {
+    single = [...node.querySelectorAll('button')].find((el) => el.textContent === '立即同步')
+    expect(single).toBeTruthy()
+  })
+  await act(async () => single!.click())
+  await vi.waitFor(() => expect(mocks.sync).toHaveBeenCalledTimes(1))
+  expect(mocks.sync.mock.calls[0]).toEqual(['tushare', 'daily', {}, 1])
 })
