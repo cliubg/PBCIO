@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 // 任务卡 UI-OBS-01：样本页三观察（目录空态并存 / 指标卡空白）的独立测试。
-// Research.test.tsx 为共享热点不占用，本文件只挂载 Stocks 的样本与目录路径。
+// 2026-12-16 删除个股研究标签后，样本研究由指数样本（SampleIndexDiagnostic）承接；
+// 个股样本三指标卡（SampleStockResearch）随标签一并删除，其用例不再保留。
+// 本文件只挂载 Stocks 的样本与目录路径（index 标签）。
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api } from '@/lib/api'
@@ -27,7 +29,7 @@ vi.mock('@/custom/assistant/store', () => ({
   useAssistantStore: () => ({ sending: false }),
 }))
 
-const SAMPLE_URL = '/research/stocks?tab=stock&market=CN&symbol=600519.SH&data_mode=sample&bundle_id=pbcio-demo-2026-12-01-v1&start=2026-11-02&end=2026-12-01&view=price'
+const SAMPLE_URL = '/research/stocks?tab=index&market=CN&symbol=600519.SH&data_mode=sample&bundle_id=pbcio-demo-2026-12-01-v1&start=2026-11-02&end=2026-12-01&view=price'
 
 // 首尾 1000 → 1034.6：区间收益固定为 +3.46%；中段回撤保证最大回撤非零。
 const sampleRows = Array.from({ length: 22 }, (_, index) => {
@@ -101,26 +103,6 @@ async function mount(component: React.ReactNode, path: string) {
   await act(async () => new Promise(resolve => setTimeout(resolve, 20)))
 }
 
-function metricValue(label: string): Element | null | undefined {
-  const labelElement = [...host.querySelectorAll('div')].find(element => element.children.length === 0 && element.textContent === label)
-  return labelElement?.nextElementSibling
-}
-
-async function expectMetricCardsVisible() {
-  await vi.waitFor(() => expect(host.textContent).toContain('22 行'))
-  await vi.waitFor(() => expect(metricValue('区间收益')?.textContent).toContain('%'))
-  for (const label of ['区间收益', '年化波动', '最大回撤']) {
-    const value = metricValue(label)
-    expect(value, label).toBeTruthy()
-    expect(value!.textContent, label).toMatch(/\d/)
-    // 根因守卫：text-base 撞色名会生成 color 规则把文字染成背景色（见 tailwind.config.ts 注释），
-    // jsdom 不做绘制，故断言类名而非像素。
-    expect(value!.className, label).not.toMatch(/(^|\s)text-base(\s|$)/)
-    expect(value!.className, label).toContain('text-[16px]')
-  }
-  expect(metricValue('区间收益')?.textContent).toBe('+3.46%')
-}
-
 it('样本页左栏改为样本语境说明，不再显示目录空态误导文案（UI-OBS-01 ②）', async () => {
   await mount(<Stocks />, SAMPLE_URL)
   await vi.waitFor(() => expect(host.textContent).toContain('22 行'))
@@ -134,26 +116,36 @@ it('样本页左栏改为样本语境说明，不再显示目录空态误导文�
   expect(host.textContent).not.toContain('上一页')
 })
 
-it('样本页三卡数值连续进入与重采样均可见，且不带 text-base 撞色类（UI-OBS-01 ③）', async () => {
-  await mount(<Stocks />, SAMPLE_URL)
-  await expectMetricCardsVisible()
-
-  // 重采样：改 start 换查询键后重新进入，三卡数值仍可见。
-  await act(async () => root.unmount())
-  host.remove()
-  host = document.createElement('div')
-  document.body.append(host)
-  root = createRoot(host)
-  await mount(<Stocks />, SAMPLE_URL.replace('start=2026-11-02', 'start=2026-11-03'))
-  await expectMetricCardsVisible()
-})
-
 it('非样本模式目录空态行为不回退（UI-OBS-01 验收 2 回归）', async () => {
-  await mount(<Stocks />, '/research/stocks?tab=stock&market=CN')
+  await mount(<Stocks />, '/research/stocks?tab=index&market=CN')
   await vi.waitFor(() => expect(host.textContent).toContain('当前筛选没有匹配标的'))
 
   expect(host.textContent).toContain('目录 0 项')
   expect(host.textContent).toContain('上一页')
   expect(host.textContent).not.toContain('样本模式 · 内置演示标的不进目录')
   expect(host.textContent).not.toContain('样本数据不进入标的目录')
+})
+
+// 2026-12-16 删除「个股研究」标签：旧 ?tab=stock 必须落市场概览并改写地址（P5 防死链），
+// 标签栏只剩 overview/index/sector 三项。
+it('旧 ?tab=stock 重定向到市场概览，标签栏只剩三个标签', async () => {
+  let search = ''
+  function Probe() {
+    search = useLocation().search
+    return null
+  }
+  await act(async () => root.render(
+    <MemoryRouter initialEntries={['/research/stocks?tab=stock&market=CN']}>
+      <Probe />
+      <QueryClientProvider client={client}><Stocks /></QueryClientProvider>
+    </MemoryRouter>,
+  ))
+  await act(async () => new Promise(resolve => setTimeout(resolve, 20)))
+
+  await vi.waitFor(() => expect(search).toContain('tab=overview'))
+  expect(search).not.toContain('tab=stock')
+  expect(host.textContent).toContain('市场概览（A股）')
+  expect(host.textContent).toContain('指数')
+  expect(host.textContent).toContain('行业与主题')
+  expect(host.textContent).not.toContain('个股研究')
 })

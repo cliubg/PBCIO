@@ -84,7 +84,8 @@ it('展示离线样本说明、样例包指标与数据集清单', async () => {
   expect(host.textContent).toContain('指数研究')
   expect(host.textContent).toContain('index_constituents')
   const sampleLinks = [...host.querySelectorAll('a')].filter(anchor => (anchor.getAttribute('href') || '').includes('data_mode=sample'))
-  expect(sampleLinks.length).toBe(2)
+  // 个股研究标签已删除（2026-12-16）：样例研究入口只剩指数样本。
+  expect(sampleLinks.length).toBe(1)
 })
 
 it('注册样例数据路由与导航，且归入数据管理分组（导航可达）', () => {

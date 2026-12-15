@@ -525,7 +525,8 @@ def resolve_receipt_target(
             if symbol:
                 query["symbol"] = symbol
             return "/research/indices" + (f"?{urlencode(query)}" if query else "")
-        query = {"tab": "stock"}
+        # 个股研究标签已删除（2026-12-16）：回执落市场概览，不再指向 ?tab=stock。
+        query = {"tab": "overview"}
         if symbol:
             query["symbol"] = symbol
         return "/research/stocks?" + urlencode(query)
