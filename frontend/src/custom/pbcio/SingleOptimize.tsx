@@ -182,6 +182,14 @@ export function SingleOptimize() {
 
   const trimmed = symbol.trim()
   const hasComma = trimmed.includes(',')
+  // 标的名提示：键入代码即经 instruments 名称接口解析（不硬编码），查不到静默回退纯代码。
+  const symbolNameQuery = useQuery({
+    queryKey: QK.instrumentNames(trimmed ? [trimmed] : []),
+    queryFn: () => api.instrumentNames([trimmed]),
+    enabled: !!trimmed && !hasComma,
+    staleTime: 300_000,
+  })
+  const symbolName = symbolNameQuery.data?.names?.[trimmed] || ''
   const combos = sweep.combos
   const blocked =
     running || !trimmed || hasComma || !sweep.strategyId || !!sweep.gridError ||
@@ -282,6 +290,7 @@ export function SingleOptimize() {
               className={inputClass + ' w-44'}
               onChange={event => setSymbol(event.target.value)}
             />
+            {symbolName && <p className="mt-1 text-xs text-secondary">{symbolName}</p>}
           </div>
           <div>
             <div className="mb-1 text-xs text-secondary">方法</div>

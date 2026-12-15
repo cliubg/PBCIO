@@ -275,8 +275,8 @@ export function Assets() {
     : symbol === 'CFETS_USDCNY.CN'
       ? '中间价：上升表示一美元兑换更多人民币，与人民币升值方向相反。'
       : symbol === 'CFETS_RMB.CN'
-        ? '指数上升表示人民币相对一篮子货币走强。'
-        : 'DXY 上升表示美元相对主要货币走强。'
+        ? 'CFETS 人民币汇率指数（对一篮子货币加权）：指数上升表示人民币相对一篮子货币走强。'
+        : 'ICE 美元指数（对主要货币加权篮子）：DXY 上升表示美元相对主要货币走强。'
   const firstFx = all[0]
   const lastFx = all.at(-1)
   const fxChangeRatio = typeof firstFx?.value === 'number' && typeof lastFx?.value === 'number' && firstFx.value !== 0
@@ -344,9 +344,9 @@ export function Assets() {
     : symbol === 'DCOILBRENTEU'
       ? 'Brent 现货价格：EIA 已发布现货价，非期货结算价。'
       : symbol === 'XAUUSD.FXCM'
-        ? '黄金现货买入报价：FXCM 现货报价，非 LBMA 定盘价、非期货结算价。'
+        ? '伦敦金现货（FXCM 报价）：FXCM 已发布现货买入价（bid），非 LBMA 定盘价、非 COMEX 期货结算价。'
         : symbol === 'XAGUSD.FXCM'
-          ? '白银现货买入报价：FXCM 现货报价，非 LBMA 定盘价、非期货结算价。'
+          ? '伦敦银现货（FXCM 报价）：FXCM 已发布现货买入价（bid），非 LBMA 定盘价、非 COMEX 期货结算价。'
           : '现货报价：非 LBMA 定盘价、非期货结算价。'
   const pageDirectionLabel = kind === 'fx' ? '报价方向' : '报价身份'
   const pageDirection = kind === 'fx' ? fxDirection : cmdQuoteIdentity
