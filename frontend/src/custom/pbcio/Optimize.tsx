@@ -7,6 +7,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, type ResearchCandidate } from '@/lib/api'
+import { QK } from '@/lib/queryKeys'
 import type { PortfolioAssetStat, PortfolioFrontierPoint, PortfolioOptimizePayload, PortfolioOptimizeResult, PortfolioRandomPoint, PortfolioScenarioSpec } from '@/lib/pbcioTypes'
 import { ActionableError, Button, DegradeNotice, Notice, ResearchHeader, RewriteTag, Tabs, buttonClass, inputClass } from './ui'
 import { SingleOptimize } from './SingleOptimize'
@@ -291,6 +292,14 @@ export function Optimize() {
     retry: false,
   })
   const pool = symbolsQuery.data?.symbols ?? []
+  // 标的名补齐：批量走 instruments 名称接口（股票+ETF+指数统一解析），查不到回退代码显示，不硬编码名称。
+  const namesQuery = useQuery({
+    queryKey: QK.instrumentNames(pool),
+    queryFn: () => api.instrumentNames(pool),
+    enabled: pool.length > 0,
+    staleTime: 300_000,
+  })
+  const symbolNames = namesQuery.data?.names ?? {}
   const [selected, setSelected] = useState<string[]>([])
   const [method, setMethod] = useState<'max-sharpe' | 'frontier'>('max-sharpe')
   const [mode, setMode] = useState<'max-sharpe' | 'min-vol'>('max-sharpe')
@@ -412,18 +421,21 @@ export function Optimize() {
                 <div className="flex flex-wrap gap-1.5">
                   {pool.map(symbol => {
                     const on = selected.includes(symbol)
+                    const name = symbolNames[symbol]
                     return (
                       <button
                         key={symbol}
                         type="button"
                         aria-pressed={on}
+                        title={name ? symbol + ' ' + name : symbol}
                         onClick={() => toggleSymbol(symbol)}
                         className={
                           'rounded-md border px-2 py-1 text-xs tabular-nums transition-colors ' +
                           (on ? 'border-accent bg-accent/10 text-accent' : 'border-border text-secondary hover:border-accent hover:text-accent')
                         }
                       >
-                        {symbol}
+                        <span className="block leading-tight">{name || symbol}</span>
+                        {name && <span className="block text-[10px] leading-tight opacity-70">{symbol}</span>}
                       </button>
                     )
                   })}
@@ -685,7 +697,11 @@ export function Optimize() {
                   <tbody>
                     {weightEntries.map(([symbol, weight]) => (
                       <tr key={symbol} className="border-t border-border/60">
-                        <td className="py-1.5 font-medium tabular-nums">{symbol}</td>
+                        <td className="py-1.5 font-medium tabular-nums">
+                          {symbolNames[symbol]
+                            ? <span>{symbolNames[symbol]} <span className="text-xs font-normal text-secondary">{symbol}</span></span>
+                            : symbol}
+                        </td>
                         <td className="py-1.5 text-right tabular-nums">{pct(weight)}</td>
                       </tr>
                     ))}

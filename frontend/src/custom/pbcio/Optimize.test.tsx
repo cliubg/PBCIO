@@ -102,6 +102,11 @@ beforeEach(() => {
   vi.spyOn(api, 'pbcioPortfolioSymbols').mockResolvedValue({ source: 'tushare', symbols: POOL })
   vi.spyOn(api, 'pbcioPortfolioOptimize').mockResolvedValue(fullResult())
   vi.spyOn(api, 'pbcioPortfolioScenario').mockResolvedValue(fullScenarioResult())
+  // 热修3：标的名补齐走 instruments 名称接口；部分符号故意缺名（H11001.CSI）验证回退代码。
+  vi.spyOn(api, 'instrumentNames').mockResolvedValue({ names: {
+    '000012.SH': '国债指数', '000300.SH': '沪深300', '510050.SH': '上证50ETF华夏',
+    '510880.SH': '红利ETF华泰柏瑞', '513100.SH': '纳指ETF国泰',
+  } })
 })
 
 afterEach(async () => {
@@ -134,7 +139,9 @@ function buttonByText(text: string): HTMLButtonElement {
 }
 
 async function clickSymbol(symbol: string) {
-  const chip = Array.from(host.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')).find(item => item.textContent === symbol)
+  // 热修3：chips 名称主显、代码副行，按 title（含代码）或纯代码文本定位。
+  const chip = Array.from(host.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')).find(item =>
+    item.textContent === symbol || (item.getAttribute('title') || '').includes(symbol))
   if (!chip) throw new Error('未找到标的 chip: ' + symbol)
   await act(async () => chip.click())
 }
@@ -157,10 +164,17 @@ it('task-51: 页面注册 research.optimize 上下文且 action_ids 为空', asy
   })
 })
 
-it('标的池渲染 20 个逐代码 chips 且可多选', async () => {
+it('标的池渲染 20 个名称 chips 且可多选', async () => {
   await renderPool()
   expect(host.textContent).toContain('标的池（20 个 · 已选 0）')
   expect(host.querySelectorAll('button[aria-pressed]:not([role="tab"])')).toHaveLength(20)
+  // 热修3：名称主显 + 代码副行 + title 带代码；查不到名称回退纯代码。
+  await until(() => (host.textContent || '').includes('沪深300'), '标的名称')
+  const named = Array.from(host.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')).find(item => (item.getAttribute('title') || '').startsWith('000300.SH'))!
+  expect(named.textContent).toContain('沪深300')
+  expect(named.textContent).toContain('000300.SH')
+  const unnamed = Array.from(host.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')).find(item => (item.getAttribute('title') || '') === 'H11001.CSI')!
+  expect(unnamed.textContent).toBe('H11001.CSI')
   await clickSymbol('000300.SH')
   await clickSymbol('513100.SH')
   expect(host.textContent).toContain('已选 2')
@@ -199,6 +213,8 @@ it('运行优化后展示四卡、前沿图与权重合计 100%', async () => {
   expect(host.textContent).toContain('50')
   expect(host.querySelector('svg[role="img"][aria-label*="有效前沿"]')).not.toBeNull()
   expect(host.textContent).toContain('100.00%')
+  // 热修3：权重表标的列同样名称主显、代码副行。
+  expect(host.textContent).toContain('纳指ETF国泰')
   expect(host.textContent).toContain(NOTE)
   expect(api.pbcioPortfolioOptimize).toHaveBeenCalledWith({
     assets: ['000300.SH', '513100.SH'],
