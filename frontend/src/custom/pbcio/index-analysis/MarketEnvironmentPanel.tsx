@@ -126,7 +126,7 @@ function ErpHistoryChart({ item }: { item: BroadBenchmarkEnvironment }) {
     {points.map((point, index) => <circle key={`${point.date}-${index}`} cx={x(index)} cy={y(Number(point.value))} r="3" className="fill-accent" />)}
     <text x={left} y={height - 8} className="fill-current text-[9px] text-muted">{points[0].date}</text>
     <text x={width - right} y={height - 8} textAnchor="end" className="fill-current text-[9px] text-muted">{points.at(-1)?.date}</text>
-    <text x={left} y={height - 20} className="fill-current text-[9px] text-muted">实际估值日：{points.at(-1)?.date || '—'} · 债券观察日：{points.at(-1)?.bondDate || '—'}</text>
+    <text x={left} y={height - 20} className="fill-current text-[9px] text-muted">实际估值日：{points.at(-1)?.date || '—'}，债券观察日：{points.at(-1)?.bondDate || '—'}</text>
   </svg>
 }
 
@@ -152,7 +152,7 @@ function FearHistoryChart({ item }: { item: BroadBenchmarkEnvironment }) {
     {points.map((point, index) => <circle key={`${point.date}-${index}`} cx={x(index)} cy={y(point.score)} r="3" className="fill-accent" />)}
     <text x={left} y={height - 8} className="fill-current text-[9px] text-muted">{points[0].date}</text>
     <text x={width - right} y={height - 8} textAnchor="end" className="fill-current text-[9px] text-muted">{points.at(-1)?.date}</text>
-    <text x={left} y={height - 20} className="fill-current text-[9px] text-muted">实际行情日：{points.at(-1)?.date || '—'} · 债券观察日：{item.fear_greed.bond_observation_date || '—'}</text>
+    <text x={left} y={height - 20} className="fill-current text-[9px] text-muted">实际行情日：{points.at(-1)?.date || '—'}，债券观察日：{item.fear_greed.bond_observation_date || '—'}</text>
   </svg>
 }
 
@@ -372,7 +372,7 @@ export function MarketEnvironmentPanel({ asOf }: { asOf?: string }) {
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {selected.fear_greed.components.map(component => <div key={component.key} className={`rounded border px-2 py-1.5 text-[10px] ${component.available ? 'border-border bg-surface' : 'border-warning/40 bg-warning/5 text-warning'}`}>
                 <div className="flex items-center justify-between gap-2"><span>{component.label}</span><b className="font-mono">{component.available ? numeric(component.score, 1) : '—'}</b></div>
-                <div className="mt-0.5 text-muted">{component.available ? `${numeric(component.value, 1)}${component.unit || ''} · ${component.note || ''}` : component.note || '当前不可用'}</div>
+                <div className="mt-0.5 text-muted">{component.available ? `${numeric(component.value, 1)}${component.unit || ''}，${component.note || ''}` : component.note || '当前不可用'}</div>
               </div>)}
             </div>
             {!!selected.fear_greed.omitted_inputs.length && <p className="mt-2 text-[10px] text-warning">未纳入：{selected.fear_greed.omitted_inputs.map(key => OMITTED_LABELS[key] || key).join('、')}</p>}
@@ -384,7 +384,7 @@ export function MarketEnvironmentPanel({ asOf }: { asOf?: string }) {
         <summary className="cursor-pointer text-xs font-medium text-accent">查看来源、输入状态与证据</summary>
         <div className="mt-3 space-y-3">
           {items.map(item => <div key={`${item.benchmark_symbol}-evidence`} className="space-y-2">
-            <div className="text-xs font-medium text-foreground">{item.benchmark_name} · {item.benchmark_symbol}</div>
+            <div className="text-xs font-medium text-foreground">{item.benchmark_name}，{item.benchmark_symbol}</div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[560px] text-left text-[10px]">
                 <thead><tr className="text-muted"><th className="py-1 pr-3">输入</th><th className="py-1 pr-3">状态</th><th className="py-1 pr-3">来源</th><th className="py-1 pr-3">观察日</th><th className="py-1">记录</th></tr></thead>
@@ -423,7 +423,7 @@ export function MarketEnvironmentPanel({ asOf }: { asOf?: string }) {
         <summary className="cursor-pointer text-xs font-medium text-accent">查看当前缺口</summary>
         <div className="mt-3 space-y-2">
           {items.flatMap(item => item.gaps.map((gap, index) => <div key={`${item.benchmark_symbol}-${gap.panel}-${index}`} className="rounded border border-warning/40 bg-warning/5 p-2 text-xs">
-            <div className="font-medium text-foreground">{item.benchmark_name} · {gap.panel === 'erp' ? '股债收益差' : '简化恐贪'}</div>
+            <div className="font-medium text-foreground">{item.benchmark_name}，{gap.panel === 'erp' ? '股债收益差' : '简化恐贪'}</div>
             <div className="mt-1 text-secondary">{gap.reason}</div>
             <div className="mt-1 text-[10px] text-muted">最后可用日期：{gap.last_available_date || '—'}</div>
           </div>))}
@@ -433,8 +433,8 @@ export function MarketEnvironmentPanel({ asOf }: { asOf?: string }) {
 
       <article ref={aiRef} tabIndex={-1} aria-label="页面 AI" className="rounded-card border border-border bg-accent/5 p-4 outline-none">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-foreground">页面 AI · 当前环境解释</h3>
-          <span className="text-[10px] text-secondary">同一份环境读取 · {bondLabel}</span>
+          <h3 className="text-sm font-semibold text-foreground">页面 AI：当前环境解释</h3>
+          <span className="text-[10px] text-secondary">同一份环境读取，{bondLabel}</span>
         </div>
         <div className="mt-2 space-y-2 text-xs leading-5 text-secondary">
           {deterministicSummary.map(line => <p key={line}>{line}</p>)}

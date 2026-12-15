@@ -42,15 +42,15 @@ export function FundNavReceipt({ metadata }: { metadata: unknown }) {
   const reference = counts.fund_directory_refresh as {status?: string; catalog_date?: string; rows?: number; job_id?: string} | undefined
   const directory = reference && <p className="text-xs text-secondary">
     扶摇公募目录 {reference.status === 'refreshed' ? '已刷新' : reference.status === 'reused' ? '已沿用归档' : '待刷新'}
-    {reference.catalog_date && ' · 北京时间 ' + reference.catalog_date}
-    {typeof reference.rows === 'number' && ' · ' + reference.rows.toLocaleString('zh-CN') + ' 个目录记录'}
+    {reference.catalog_date && '，北京时间 ' + reference.catalog_date}
+    {typeof reference.rows === 'number' && '，' + reference.rows.toLocaleString('zh-CN') + ' 个目录记录'}
     {reference.job_id && <Link className="ml-2 text-accent underline" to={'/research/tasks?job=' + encodeURIComponent(reference.job_id)}>目录更新回执</Link>}
   </p>
   if (typeof counts.valuation_plan_start === 'string') {
     const dayCount = (field: string) => Array.isArray(counts[field]) ? counts[field].length : 0
     return <section aria-label="估值日核对计划" className="space-y-1 text-xs text-secondary">
       <p>估值日 {counts.valuation_plan_start} 至 {String(counts.valuation_plan_end)}</p>
-      <p>沿用已发布日期 {dayCount('valuation_dates_published')} 日 · 沿用无原始披露回执 {dayCount('valuation_dates_no_disclosures')} 日 · 本轮待核 {dayCount('valuation_dates_queued')} 日</p>
+      <p>沿用已发布日期 {dayCount('valuation_dates_published')} 日，沿用无原始披露回执 {dayCount('valuation_dates_no_disclosures')} 日，本轮待核 {dayCount('valuation_dates_queued')} 日</p>
       {directory}
     </section>
   }

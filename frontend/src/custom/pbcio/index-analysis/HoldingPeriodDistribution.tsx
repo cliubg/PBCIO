@@ -31,7 +31,7 @@ function HoldingHistogram({ horizon }: { horizon: Horizon }) {
     <div className="rounded-lg border border-border bg-base/20 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-xs font-medium text-foreground">{horizon.horizon_label}滚动收益分布</h4>
-        <span className="text-[10px] text-muted">{horizon.first_window_start || '—'} 起 · 共 {horizon.samples} 个历史窗口</span>
+        <span className="text-[10px] text-muted">{horizon.first_window_start || '—'} 起，共 {horizon.samples} 个历史窗口</span>
       </div>
       <svg viewBox={`0 0 ${width} ${height}`} className="mt-2 w-full" role="img"
         aria-label={`${horizon.horizon_label}历史持有期收益分布`}>
@@ -51,7 +51,7 @@ function HoldingHistogram({ horizon }: { horizon: Horizon }) {
           return <g key={item.label}>
             <rect x={center - barWidth / 2} y={top + plotHeight - barHeight} width={barWidth}
               height={Math.max(item.count ? 2 : 0, barHeight)} rx={3} fill={color} opacity="0.72">
-              <title>{item.label} · {item.count} 个窗口 · {pct(item.pct)}</title>
+              <title>{item.label}，{item.count} 个窗口，{pct(item.pct)}</title>
             </rect>
             {item.count > 0 && <text x={center} y={top + plotHeight - barHeight - 5} textAnchor="middle"
               className="fill-current text-[8px] text-secondary">{item.count}</text>}
@@ -92,7 +92,7 @@ export function HoldingPeriodDistribution({ result }: { result?: IndexHoldingPer
           <p className="mt-1 text-[10px] leading-4 text-secondary">按每个历史起点买入并持有固定交易日数，观察已实现收益；重叠窗口用于描述历史体验，不代表未来收益概率。</p>
         </div>
         <span className="rounded-full bg-elevated px-2 py-1 text-[10px] text-secondary">
-          截至 {result.as_of || '—'} · {result.observations ?? '—'} 个日线观察
+          截至 {result.as_of || '—'}，{result.observations ?? '—'} 个日线观察
         </span>
       </div>
 
@@ -123,7 +123,7 @@ export function HoldingPeriodDistribution({ result }: { result?: IndexHoldingPer
             <tbody>
               {(result.horizons ?? []).map(item => <tr key={item.horizon_days} className="border-t border-border/60">
                 <td className="py-1.5 font-medium text-secondary">{item.horizon_label}</td>
-                <td>{item.available ? item.samples : <span className="text-warning">{item.samples} · 样本不足</span>}</td>
+                <td>{item.available ? item.samples : <span className="text-warning">{item.samples}，样本不足</span>}</td>
                 <td>{item.available ? pct(item.positive_pct) : item.reason || '—'}</td>
                 <td className={Number(item.median_return_pct) < 0 ? 'text-bear' : 'text-bull'}>{item.available ? signed(item.median_return_pct) : '—'}</td>
                 <td>{item.available ? signed(item.p10_return_pct) : '—'}</td>

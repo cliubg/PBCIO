@@ -141,7 +141,7 @@ export function AssistantFloatingButton() {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onLostPointerCapture={onPointerUp}
-      title="AI 助手 (⌘K / Ctrl+K · 可拖动)"
+      title="AI 助手 (⌘K / Ctrl+K，可拖动)"
       aria-label="AI 助手"
       style={{ left: pos.x, top: pos.y, width: SIZE, height: SIZE }}
       className={cn(

@@ -31,7 +31,7 @@ function DPMDecision({ runs, canRecord }: { runs: ResearchRow[]; canRecord: bool
   return <section className="space-y-3 rounded-lg border border-border p-4"><h3 className="font-medium">DPM 人工决定与留痕</h3>
     {canRecord ? <>
     <p className="text-xs text-secondary">选择当期真实推理结果，记录对信号的决定。此操作形成确认台账，持仓仍以人工成交记录为准。</p>
-    <select aria-label="DPM信号运行" className={inputClass} value={id} onChange={event => setChosen(event.target.value)}><option value="">选择实际成功推理</option>{eligible.map(run => <option key={String(run.id)} value={String(run.id)}>{String(run.finished_at || run.created_at)} · {String(run.id)}</option>)}</select>
+    <select aria-label="DPM信号运行" className={inputClass} value={id} onChange={event => setChosen(event.target.value)}><option value="">选择实际成功推理</option>{eligible.map(run => <option key={String(run.id)} value={String(run.id)}>{String(run.finished_at || run.created_at)}，{String(run.id)}</option>)}</select>
     <input aria-label="DPM选定标的" className={inputClass + ' w-full'} placeholder="当期信号列表中的代码，以逗号分隔；暂缓可留空" value={symbols} onChange={event => setSymbols(event.target.value)} />
     <textarea aria-label="DPM决定说明" className={inputClass + ' w-full'} placeholder="人工判断或暂缓原因" value={note} onChange={event => setNote(event.target.value)} />
     <div className="flex flex-wrap gap-2">{[['confirm', '确认所选研究信号'], ['reject', '不采纳本期信号'], ['defer', '暂缓决定']].map(([decision, label]) => <Button key={decision} disabled={!id || save.isPending} onClick={() => save.mutate(decision)}>{label}</Button>)}</div>
@@ -81,7 +81,7 @@ function LegacyAccounts() {
     <details><summary className="cursor-pointer text-xs text-secondary">来源类型与原始运行参数</summary><Records rows={query.data?.accounts ?? []} columns={[['id', '来源编号'], ['account_kind', '原类型'], ['execution_policy', '原执行口径']]} /></details>
     {account && <><h3 className="font-medium">{String(account.name)}</h3>{(Array.isArray(account.assumptions) ? account.assumptions : []).map((text, index) => <p key={index} className="text-xs text-secondary">{String(text)}</p>)}
       {paper && <><Records rows={[paper]} columns={[['as_of', '源截止日'], ['cash', '源现金或推算值'], ['cash_basis', '现金依据'], ['equity', '含现金权益'], ['nav_basis', '原净值定义']]} /><QuantPaperView paper={paper} scope={selected} /></>}
-      {Array.isArray(account.history_runs) && account.history_runs.map((row: ResearchRow) => <details key={String(row.run_id)}><summary className="cursor-pointer text-sm">{String(row.label)} · {String(row.rows)} 条原始历史</summary><QuantHistory id={String(row.run_id)} /></details>)}
+      {Array.isArray(account.history_runs) && account.history_runs.map((row: ResearchRow) => <details key={String(row.run_id)}><summary className="cursor-pointer text-sm">{String(row.label)}，{String(row.rows)} 条原始历史</summary><QuantHistory id={String(row.run_id)} /></details>)}
     </>}
   </section>
 }
@@ -114,7 +114,7 @@ function QuantHistory({ id }: { id: string }) {
   return <details className="space-y-3" open={open} onToggle={event => setOpen(event.currentTarget.open)}><summary className="cursor-pointer font-medium">完整历史信号、成交与净值查询</summary>
     <Tabs value={kind} choices={[['signals', '信号'], ['trades', '模拟成交'], ['nav', '净值']]} onChange={value => { setKind(value); setOffset(0) }} />
     <div className="flex flex-wrap gap-3"><label className="text-sm">起始 <input type="date" className={inputClass} value={start} onChange={event => { setStart(event.target.value); setOffset(0) }} /></label><label className="text-sm">截止 <input type="date" className={inputClass} value={end} onChange={event => { setEnd(event.target.value); setOffset(0) }} /></label><input className={inputClass} placeholder="筛选标的代码" value={symbol} onChange={event => { setSymbol(event.target.value); setOffset(0) }} /></div>
-    <Notice error={query.error} loading={query.isLoading} /><p className="text-xs text-secondary">过滤后共 {query.data?.total ?? 0} 行 · 第 {offset / 100 + 1} 页 · 完整来源 {String(query.data?.complete_source ?? '—')}</p>
+    <Notice error={query.error} loading={query.isLoading} /><p className="text-xs text-secondary">过滤后共 {query.data?.total ?? 0} 行，第 {offset / 100 + 1} 页，完整来源 {String(query.data?.complete_source ?? '—')}</p>
     <Records rows={rows} columns={kind === 'nav' ? [['date', '日期'], ['nav', '净值'], ['equity', '权益'], ['cash', '现金']] : kind === 'trades' ? [['date', '日期'], ['symbol', '标的'], ['side', '方向'], ['shares', '数量'], ['price', '价格']] : [['date', '日期'], ['symbol', '标的'], ['name', '名称'], ['score', '评分'], ['weight', '权重']]} />
     <div className="flex gap-2"><Button disabled={!offset} onClick={() => setOffset(Math.max(0, offset - 100))}>上一页</Button><Button disabled={!query.data?.has_more} onClick={() => setOffset(offset + 100)}>下一页</Button></div>
   </details>
@@ -172,7 +172,7 @@ export function Strategies() {
   const candidates = (Array.isArray(selected?.model_candidates) ? selected.model_candidates : []) as ResearchRow[]
   const signalRows = (Array.isArray(selected?.latest_signals) ? selected.latest_signals : []).map(row => {
     const symbol = String(row.symbol ?? row.code ?? row.ts_code ?? '')
-    return { ...row, instrument: row.name ? String(row.name) + (symbol ? ' · ' + symbol : '') : symbol || '未标识',
+    return { ...row, instrument: row.name ? String(row.name) + (symbol ? '，' + symbol : '') : symbol || '未标识',
       score_display: typeof row.score === 'number' ? formatNumber(row.score, 4) : row.score,
       weight_pct: typeof row.weight === 'number' ? (row.weight * 100).toFixed(2) + '%' : row.weight,
       date: row.date ?? row.signal_date }
@@ -194,7 +194,7 @@ export function Strategies() {
         <StrategyDashboard onSelect={strategyId => update({ strategy: strategyId })} />
         <Records rows={query.data?.strategies ?? []} columns={[['name', '策略'], ['id', 'ID'], ['status', '状态'], ['input_as_of', '输入截止'], ['model_version', '模型版本'], ['reason', '说明']]} onSelect={row => update({ strategy: String(row.id) })} />
         {selected && <section className="space-y-4 rounded-lg border border-border p-4">
-          <h2 className="font-semibold">{selected.name === selected.id ? selected.name : selected.name + ' · ' + selected.id}</h2>
+          <h2 className="font-semibold">{selected.name === selected.id ? selected.name : selected.name + '，' + selected.id}</h2>
           {selected.reason && <p className="text-sm text-secondary">{selected.reason}</p>}
           <Notice error={detail.error} loading={detail.isLoading} />
           <Metrics items={[
@@ -216,7 +216,7 @@ export function Strategies() {
           </div>
           {submit.isSuccess && <p role="status" className="text-sm text-secondary">任务已提交，下面显示执行状态与实际结果。</p>}
           </>}
-          <p className="text-xs text-secondary">此处按页预览最新信号，完整来源记录从运行任务进入“完整历史信号、成交与净值查询”。{signalRows.some(row => !row.date) ? ' 源未提供逐条信号日的记录保留空值，不能把输入截止直接当信号日。' : ''}</p>
+          <p className="text-xs text-secondary">本页只预览最新信号；完整记录在运行任务的“完整历史信号、成交与净值查询”里。{signalRows.some(row => !row.date) ? ' 源未提供逐条信号日的记录保留空值，不能把输入截止直接当信号日。' : ''}</p>
           <PagedRecords key={id} title="最近信号预览" rows={signalRows} columns={[['instrument', '标的及代码'], ['score_display', '评分'], ['weight_pct', '权重'], ['date', '源报信号日']]} />
           {selected.paper && <QuantPaperView paper={selected.paper} scope={id} />}
           {id === 'DPM' && <DPMDecision runs={runs.data?.runs ?? []} canRecord={canRun} />}
@@ -321,10 +321,10 @@ export function Overview() {
     quant.error && '量化策略状态',
   ].filter((item): item is string => Boolean(item))
   const assets = [
-    { name: '股票与指数', path: '/research/stocks', detail: '美股挂牌目录 ' + (usDirectory.data?.total?.toLocaleString() || '读取中') + ' 项 · 历史与缺口见数据覆盖' + (usDaily?.last_date ? ' · ' + usDaily.last_date : '') },
-    { name: '债券与利差', path: '/research/bonds', detail: '国债、政策债和信用曲线 · 同口径利差' },
-    { name: '外汇与商品', path: '/research/fx', detail: '人民币、美元指数 · 黄金、白银和原油' },
-    { name: '公募基金', path: '/research/funds', detail: fundCatalog.data ? fundCatalog.data.total.toLocaleString() + ' 项基金登记档案 · 分类、经理与净值' : '基金目录、经理任职与披露资料' },
+    { name: '股票与指数', path: '/research/stocks', detail: '美股挂牌目录 ' + (usDirectory.data?.total?.toLocaleString() || '读取中') + ' 项，历史与缺口见数据覆盖' + (usDaily?.last_date ? '，' + usDaily.last_date : '') },
+    { name: '债券与利差', path: '/research/bonds', detail: '国债、政策债和信用曲线，同口径利差' },
+    { name: '外汇与商品', path: '/research/fx', detail: '人民币、美元指数，黄金、白银和原油' },
+    { name: '公募基金', path: '/research/funds', detail: fundCatalog.data ? fundCatalog.data.total.toLocaleString() + ' 项基金登记档案，分类、经理与净值' : '基金目录、经理任职与披露资料' },
   ]
   return <>
     <ResearchHeader
@@ -433,5 +433,5 @@ function FavoriteResearchLink({ symbol }: { symbol: string }) {
   const params = { q: symbol, limit: 10 }
   const query = useQuery({ queryKey: QK.pbcioCatalog(params), queryFn: () => api.pbcioCatalog(params), staleTime: 300000 })
   const entity = query.data?.items.find(row => row.symbol === symbol)
-  return entity ? <Link className="space-y-2 rounded-lg border border-border bg-surface p-4 hover:bg-overlay" to={researchLink(entity)}><div className="text-sm font-medium">{entity.name}</div><div className="text-xs text-secondary">{symbol} · {entity.market} ↗</div></Link> : <div className="rounded-lg border border-border p-4 text-sm text-secondary">{symbol} · {query.isLoading ? '正在读取档案…' : '登记资料待核'}</div>
+  return entity ? <Link className="space-y-2 rounded-lg border border-border bg-surface p-4 hover:bg-overlay" to={researchLink(entity)}><div className="text-sm font-medium">{entity.name}</div><div className="text-xs text-secondary">{symbol}，{entity.market} ↗</div></Link> : <div className="rounded-lg border border-border p-4 text-sm text-secondary">{symbol}，{query.isLoading ? '正在读取档案…' : '登记资料待核'}</div>
 }

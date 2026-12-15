@@ -77,13 +77,13 @@ function BoardDistribution({ boards, total }: {
       <span className="text-[10px] text-muted">按证券代码和交易所分类</span>
     </div>
     <div className="mt-2 flex h-3 overflow-hidden rounded-full bg-elevated" role="img" aria-label="指数成分板块分布堆叠条">
-      {boards.map(item => <span key={item.board} title={`${item.board} ${item.count} 只 · ${(item.count / total * 100).toFixed(1)}%`}
+      {boards.map(item => <span key={item.board} title={`${item.board} ${item.count} 只，${(item.count / total * 100).toFixed(1)}%`}
         style={{ width: `${item.count / total * 100}%`, backgroundColor: BOARD_COLORS[item.board] }} />)}
     </div>
     <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
       {boards.map(item => <span key={item.board} className="inline-flex items-center gap-1 text-[10px] text-secondary">
         <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: BOARD_COLORS[item.board] }} />
-        {item.board} {item.count} 只 · {(item.count / total * 100).toFixed(1)}%
+        {item.board} {item.count} 只，{(item.count / total * 100).toFixed(1)}%
       </span>)}
     </div>
   </section>

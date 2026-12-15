@@ -75,8 +75,8 @@ function SignalChangePanel({ rows }: { rows: QuantDashboardStrategy[] }) {
           })}
         </div> : <div className="rounded-md border border-border bg-overlay/40 p-3 text-xs text-secondary">本次信号没有目标权重，不计算权重变化或单边换手；下方保留新进与退出标的。</div>}
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-          <div><h4 className="mb-2 text-sm font-medium">新进目标</h4><div className="flex flex-wrap gap-1.5">{entrants.map(row => <span key={String(row.symbol)} className="rounded bg-accent/10 px-2 py-1 text-xs text-accent">{String(row.symbol)}{hasWeights ? ' · ' + weight(row.current_weight) : ''}</span>)}{!entrants.length && <span className="text-xs text-secondary">无</span>}</div></div>
-          <div><h4 className="mb-2 text-sm font-medium">退出目标</h4><div className="flex flex-wrap gap-1.5">{exits.map(row => <span key={String(row.symbol)} className="rounded bg-success/10 px-2 py-1 text-xs text-success">{String(row.symbol)}{hasWeights ? ' · ' + weight(row.previous_weight) : ''}</span>)}{!exits.length && <span className="text-xs text-secondary">无</span>}</div></div>
+          <div><h4 className="mb-2 text-sm font-medium">新进目标</h4><div className="flex flex-wrap gap-1.5">{entrants.map(row => <span key={String(row.symbol)} className="rounded bg-accent/10 px-2 py-1 text-xs text-accent">{String(row.symbol)}{hasWeights ? ' ' + weight(row.current_weight) : ''}</span>)}{!entrants.length && <span className="text-xs text-secondary">无</span>}</div></div>
+          <div><h4 className="mb-2 text-sm font-medium">退出目标</h4><div className="flex flex-wrap gap-1.5">{exits.map(row => <span key={String(row.symbol)} className="rounded bg-success/10 px-2 py-1 text-xs text-success">{String(row.symbol)}{hasWeights ? ' ' + weight(row.previous_weight) : ''}</span>)}{!exits.length && <span className="text-xs text-secondary">无</span>}</div></div>
         </div>
       </div>
     </>}
@@ -99,7 +99,7 @@ function RunReliabilityPanel({ rows }: { rows: QuantDashboardStrategy[] }) {
             const halted = state.health === 'HALT'
             const failed = state.status === 'failed'
             const cancelled = state.status === 'cancelled'
-            return <span key={String(state.id)} title={`${modeLabel[String(state.mode)] || state.mode || '任务'} · ${halted ? 'HALT' : statusLabel(String(state.status || ''))} · ${shortTime(state.finished_at || state.created_at)}`} className={`h-3 w-3 rounded-sm ${halted ? 'bg-amber-500' : failed ? 'bg-danger/75' : cancelled ? 'bg-muted/60' : 'bg-success/70'}`} />
+            return <span key={String(state.id)} title={`${modeLabel[String(state.mode)] || state.mode || '任务'}，${halted ? 'HALT' : statusLabel(String(state.status || ''))}，${shortTime(state.finished_at || state.created_at)}`} className={`h-3 w-3 rounded-sm ${halted ? 'bg-amber-500' : failed ? 'bg-danger/75' : cancelled ? 'bg-muted/60' : 'bg-success/70'}`} />
           })}</div>
         </div>
         <div className="flex flex-wrap gap-x-3 text-xs text-secondary">
@@ -141,12 +141,12 @@ function ModelIterationPanel({ rows }: { rows: QuantDashboardStrategy[] }) {
           <div className="grid gap-1 text-xs">
             <span className="text-secondary">运行模型 <code title={String(model.active_version || '')} className="text-foreground">{shortHash(model.active_version)}</code></span>
             <span className="text-secondary">候选模型 <code title={String(model.candidate_version || '')} className="text-foreground">{shortHash(model.candidate_version)}</code></span>
-            <span className="text-secondary">训练输入 {String(model.input_as_of || '—')} · 验证信号日 {String(model.validation_signal_date || '—')}</span>
+            <span className="text-secondary">训练输入 {String(model.input_as_of || '—')}，验证信号日 {String(model.validation_signal_date || '—')}</span>
           </div>
           <div className="space-y-1 text-xs text-secondary">
             <div>回放 {String(replay.start_date || '—')} → {String(replay.end_date || '—')}</div>
-            <div>{Number(replay.days || 0)} 个交易日 · {Number(replay.trades || 0).toLocaleString('zh-CN')} 笔成交</div>
-            <div>验证状态 {String(model.validation_status || '—')} · 信号 {Number(model.validation_signal_count || 0).toLocaleString('zh-CN')} 条</div>
+            <div>{Number(replay.days || 0)} 个交易日，{Number(replay.trades || 0).toLocaleString('zh-CN')} 笔成交</div>
+            <div>验证状态 {String(model.validation_status || '—')}，信号 {Number(model.validation_signal_count || 0).toLocaleString('zh-CN')} 条</div>
           </div>
           <div className="space-y-1">
             <div className="relative h-2.5 overflow-hidden rounded-full bg-elevated"><div className="absolute top-0 h-full rounded-full bg-accent/75" style={{ left: value >= 0 ? '50%' : (50 - width) + '%', width: Math.max(2, width) + '%' }} /></div>
@@ -167,14 +167,14 @@ function dashboardRows(rows: QuantDashboardStrategy[]): ResearchRow[] {
     return {
       ...row,
       latest_label: [modeLabel[String(latest.mode)] || latest.mode, statusLabel(String(latest.status || ''))]
-        .filter(Boolean).join(' · ') || '尚无运行',
+        .filter(Boolean).join('、') || '尚无运行',
       latest_time: latest.finished_at || latest.created_at || '',
       schedule_label: row.schedule?.enabled === true
         ? `${String(row.schedule.hour ?? 23).padStart(2, '0')}:${String(row.schedule.minute ?? 5).padStart(2, '0')}`
         : '已暂停',
       next_label: row.next_daily_at || '',
       signal_label: top.symbol
-        ? `${String(top.symbol)}${typeof top.weight === 'number' ? ' · ' + (top.weight * 100).toFixed(2) + '%' : ''}`
+        ? `${String(top.symbol)}${typeof top.weight === 'number' ? ' ' + (top.weight * 100).toFixed(2) + '%' : ''}`
         : '—',
       curve_label: curve.available === true
         ? `${curve.scope === 'migration_baseline' ? '源记录 ' : ''}${formatNumber(curve.return_pct, 2)}% / ${formatNumber(curve.max_drawdown_pct, 2)}%`
@@ -230,7 +230,7 @@ export function StrategyDashboard({ onSelect }: { onSelect?: (strategyId: string
         ]}
         onSelect={onSelect ? row => onSelect(String(row.id)) : undefined}
         renderers={{
-          id: row => <span className="font-medium">{String(row.name)} · {String(row.id)}</span>,
+          id: row => <span className="font-medium">{String(row.name)}，{String(row.id)}</span>,
           status: row => <span className="rounded bg-elevated px-2 py-1 text-xs">{statusLabel(String(row.status || '—'))}</span>,
           input_as_of: row => <span>{String(row.input_as_of || '—')}</span>,
           signal_count: row => <span>{Number(row.signal_count || 0).toLocaleString('zh-CN')}</span>,
@@ -238,7 +238,7 @@ export function StrategyDashboard({ onSelect }: { onSelect?: (strategyId: string
       />
       <details className="rounded-md border border-border p-3">
         <summary className="cursor-pointer text-sm font-medium">口径与来源说明</summary>
-        <ul className="mt-2 space-y-1 text-xs text-secondary">{data.notes.map(note => <li key={note}>· {note}</li>)}</ul>
+        <ul className="mt-2 space-y-1 text-xs text-secondary">{data.notes.map(note => <li key={note}>{note}</li>)}</ul>
       </details>
     </>}
   </section>

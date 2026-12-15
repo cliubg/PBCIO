@@ -66,7 +66,7 @@ function ComponentBar({ component }: { component: IndexAnalysisComponent }) {
     <li className="space-y-1">
       <div className="flex items-center justify-between text-xs">
         <span className="text-secondary">{component.label}</span>
-        <span className="font-mono text-foreground">{fmt(component.value)}{component.unit || ''} · {score.toFixed(0)}</span>
+        <span className="font-mono text-foreground">{fmt(component.value)}{component.unit || ''}，{score.toFixed(0)}</span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-elevated" role="img" aria-label={`${component.label}得分 ${score.toFixed(0)}`}>
         <div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, score))}%`, backgroundColor: scoreColor(score) }} />
@@ -136,11 +136,11 @@ function RegimeDistribution({ result }: { result: FearGreedResult }) {
       </div>
       <div className="flex h-2.5 overflow-hidden rounded-full bg-elevated" role="img" aria-label="恐贪指数历史区间分布">
         {distribution.filter(item => item.pct > 0).map(item => (
-          <div key={item.label} style={{ width: `${item.pct}%`, backgroundColor: colors.get(item.label) }} title={`${item.label} ${item.count} 日 · ${item.pct}%`} />
+          <div key={item.label} style={{ width: `${item.pct}%`, backgroundColor: colors.get(item.label) }} title={`${item.label} ${item.count} 日，${item.pct}%`} />
         ))}
       </div>
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-muted">
-        {distribution.map(item => <span key={item.label}>{item.label} {item.pct.toFixed(1)}% · {item.count} 日</span>)}
+        {distribution.map(item => <span key={item.label}>{item.label} {item.pct.toFixed(1)}%，{item.count} 日</span>)}
       </div>
     </div>
   )

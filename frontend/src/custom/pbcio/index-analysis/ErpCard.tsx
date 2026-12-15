@@ -114,7 +114,7 @@ export function ErpCard({
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
               <span className="text-3xl font-semibold text-foreground">{fmt(result.latest)}<span className="text-sm">%</span></span>
-              <span className="ml-2 text-xs text-secondary">历史分位 {fmt(result.percentile, 1)}% · Z {signed(result.zscore)}σ</span>
+              <span className="ml-2 text-xs text-secondary">历史分位 {fmt(result.percentile, 1)}%，Z {signed(result.zscore)}σ</span>
             </div>
             <span className="text-[10px] text-muted">ERP 截止 {result.latest_date || '—'}</span>
           </div>

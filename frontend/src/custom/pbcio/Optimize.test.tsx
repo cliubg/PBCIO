@@ -166,7 +166,7 @@ it('task-51: 页面注册 research.optimize 上下文且 action_ids 为空', asy
 
 it('标的池渲染 20 个名称 chips 且可多选', async () => {
   await renderPool()
-  expect(host.textContent).toContain('标的池（20 个 · 已选 0）')
+  expect(host.textContent).toContain('标的池（20 个，已选 0）')
   expect(host.querySelectorAll('button[aria-pressed]:not([role="tab"])')).toHaveLength(20)
   // 热修3：名称主显 + 代码副行 + title 带代码；查不到名称回退纯代码。
   await until(() => (host.textContent || '').includes('沪深300'), '标的名称')
@@ -312,7 +312,7 @@ it('task-74: 双模式 Tab——默认多资产 v1，切单资产显示参数空
   await act(async () => buttonByText('多资产组合优化').click())
   await until(() => (host.textContent || '').includes('标的池（'), '回到多资产 Tab')
   expect(host.querySelector('[aria-label="参数空间配置"]')).toBeNull()
-  expect(host.textContent).toContain('标的池（20 个 · 已选 0）')
+  expect(host.textContent).toContain('标的池（20 个，已选 0）')
 })
 
 it('task-79: ③散点层——请求中不渲染，响应后组合云与单资产点按真值渲染', async () => {
@@ -497,7 +497,7 @@ async function runTwo() {
 it('批次8 W1：输入三组分区 + 「更多参数」折叠，控件与字段一个不删', async () => {
   await renderPool()
   // 三组分区：标的池 / 方法 / 窗口
-  expect(host.textContent).toContain('标的池（20 个 · 已选 0）')
+  expect(host.textContent).toContain('标的池（20 个，已选 0）')
   const method = host.querySelector('select[aria-label="优化方法"]') as HTMLSelectElement
   const windowSelect = host.querySelector('select[aria-label="优化窗口"]') as HTMLSelectElement
   expect(method).not.toBeNull()

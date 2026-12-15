@@ -15,7 +15,7 @@ function signed(value: number | null | undefined, digits = 2): string {
 
 function monthLabel(value?: { year: number; month: number; return_pct: number }): string {
   if (!value) return '—'
-  return `${value.year}年${value.month}月 · ${signed(value.return_pct)}`
+  return `${value.year}年${value.month}月，${signed(value.return_pct)}`
 }
 
 function cellStyle(value: number, maxAbs: number): { backgroundColor: string } {
@@ -70,7 +70,7 @@ export function MonthlyReturnHeatmap({ result }: { result?: IndexMonthlyReturns 
                     <td key={MONTHS[index]} className="p-0">
                       {typeof value === 'number' && Number.isFinite(value) ? (
                         <div
-                          title={`${year.year}年${index + 1}月 ${signed(value)}${year.observed_months !== 12 ? ' · 仅已发布月份' : ''}`}
+                          title={`${year.year}年${index + 1}月 ${signed(value)}${year.observed_months !== 12 ? '，仅已发布月份' : ''}`}
                           style={cellStyle(value, maxAbs)}
                           className={`flex h-8 items-center justify-center rounded border border-border/40 font-mono text-[9px] font-medium ${value > 0 ? 'text-bull' : value < 0 ? 'text-bear' : 'text-muted'}`}>
                           {signed(value, 1)}

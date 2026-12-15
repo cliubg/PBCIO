@@ -67,7 +67,7 @@ it('uses neutral wording while preserving market switching and common-date evide
   expect(host.textContent).toContain('标普500')
   expect(host.textContent).toContain('240 个共同日')
   expect(host.textContent).toContain('跨市场数据质量')
-  expect(host.textContent).toContain('共同日 240/242 个观察 · 占本市场样本 99.2%')
+  expect(host.textContent).toContain('共同日 240/242 个观察，占本市场样本 99.2%')
   expect(host.textContent).toContain('各市场交易日历不同')
   expect(host.querySelector('[aria-label="宽基收益与风险象限图"]')).not.toBeNull()
   expect(host.querySelector('a[href*="market=CN"]')).not.toBeNull()

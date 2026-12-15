@@ -49,7 +49,7 @@ export function ValuationHistoryCard({ result, symbol }: {
         <p className="mt-1 text-[10px] leading-4 text-secondary">直接使用来源披露的市盈率，观察当前值在全部已发布样本中的位置；分位和均值区间不是买卖信号。</p>
       </div>
       <span className="rounded-full bg-elevated px-2 py-1 text-[10px] text-secondary">
-        PE 截止 {result.latest_date || '—'} · {result.samples ?? '—'} 个样本
+        PE 截止 {result.latest_date || '—'}，{result.samples ?? '—'} 个样本
       </span>
     </div>
     <Metrics items={[
@@ -62,7 +62,7 @@ export function ValuationHistoryCard({ result, symbol }: {
     <div className="rounded-lg border border-border bg-base/20 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-xs font-medium text-foreground">市盈率历史轨迹</h4>
-        <span className="text-[10px] text-muted">蓝线为 PE · 虚线为历史均值与 ±1σ</span>
+        <span className="text-[10px] text-muted">蓝线为 PE，虚线为历史均值与 ±1σ</span>
       </div>
       <svg viewBox={`0 0 ${width} ${height}`} className="mt-2 w-full" role="img"
         aria-label={`指数估值历史曲线，${points[0].date} 至 ${latest.date}`}>

@@ -51,7 +51,7 @@ export function SentimentValuationQuadrant({ fear, erp }: { fear: FearGreedResul
     <section className="space-y-3 rounded-lg border border-border p-3" aria-label="情绪与估值联合象限">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-xs font-medium text-foreground">情绪 × 估值联合象限</h3>
+          <h3 className="text-xs font-medium text-foreground">情绪与估值联合象限</h3>
           <p className="mt-1 text-[10px] leading-4 text-secondary">横轴为 ERP 历史分位，纵轴为恐贪指数；50% 和 50 分只作为联合观察分界，不是买卖信号。</p>
         </div>
         <span className={`rounded-full border px-2 py-1 text-[10px] ${state.tone}`}>{state.label}</span>
@@ -64,10 +64,10 @@ export function SentimentValuationQuadrant({ fear, erp }: { fear: FearGreedResul
           <rect x={middleX} y={middleY} width={plotRight - middleX} height={plotBottom - middleY} rx="5" className="fill-danger/5" />
           <line x1={plotLeft} x2={plotRight} y1={middleY} y2={middleY} className="stroke-border" strokeDasharray="5 5" />
           <line x1={middleX} x2={middleX} y1={plotTop} y2={plotBottom} className="stroke-border" strokeDasharray="5 5" />
-          <text x={plotLeft + 6} y={plotTop + 16} className="fill-current text-[10px] text-muted">低估 · 乐观</text>
-          <text x={plotRight - 6} y={plotTop + 16} textAnchor="end" className="fill-current text-[10px] text-muted">高估 · 乐观</text>
-          <text x={plotLeft + 6} y={plotBottom - 8} className="fill-current text-[10px] text-muted">低估 · 恐惧</text>
-          <text x={plotRight - 6} y={plotBottom - 8} textAnchor="end" className="fill-current text-[10px] text-muted">高估 · 恐惧</text>
+          <text x={plotLeft + 6} y={plotTop + 16} className="fill-current text-[10px] text-muted">低估、乐观</text>
+          <text x={plotRight - 6} y={plotTop + 16} textAnchor="end" className="fill-current text-[10px] text-muted">高估、乐观</text>
+          <text x={plotLeft + 6} y={plotBottom - 8} className="fill-current text-[10px] text-muted">低估、恐惧</text>
+          <text x={plotRight - 6} y={plotBottom - 8} textAnchor="end" className="fill-current text-[10px] text-muted">高估、恐惧</text>
           <text x={plotLeft} y="285" className="fill-current text-[10px] text-muted">低估 ← 估值历史分位 → 高估</text>
           <text x="12" y={middleY} transform={`rotate(-90 12 ${middleY})`} textAnchor="middle" className="fill-current text-[10px] text-muted">恐惧 ← 恐贪分数 → 贪婪</text>
           <circle cx={pointX} cy={pointY} r="13" className="fill-warning/15" />
@@ -85,7 +85,7 @@ export function SentimentValuationQuadrant({ fear, erp }: { fear: FearGreedResul
           <div className="rounded-md border border-border bg-base/40 p-2">
             <div className="text-[10px] text-muted">恐贪指数</div>
             <div className="mt-1 font-mono text-lg font-semibold text-foreground">{score.toFixed(1)}</div>
-            <div className="text-[10px] text-muted">{fear.label || '—'} · 截至 {fear.as_of || '—'}</div>
+            <div className="text-[10px] text-muted">{fear.label || '—'}，截至 {fear.as_of || '—'}</div>
           </div>
           <div className="rounded-md border border-border bg-base/40 p-2">
             <div className="text-[10px] text-muted">联合状态</div>

@@ -232,7 +232,7 @@ function DrawerPanel({
 }
 
 function receiptStatusLabel(receipt: NonNullable<ReturnType<typeof useAssistantStore>['lastActionReceipt']>): string {
-  if (receipt.decisionKind === 'duplicate') return receipt.status === 'ok' ? '动作完成 · 重复确认未重放' : '重复确认'
+  if (receipt.decisionKind === 'duplicate') return receipt.status === 'ok' ? '动作完成，重复确认未重放' : '重复确认'
   if (receipt.decisionKind === 'expired' || receipt.status === 'expired') return '确认已过期'
   if (receipt.decisionKind === 'conflict' || receipt.status === 'conflict') return '决定冲突'
   if (receipt.decisionKind === 'failed' || receipt.status === 'failed') return '处理失败'
@@ -271,10 +271,10 @@ function ActionReceiptPanel({
         <summary className="cursor-pointer select-none text-muted">技术细节</summary>
         <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 leading-4">
           <div><dt className="inline text-muted">资源 ID: </dt><dd className="inline break-all font-mono">{receipt.resourceId || '—'}</dd></div>
-          <div><dt className="inline text-muted">幂等: </dt><dd className="inline">{receipt.idempotency || '—'}</dd></div>
-          <div><dt className="inline text-muted">预览: </dt><dd className="inline">{receipt.previewRequired ? '需要' : '不需要'}</dd></div>
-          <div className="col-span-2"><dt className="inline text-muted">回读: </dt><dd className="inline break-all font-mono">{receipt.readbackTool || '—'} {readbackArgs}</dd></div>
-          {receipt.receiptTarget?.startsWith('/') && <div className="col-span-2"><dt className="inline text-muted">回执路径: </dt><dd className="inline break-all font-mono">{receipt.receiptTarget}</dd></div>}
+          <div><dt className="inline text-muted">幂等：</dt><dd className="inline">{receipt.idempotency || '—'}</dd></div>
+          <div><dt className="inline text-muted">预览：</dt><dd className="inline">{receipt.previewRequired ? '需要' : '不需要'}</dd></div>
+          <div className="col-span-2"><dt className="inline text-muted">回读：</dt><dd className="inline break-all font-mono">{receipt.readbackTool || '—'} {readbackArgs}</dd></div>
+          {receipt.receiptTarget?.startsWith('/') && <div className="col-span-2"><dt className="inline text-muted">回执路径：</dt><dd className="inline break-all font-mono">{receipt.receiptTarget}</dd></div>}
         </dl>
       </details>
     </section>
@@ -314,12 +314,12 @@ function AssistantPromoBanner() {
           {[0, 1, 2, 3].map(index => (
             <span key={index} aria-hidden={index > 0} className="flex shrink-0 items-center gap-1 pr-8">
               <strong className="font-medium text-amber-600 dark:text-amber-400">Modelflare</strong>
-              <span>· 单笔充值满 US$20 解锁</span>
+              <span>单笔充值满 US$20 解锁</span>
               <strong className="font-medium text-amber-600 dark:text-amber-400">GPT 0.015x</strong>
               <span>，满 US$50 解锁</span>
               <strong className="font-medium text-amber-600 dark:text-amber-400">Claude 0.03x</strong>
-              <span>· 指定 OpenAI 分组每日缓存保障 65% / 75% / 85%</span>
-              <span>· 前往注册</span>
+              <span>指定 OpenAI 分组每日缓存保障 65% / 75% / 85%</span>
+              <span>前往注册</span>
             </span>
           ))}
         </div>
@@ -435,7 +435,7 @@ function AssistantSettingsMenu({ onDone }: { onDone: () => void }) {
       </div>
       {enabled && (
         <div className="mt-2 rounded-btn bg-warning/10 px-2 py-1.5 text-[10px] leading-relaxed text-warning">
-          已开启: 助手会不经确认直接写入。轮次检查点仍然有效 (防止单轮无限调用)。
+          已开启：助手会不经确认直接写入。轮次检查点仍然有效（防止单轮无限调用）。
         </div>
       )}
       <div className="mt-3 flex items-start justify-between gap-2 border-t border-border/50 pt-3">
@@ -702,7 +702,7 @@ function EmptyState({ status, suggests }: { status: AssistantStatus | null; sugg
           <Bot className="h-4.5 w-4.5" />
         </div>
         <p className="mt-2 text-sm font-medium text-foreground">有什么可以帮你？</p>
-        <p className="mt-1 text-xs text-muted">基于本地真实数据回答 · 每次取数都可展开核对</p>
+        <p className="mt-1 text-xs text-muted">基于本地真实数据回答，每次取数都可展开核对</p>
       </div>
       )}
 
@@ -824,10 +824,10 @@ function InputArea({ sending, blocked }: { sending: boolean; blocked: boolean })
       </div>
       <div className="mt-2 flex items-center justify-between gap-2 px-1">
         <p className="text-[10px] leading-relaxed text-muted">
-          回答基于本地数据, 不构成投资建议
+          回答基于本地数据，不构成投资建议
         </p>
         <span className="shrink-0 text-[10px] text-muted/70">
-          Enter 发送 · ⌘K 呼出 · 左缘拖拽调宽
+          Enter 发送，⌘K 呼出，左缘拖拽调宽
         </span>
       </div>
     </div>

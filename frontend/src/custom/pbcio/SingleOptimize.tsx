@@ -41,7 +41,7 @@ function formatMetric(id: string, value: number | string | null | undefined): st
 
 function bestParamsChips(params: Record<string, string | number | boolean | null> | null | undefined): string {
   if (!params) return ''
-  return Object.entries(params).map(([key, value]) => key + '=' + String(value)).join(' · ')
+  return Object.entries(params).map(([key, value]) => key + '=' + String(value)).join('、')
 }
 
 function levelCls(level: string): string {
@@ -82,7 +82,7 @@ function EquityCurve({ points }: { points: { date: string; value: number }[] }) 
       <polyline points={line} fill="none" stroke="#3B82F6" strokeWidth="2" />
       <circle cx={x(points.length - 1)} cy={y(last)} r="4" fill="#3B82F6" />
       <text x={x(points.length - 1) + 8} y={y(last) - 6} fontSize="11" fill="#3B82F6">
-        {'期末 ' + last.toFixed(1) + ' · 总收益 ' + (totalReturn >= 0 ? '+' : '') + totalReturn.toFixed(1) + '%'}
+        {'期末 ' + last.toFixed(1) + '，总收益 ' + (totalReturn >= 0 ? '+' : '') + totalReturn.toFixed(1) + '%'}
       </text>
       <text x={padLeft} y={height - padBottom + 16} fontSize="11" fill="currentColor" fillOpacity="0.6">{points[0].date}</text>
       <text x={width - padRight} y={height - padBottom + 16} textAnchor="end" fontSize="11" fill="currentColor" fillOpacity="0.6">
@@ -273,7 +273,7 @@ export function SingleOptimize() {
           <h2 className="font-medium">参数空间配置</h2>
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-secondary">
             <span className="rounded border border-border px-1.5 py-0.5">
-              单标的（禁逗号）· 参数组合同步运行最多 500 组
+              单标的（禁逗号），参数组合同步运行最多 500 组
             </span>
             <span className="rounded border border-border px-1.5 py-0.5">{running ? '运行中' : '等待运行'}</span>
           </div>
@@ -417,7 +417,7 @@ export function SingleOptimize() {
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             <section className="space-y-3 rounded-lg border border-border p-4" aria-label="结果排名">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-medium">结果排名 · top {rows.length} / {result.n_combinations ?? '—'} 组合</h2>
+                <h2 className="font-medium">结果排名：top {rows.length} / {result.n_combinations ?? '—'} 组合</h2>
                 <div className="flex flex-wrap gap-1.5 text-xs text-secondary">
                   {chipsBest && <span className="rounded border border-border px-1.5 py-0.5">最优参数 {chipsBest}</span>}
                   <span className="rounded border border-border px-1.5 py-0.5">
@@ -464,7 +464,7 @@ export function SingleOptimize() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="font-medium">过拟合警示</h2>
                   <span className="rounded border border-border px-1.5 py-0.5 text-xs text-secondary">
-                    {warnings.length} 项触发 · 共 {OVERFIT_CODE_TOTAL} 类
+                    {warnings.length} 项触发，共 {OVERFIT_CODE_TOTAL} 类
                   </span>
                 </div>
                 <ul className="space-y-2">
@@ -491,7 +491,7 @@ export function SingleOptimize() {
                 </div>
               </div>
               <p className="text-xs text-secondary">
-                数据来源：策略引擎日线 · 窗口 {start} → {end} · 初始净值 100
+                数据来源：策略引擎日线，窗口 {start} → {end}，初始净值 100
               </p>
               <EquityCurve points={curve} />
             </section>

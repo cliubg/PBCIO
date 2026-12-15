@@ -44,7 +44,7 @@ function CombinationDetail({ benchmark, bondMarket, cell }: {
   if (!cell?.available) {
     return (
       <div className="rounded-lg border border-warning/30 bg-warning/5 p-3">
-        <div className="text-[10px] text-muted">{benchmark.name} × {BOND_LABELS[bondMarket]}</div>
+        <div className="text-[10px] text-muted">{benchmark.name} 与 {BOND_LABELS[bondMarket]}</div>
         <div className="mt-2 text-sm text-secondary">暂不可算</div>
         <p className="mt-1 text-xs leading-5 text-secondary">{cell?.reason || '估值或债券数据不足'}</p>
         <Link to={sourceLink(benchmark, cell || { available: false })}
@@ -58,7 +58,7 @@ function CombinationDetail({ benchmark, bondMarket, cell }: {
     <div className={`rounded-lg border p-3 ${warm ? 'border-accent/30 bg-accent/5' : 'border-border bg-base/40'}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <div className="text-[10px] text-muted">{benchmark.name} × {BOND_LABELS[bondMarket]}</div>
+          <div className="text-[10px] text-muted">{benchmark.name} 与 {BOND_LABELS[bondMarket]}</div>
           <div className="mt-1 font-mono text-3xl font-semibold text-foreground">{fmt(cell.latest)}%</div>
         </div>
         <span className="rounded-full bg-elevated px-2 py-1 text-[10px] text-secondary">ERP 截止 {cell.latest_date || '—'}</span>
@@ -95,7 +95,7 @@ function ComparisonLadder({ benchmarks, bondMarket }: { benchmarks: Benchmark[];
     <div className="rounded-lg border border-border p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-xs font-medium text-foreground">宽基 ERP 横向比较</h4>
-        <span className="text-[10px] text-muted">{BOND_LABELS[bondMarket]} · 条形颜色表示历史分位</span>
+        <span className="text-[10px] text-muted">{BOND_LABELS[bondMarket]}，条形颜色表示历史分位</span>
       </div>
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img"
         aria-label={`${BOND_LABELS[bondMarket]}宽基股债收益差横向比较`}>
@@ -145,10 +145,10 @@ export function RiskMatrix({ matrix, loading, error }: {
             <label className="text-xs text-secondary">宽基指数
               <select aria-label="ERP宽基指数" className={inputClass} value={selected?.symbol || ''} onChange={event => setSymbol(event.target.value)}>
                 <optgroup label="A股宽基">
-                  {benchmarks.filter(item => item.market === 'CN').map(item => <option key={item.symbol} value={item.symbol}>{item.name} · {item.symbol}</option>)}
+                  {benchmarks.filter(item => item.market === 'CN').map(item => <option key={item.symbol} value={item.symbol}>{item.name}，{item.symbol}</option>)}
                 </optgroup>
                 <optgroup label="美股宽基">
-                  {benchmarks.filter(item => item.market === 'US').map(item => <option key={item.symbol} value={item.symbol}>{item.name} · {item.symbol}</option>)}
+                  {benchmarks.filter(item => item.market === 'US').map(item => <option key={item.symbol} value={item.symbol}>{item.name}，{item.symbol}</option>)}
                 </optgroup>
               </select>
             </label>
@@ -165,7 +165,7 @@ export function RiskMatrix({ matrix, loading, error }: {
             <div className="flex flex-wrap items-center gap-2 text-[10px] text-secondary">
               <span>当前债券基准下缺估值：</span>
               {missing.map(item => <Link key={item.symbol} className="rounded-full border border-warning/30 bg-warning/5 px-2 py-1 text-warning hover:underline"
-                to={sourceLink(item, item.combinations[bondMarket])}>{item.name} · 去补数 ↗</Link>)}
+                to={sourceLink(item, item.combinations[bondMarket])}>{item.name} 去补数 ↗</Link>)}
             </div>
           )}
           <p className="text-[10px] leading-4 text-muted">{matrix.note}</p>

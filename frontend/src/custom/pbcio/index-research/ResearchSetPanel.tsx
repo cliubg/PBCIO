@@ -98,7 +98,7 @@ export function ResearchSetPanel({ draft, set, snapshot, windowNote, title, onTi
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-foreground">{set.title}</span>
             <span className="text-xs text-secondary">
-              {SET_STATUS[set.status]} · 第 {set.revision} 版 · {set.objects.length} 个对象
+              {SET_STATUS[set.status]}，第 {set.revision} 版，{set.objects.length} 个对象
             </span>
           </div>
           <ul className="mt-2 flex flex-wrap gap-2 text-xs">

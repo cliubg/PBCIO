@@ -156,7 +156,7 @@ export function IndexCoverageMatrix({
               label: '发布新鲜度',
               value: `${currentCells}/${freshness.length}`,
               note: staleCells || laggingCells || unknownCells
-                ? `滞后 ${laggingCells} · 陈旧 ${staleCells} · 待确认 ${unknownCells}`
+                ? `滞后 ${laggingCells}、陈旧 ${staleCells}、待确认 ${unknownCells}`
                 : `相对 ${coverage.as_of || '基准日'} 最新`,
             },
           ]} />
@@ -213,7 +213,7 @@ export function IndexCoverageMatrix({
                             aria-label={`${marketLabel}${itemCategory}估值：打开${source.display_name}`}
                             title={source.enabled ? `打开 ${source.display_name} 补齐估值` : `${source.display_name} 尚未启用`}
                             className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent">
-                            {source.enabled ? '补齐估值' : '配置并启用'} · {source.display_name} ↗
+                            {source.enabled ? '补齐估值' : '配置并启用'}，{source.display_name} ↗
                           </Link>
                         )) : <span className="text-warning">暂无已注册估值源</span>}
                       </div>

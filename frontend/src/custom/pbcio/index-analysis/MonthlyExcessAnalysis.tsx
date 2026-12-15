@@ -9,7 +9,7 @@ function signed(value: number | null | undefined, digits = 2): string {
 }
 
 function monthPoint(point?: { year: number; month: number; excess_return_pct: number }): string {
-  return point ? `${point.year}年${point.month}月 · ${signed(point.excess_return_pct)}` : '—'
+  return point ? `${point.year}年${point.month}月，${signed(point.excess_return_pct)}` : '—'
 }
 
 function CompactMetric({ label, value, hint, tone }: { label: string; value: string; hint: string; tone?: string }) {
@@ -83,7 +83,7 @@ function ExcessChart({ rows, symbol, benchmark }: { rows: MonthlyRow[]; symbol: 
               className={`fill-current text-[8px] ${row.excess_return_pct >= 0 ? 'text-bull' : 'text-bear'}`}>
               {signed(row.excess_return_pct, 1)}
             </text>
-            <title>{label} · {symbol} {signed(row.asset_return_pct)} · {benchmark} {signed(row.benchmark_return_pct)} · 超额 {signed(row.excess_return_pct)}</title>
+            <title>{label}、{symbol} {signed(row.asset_return_pct)}、{benchmark} {signed(row.benchmark_return_pct)}、超额 {signed(row.excess_return_pct)}</title>
           </g>
         })}
         <text x={left} y={excessTop - 12} className="fill-current text-[9px] text-muted">月度超额（当前指数 − 基准）</text>

@@ -86,7 +86,7 @@ export function RollingLinkageChart({ data }: { data?: RollingLinkage }) {
           <p className="mt-1 text-[10px] leading-4 text-secondary">静态 Beta 和相关系数可能掩盖联动切换；这里用相同共同交易日逐窗回看，观察敏感度与同步性是否变化。</p>
         </div>
         <span className="rounded-full bg-elevated px-2 py-1 text-[10px] text-secondary">
-          截至 {data.latest_date || '—'} · {data.rolling_windows ?? '—'} 个滚动窗口
+          截至 {data.latest_date || '—'}，{data.rolling_windows ?? '—'} 个滚动窗口
         </span>
       </div>
       <Metrics items={[

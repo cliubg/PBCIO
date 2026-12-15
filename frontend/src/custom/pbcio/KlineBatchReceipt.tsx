@@ -18,8 +18,8 @@ export function KlineBatchReceipt({ metadata, showDetails = false }: { metadata:
     receipt.latest_trade_dates?.HK && '港股至 ' + receipt.latest_trade_dates.HK,
   ].filter(Boolean)
   return <div className="space-y-2 text-xs text-secondary" aria-label="日线同步回执">
-    <p>来源返回 {receipt.returned_symbols} / {receipt.requested_symbols} 个标的 · 查询 {receipt.upstream_requests} 批</p>
-    {dates.length > 0 && <p>{dates.join(' · ')}</p>}
+    <p>来源返回 {receipt.returned_symbols} / {receipt.requested_symbols} 个标的，查询 {receipt.upstream_requests} 批</p>
+    {dates.length > 0 && <p>{dates.join('、')}</p>}
     {showDetails && missing.length > 0 && <Records
       rows={missing.map(row => ({ ...row, message: row.message || '该来源暂未提供日线' }))}
       columns={[['symbol', '未返回的标的'], ['message', '原因']]}

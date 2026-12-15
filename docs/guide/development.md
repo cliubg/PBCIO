@@ -13,10 +13,10 @@ PBCIO 当前产品范围是 macOS Apple Silicon 本地单机版。Windows、Linu
 
 | 要改什么 | 从哪里读 |
 | :--- | :--- |
-| 上游分层、缓存、数据和任务规范 | [TSP 官方架构](https://tsp.shy313.com/architecture) · [仓库贡献指南](https://github.com/cliubg/pbcio-panel/blob/main/CONTRIBUTING.md) |
+| 上游分层、缓存、数据和任务规范 | [TSP 官方架构](https://tsp.shy313.com/architecture)、[仓库贡献指南](https://github.com/cliubg/pbcio-panel/blob/main/CONTRIBUTING.md) |
 | 前端插槽与后端登记 | [二次开发指南](https://github.com/cliubg/pbcio-panel/blob/main/docs/secondary-development.md) |
 | 来源卡片和详情 | [数据源设置扩展契约](https://github.com/cliubg/pbcio-panel/blob/main/docs/data-source-settings-contributions.md) |
-| 来源适配与数据口径 | [数据源插件](https://github.com/cliubg/pbcio-panel/blob/main/docs/plugin-development.md) · [研究适配器](https://github.com/cliubg/pbcio-panel/blob/main/backend/app/data_providers/pbcio/README.md) |
+| 来源适配与数据口径 | [数据源插件](https://github.com/cliubg/pbcio-panel/blob/main/docs/plugin-development.md)、[研究适配器](https://github.com/cliubg/pbcio-panel/blob/main/backend/app/data_providers/pbcio/README.md) |
 | 标准数据与兼容迁移 | [PBCIO 数据架构](https://github.com/cliubg/pbcio-panel/blob/main/docs/pbcio-data-architecture.md) |
 | 本机策略和模型接口 | [本机策略契约](https://github.com/cliubg/pbcio-panel/blob/main/backend/app/custom/pbcio_quant/README.md) |
 
