@@ -360,3 +360,15 @@ html.dark .pb-fx button[aria-pressed="true"] { box-shadow: 0 5px 14px -8px hsl(v
 /* 折叠标题悬停变金 */
 .pb-fx summary { transition: color .2s ease; }
 .pb-fx summary:hover { color: hsl(var(--gold)); }
+
+/* ---------- 15. 空态与选区 ---------- */
+.pb-fx .pb-empty {
+  display: flex;
+  justify-content: center;
+  padding: 2rem 1rem;
+  border: 1px dashed hsl(var(--gold) / .38);
+  border-radius: 10px;
+  background: linear-gradient(180deg, hsl(var(--gold) / .05), transparent);
+  text-align: center;
+}
+.pb-fx ::selection { background: hsl(var(--gold) / .3); }
