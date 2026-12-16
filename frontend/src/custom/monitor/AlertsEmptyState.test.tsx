@@ -48,12 +48,15 @@ function stubFetch(rules: unknown[]) {
   }))
 }
 
-/** 在 act 内轮询冲刷查询状态更新, 直到目标文本出现 (固定轮数会被查询结算时序抖动打穿) */
-async function waitForText(sub: string, max = 60) {
-  for (let i = 0; i < max && !host.textContent?.includes(sub); i++) {
-    await act(async () => { await Promise.resolve() })
-  }
-  expect(host.textContent).toContain(sub) // 未等到则带实际内容失败
+/**
+ * 等目标文本出现 — vi.waitFor 按真实时钟轮询 (默认断言重试, 超时带最后一次断言错误)。
+ * 不能用固定轮数的 act 微冲刷: React Query 结算通知走 setTimeout(0), 再经 React
+ * 渲染落 DOM, 慢环境 (CI 满载) 下轮数会先于通知送达耗尽 — 2026-12-14 main 与
+ * 2026-12-16 PR114 两次 CI 复现都烧满 60 轮仍停在骨架屏 (14-17ms 内跑完全部轮次)。
+ * 断言语义不变: 必须出现的目标子串, 失败时仍带实际文本。
+ */
+async function waitForText(sub: string) {
+  await vi.waitFor(() => expect(host.textContent).toContain(sub), { timeout: 4000, interval: 25 })
 }
 
 async function renderMonitor() {
@@ -82,6 +85,8 @@ function rules(count: number) {
 
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  // jsdom 未实现 window.scrollTo (CI 日志相邻报错来源), 打桩消噪 (StockPreview 同款先例)
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   vi.stubGlobal('EventSource', NoopEventSource)
   vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} })
@@ -124,9 +129,13 @@ it('切筛选: 空态口径跟随当前筛选 (价格/涨跌)', async () => {
   stubFetch(rules(2))
   await renderMonitor()
   await waitForText('已配置 2 条监控规则,近 7 天还没有命中记录。')
-  const tab = Array.from(host.querySelectorAll('button')).find(b => b.textContent === '价格/涨跌')
-  expect(tab).toBeTruthy()
-  await act(async () => { tab!.click() })
+  // 点击前等筛选按钮挂上 — vi.waitFor 只在回调抛错时重试, 找不到必须 throw 才会继续等
+  const tab = await vi.waitFor(() => {
+    const btn = Array.from(host.querySelectorAll('button')).find(b => b.textContent === '价格/涨跌')
+    if (!btn) throw new Error('filter tab 未挂载')
+    return btn
+  }, { timeout: 4000, interval: 25 })
+  await act(async () => { tab.click() })
   await waitForText('已配置 2 条监控规则,近 7 天「价格/涨跌」筛选下还没有命中记录。')
   expect(host.textContent).not.toContain(BANNED)
 })
