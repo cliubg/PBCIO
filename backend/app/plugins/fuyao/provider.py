@@ -53,6 +53,7 @@ from app.plugins.fuyao.client import (
     FuyaoError,
     FuyaoUnknownSymbolError,
 )
+from app.plugins.fuyao.quota import FuyaoQuotaStoppedError, get_gate, is_quota_wall
 
 logger = logging.getLogger(__name__)
 
@@ -1045,6 +1046,7 @@ class FuyaoProvider:
         table: str,
         symbols: list[str],
         latest_only: bool = True,
+        budget_class: str = "p1",
     ) -> pl.DataFrame:
         """拉取财务数据, 映射为 canonical 列(symbol/period_end/announce_date/指标)。
 
@@ -1053,6 +1055,9 @@ class FuyaoProvider:
           eps_basic 顺带取自利润表); 历史各期建议切回 TickFlow 同步补齐 —
           报告期合并写入会让两源数据共存, 互不覆盖;
         - shares: 扶摇无股本接口, 恒返回空(已有存量靠合并写入保留)。
+
+        budget_class: 配额闸门调用分级 (p1=用户显式触发 / p2=自动后台挖掘),
+        逐标的请求前过闸; 撞 4001 或超预算抛 FuyaoQuotaStoppedError, 断点已落盘供次日续跑。
         """
         if table == "shares":
             logger.info("扶摇无股本接口, shares 表跳过 (已有数据保留)")
@@ -1063,9 +1068,9 @@ class FuyaoProvider:
                 "balance_sheet": self._BALANCE_FIELD_MAP,
                 "cash_flow": self._CASHFLOW_FIELD_MAP,
             }[table]
-            return self._financial_statements(table, field_map, symbols, latest_only)
+            return self._financial_statements(table, field_map, symbols, latest_only, budget_class)
         if table == "metrics":
-            return self._financial_metrics(symbols)
+            return self._financial_metrics(symbols, budget_class)
         return pl.DataFrame()
 
     def _financial_statements(
@@ -1074,17 +1079,39 @@ class FuyaoProvider:
         field_map: dict[str, str],
         symbols: list[str],
         latest_only: bool,
+        budget_class: str = "p1",
     ) -> pl.DataFrame:
         client = self._get_client()
+        gate = get_gate()
+        scope = f"financial:{stmt}"
         limit = 1 if latest_only else _FINANCIAL_HISTORY_PERIODS
+        start = min(gate.resume_from(scope), len(symbols))
         rows_out: list[dict] = []
-        for i, sym in enumerate(symbols):
+        for i in range(start, len(symbols)):
+            sym = symbols[i]
             if i:
                 time.sleep(_HIST_INTERVAL_S)
+            grant = gate.acquire(budget_class, scope)
+            if not grant.ok:
+                gate.checkpoint(scope, i)
+                logger.warning(
+                    "扶摇财务 %s 被配额闸门叫停: %s (已处理 %d/%d, 断点已记, 次日续跑)",
+                    stmt, grant.reason or grant.detail, i, len(symbols),
+                )
+                raise FuyaoQuotaStoppedError(grant.reason, grant.detail)
             try:
                 rows = client.financial_statements(stmt, sym, limit=limit)
             except FuyaoError as e:
+                if is_quota_wall(e):
+                    gate.note_wall_hit(e.code, e.api_message)
+                    gate.checkpoint(scope, i)
+                    logger.warning(
+                        "扶摇财务 %s 撞配额墙 code=%s (%s): 当日停发, 已处理 %d/%d, 断点已记, 次日续跑",
+                        stmt, e.code, e.api_message, i, len(symbols),
+                    )
+                    raise FuyaoQuotaStoppedError("wall_hit", str(e)) from None
                 logger.warning("扶摇财务 %s %s 失败: %s", stmt, sym, e)
+                gate.checkpoint(scope, i + 1)
                 continue
             for r in rows:
                 row: dict = {
@@ -1099,29 +1126,60 @@ class FuyaoProvider:
                     if src not in field_map and src not in row and isinstance(value, (int, float)):
                         row[src] = value
                 rows_out.append(row)
+            gate.checkpoint(scope, i + 1)
+        gate.complete(scope)
         # 稀疏列(如仅银行有值的 financial_expense)前 100 行可能全空, 默认采样会
         # 推断成 Null 列, 后续数值 append 失败 → 全量扫描推断
         return pl.DataFrame(rows_out, infer_schema_length=None) if rows_out else pl.DataFrame()
 
-    def _financial_metrics(self, symbols: list[str]) -> pl.DataFrame:
+    def _financial_metrics(self, symbols: list[str], budget_class: str = "p1") -> pl.DataFrame:
         client = self._get_client()
+        gate = get_gate()
+        scope_probe = "financial:metrics:probe"
+        scope_ind = "financial:metrics:indicators"
         # 指标接口按 report(yyyy-N) 单期查询 → 先用利润表 limit=1 反查每股最新披露期
         latest: dict[str, dict] = {}
-        for i, sym in enumerate(symbols):
+        start = min(gate.resume_from(scope_probe), len(symbols))
+        for i in range(start, len(symbols)):
+            sym = symbols[i]
             if i:
                 time.sleep(_HIST_INTERVAL_S)
+            grant = gate.acquire(budget_class, scope_probe)
+            if not grant.ok:
+                gate.checkpoint(scope_probe, i)
+                logger.warning(
+                    "扶摇指标 income 探针被配额闸门叫停: %s (已处理 %d/%d, 断点已记, 次日续跑)",
+                    grant.reason or grant.detail, i, len(symbols),
+                )
+                raise FuyaoQuotaStoppedError(grant.reason, grant.detail)
             try:
                 rows = client.financial_statements("income", sym, limit=1)
             except FuyaoError as e:
+                if is_quota_wall(e):
+                    gate.note_wall_hit(e.code, e.api_message)
+                    gate.checkpoint(scope_probe, i)
+                    logger.warning(
+                        "扶摇指标 income 探针撞配额墙 code=%s (%s): 当日停发, 已处理 %d/%d, 断点已记, 次日续跑",
+                        e.code, e.api_message, i, len(symbols),
+                    )
+                    raise FuyaoQuotaStoppedError("wall_hit", str(e)) from None
                 logger.warning("扶摇财务 income %s 失败: %s", sym, e)
+                gate.checkpoint(scope_probe, i + 1)
                 continue
             if rows:
                 latest[sym] = rows[0]
+            gate.checkpoint(scope_probe, i + 1)
+        gate.complete(scope_probe)
         if not latest:
             return pl.DataFrame()
         bps_by_sym = self._derive_bps(sorted(latest))
         rows_out: list[dict] = []
-        for sym, r in latest.items():
+        items = list(latest.items())
+        start_ind = min(gate.resume_from(scope_ind), len(items))
+        for i in range(start_ind, len(items)):
+            sym, r = items[i]
+            if i:
+                time.sleep(_HIST_INTERVAL_S)
             quarter = _report_quarter(r.get("fiscal_period"))
             report = f"{r.get('fiscal_year')}-{quarter}" if quarter else None
             row: dict = {
@@ -1132,9 +1190,25 @@ class FuyaoProvider:
                 "bps": bps_by_sym.get(sym),
             }
             if report:
+                grant = gate.acquire(budget_class, scope_ind)
+                if not grant.ok:
+                    gate.checkpoint(scope_ind, i)
+                    logger.warning(
+                        "扶摇指标接口被配额闸门叫停: %s (已处理 %d/%d, 断点已记, 次日续跑)",
+                        grant.reason or grant.detail, i, len(items),
+                    )
+                    raise FuyaoQuotaStoppedError(grant.reason, grant.detail)
                 try:
                     abilities = client.financial_indicators(sym, report)
                 except FuyaoError as e:
+                    if is_quota_wall(e):
+                        gate.note_wall_hit(e.code, e.api_message)
+                        gate.checkpoint(scope_ind, i)
+                        logger.warning(
+                            "扶摇指标接口撞配额墙 code=%s (%s): 当日停发, 已处理 %d/%d, 断点已记, 次日续跑",
+                            e.code, e.api_message, i, len(items),
+                        )
+                        raise FuyaoQuotaStoppedError("wall_hit", str(e)) from None
                     logger.warning("扶摇指标 %s %s 失败: %s", sym, report, e)
                     abilities = []
                 for ability in abilities:
@@ -1146,6 +1220,8 @@ class FuyaoProvider:
                         if value is not None:
                             row[self._METRICS_FIELD_MAP.get(index_id, index_id)] = value
             rows_out.append(row)
+            gate.checkpoint(scope_ind, i + 1)
+        gate.complete(scope_ind)
         # 稀疏列(仅个别行业有值的指标)前 100 行可能不存在或全空, 默认采样会
         # 静默丢列 / 推断成 Null 后 append 失败 → 全量扫描推断 (与 _financial_
         # statements 同修, #458)
