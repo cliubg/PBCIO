@@ -330,7 +330,15 @@ function Hero({ data }: { data: MarketOverviewData }) {
   const high = data.topVols.map(item => `${item.name} ${item.volPct?.toFixed(1)}%`).join('、')
   const low = data.bottomVols.map(item => `${item.name} ${item.volPct?.toFixed(1)}%`).join('、')
   return (
-    <section aria-label="全市场核心结论" className="pb-hero rounded-card border border-border bg-surface p-4">
+    <section
+      aria-label="全市场核心结论"
+      className="pb-hero rounded-card border border-border bg-surface p-4"
+      onPointerMove={event => {
+        const rect = event.currentTarget.getBoundingClientRect()
+        event.currentTarget.style.setProperty('--mx', `${event.clientX - rect.left}px`)
+        event.currentTarget.style.setProperty('--my', `${event.clientY - rect.top}px`)
+      }}
+    >
       <div className="flex flex-wrap items-center gap-x-7 gap-y-4">
         <div className="min-w-[200px] shrink-0 border-r border-border pr-6 text-center">
           <div className={`text-[58px] font-extrabold leading-none tracking-tight tabular-nums ${data.medianReturnPct >= 0 ? 'text-bull' : 'text-bear'}`}>{formatPct(data.medianReturnPct, 1)}</div>
