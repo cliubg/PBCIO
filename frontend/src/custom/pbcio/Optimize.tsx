@@ -42,7 +42,7 @@ function FrontierSpark({ frontier }: { frontier: PortfolioFrontierPoint[] }) {
     .join(' ')
   return (
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-8 w-full" aria-hidden="true">
-      <polyline points={points} fill="none" stroke="#3B82F6" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+      <polyline points={points} fill="none" stroke="hsl(var(--accent))" strokeWidth="2" vectorEffect="non-scaling-stroke" />
     </svg>
   )
 }
@@ -111,7 +111,7 @@ function FrontierChart({ frontier, randomPortfolios, assetStats }: {
       ))}
       {/* 随机组合云（Dirichlet 分布背景，仅分布示意） */}
       {cloud.map((point, index) => (
-        <circle key={'cloud' + index} data-layer="cloud" cx={x(point.volatility)} cy={y(point.return)} r="2" fill="#93C5FD" opacity="0.6" />
+        <circle key={'cloud' + index} data-layer="cloud" cx={x(point.volatility)} cy={y(point.return)} r="2" fill="hsl(var(--gold))" opacity="0.35" />
       ))}
       {/* 单资产点（黑方块 + code title） */}
       {assetDots.map(item => (
@@ -122,16 +122,16 @@ function FrontierChart({ frontier, randomPortfolios, assetStats }: {
           y={y(item.stat.annual_return as number) - 3}
           width="6"
           height="6"
-          fill="#111827"
+          fill="hsl(var(--fg-primary))"
         >
           <title>{item.code + '，波动 ' + pct(item.stat.volatility as number) + '，收益 ' + pct(item.stat.annual_return as number)}</title>
         </rect>
       ))}
-      <polyline points={line} fill="none" stroke="#3B82F6" strokeWidth="2" />
-      <circle cx={x(best.volatility)} cy={y(best.return)} r="4" fill="#3B82F6" />
-      <text x={x(best.volatility) + 8} y={y(best.return) - 6} fontSize="11" fill="#3B82F6" stroke="#fff" strokeWidth="3" paintOrder="stroke" strokeLinejoin="round">{'最优夏普 ' + fixed(best.sharpe)}</text>
-      <circle cx={x(leanest.volatility)} cy={y(leanest.return)} r="4" fill="#94A3B8" />
-      <text x={x(leanest.volatility) + 8} y={y(leanest.return) + 16} fontSize="11" fill="currentColor" fillOpacity="0.7" stroke="#fff" strokeWidth="3" paintOrder="stroke" strokeLinejoin="round">{'最小波动 ' + pct(leanest.volatility)}</text>
+      <polyline points={line} fill="none" stroke="hsl(var(--accent))" strokeWidth="2" />
+      <circle cx={x(best.volatility)} cy={y(best.return)} r="4" fill="hsl(var(--accent))" />
+      <text x={x(best.volatility) + 8} y={y(best.return) - 6} fontSize="11" fill="hsl(var(--accent))" stroke="hsl(var(--surface))" strokeWidth="3" paintOrder="stroke" strokeLinejoin="round">{'最优夏普 ' + fixed(best.sharpe)}</text>
+      <circle cx={x(leanest.volatility)} cy={y(leanest.return)} r="4" fill="hsl(var(--fg-muted))" />
+      <text x={x(leanest.volatility) + 8} y={y(leanest.return) + 16} fontSize="11" fill="currentColor" fillOpacity="0.7" stroke="hsl(var(--surface))" strokeWidth="3" paintOrder="stroke" strokeLinejoin="round">{'最小波动 ' + pct(leanest.volatility)}</text>
     </svg>
   )
 }
