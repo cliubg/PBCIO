@@ -26,11 +26,11 @@ import { PROJECT_LICENSE_NAME, PROJECT_LICENSE_TEXT, PROJECT_REPO_URL } from '@/
 import { usePageContext } from '@/lib/researchContext'
 
 // ===== 引导页:三步旅程 =====
-// 0. 使用须知 → 1. 选研究任务 → 2. 第一个可核对结果(内置样本) → 完成动作接既有 complete 流程
+// 0. 使用须知 → 1. 选研究任务 → 2. 样本结果(内置样本) → 完成动作接既有 complete 流程
 // 视觉壳沿用现状(左标题+三图标、右圆角卡、紫色按钮、进度条),只换内容;
 // 免责与许可文本全部保留在第 1 步卡内(许可全文在折叠区)。
 
-const STEPS = ['使用须知', '选研究任务', '第一个可核对结果'] as const
+const STEPS = ['使用须知', '选研究任务', '样本结果'] as const
 
 const BRAND = '#8B5CF6'
 
@@ -357,7 +357,7 @@ function DisclaimerStep({ onNext, isPBCIO }: { onNext: () => void; isPBCIO: bool
 }
 
 // ===== Step 1: 选研究任务 =====
-// 六任务卡(视觉标准 §4.3):每卡=标题 + 30–60 秒 + 一句要解决的问题 +「使用样本开始」。
+// 六任务卡(视觉标准 §4.3):每卡=标题 + 30–60 秒 + 一句要解决的问题 +「用样本开始」。
 
 function TaskSelectStep({ isPBCIO, selected, onSelect, onNext, onBack }: {
   isPBCIO: boolean
@@ -374,7 +374,7 @@ function TaskSelectStep({ isPBCIO, selected, onSelect, onNext, onBack }: {
         <section aria-labelledby="onboarding-tasks-title" className="rounded-2xl border border-violet-200 bg-violet-50/70 p-5 dark:border-violet-400/20 dark:bg-violet-950/30 sm:p-7">
           <h2 id="onboarding-tasks-title" className="text-lg font-semibold text-violet-950 dark:text-violet-100">先做哪项研究？</h2>
           <p className="mt-2 text-sm leading-6 text-violet-950/75 dark:text-violet-100/80">
-            每张卡用内置样本直接出结果，30–60 秒可核对；不需要密钥、不需要联网。
+            每张卡用内置样本直接出结果，30–60 秒就能看到；不需要密钥、不需要联网。
           </p>
           <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
             {TASKS.map(taskItem => {
@@ -399,7 +399,7 @@ function TaskSelectStep({ isPBCIO, selected, onSelect, onNext, onBack }: {
                     onClick={() => { onSelect(taskItem.id); onNext() }}
                     className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-violet-700 underline decoration-violet-300 underline-offset-2 hover:text-violet-900 dark:text-violet-300 dark:hover:text-violet-200"
                   >
-                    使用样本开始
+                    用样本开始
                     <ArrowRight aria-hidden="true" className="h-3 w-3" />
                   </button>
                 </div>
@@ -412,14 +412,14 @@ function TaskSelectStep({ isPBCIO, selected, onSelect, onNext, onBack }: {
       <BottomBar>
         <div className="flex flex-wrap items-center justify-end gap-3">
           <BackButton onClick={onBack} />
-          <NextButton label="继续：看第一个可核对结果" onClick={onNext} />
+          <NextButton label="下一步" onClick={onNext} />
         </div>
       </BottomBar>
     </div>
   )
 }
 
-// ===== Step 2: 第一个可核对结果 =====
+// ===== Step 2: 样本结果 =====
 // 内置样本直达:四瓷贴(区间/截止日/样本行数/价格口径) + 走势图 +「内置演示数据」徽标常驻。
 // 私人密钥与来源配置不进首次门槛:「连接我的数据」只在首成功之后出现。
 
@@ -493,7 +493,7 @@ function FirstResultStep({ task, onBack, onEnter, onSample, onConnectData, pendi
         <section aria-labelledby="onboarding-result-title" className="rounded-2xl border border-violet-200 bg-violet-50/70 p-5 dark:border-violet-400/20 dark:bg-violet-950/30 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="onboarding-result-title" className="text-lg font-semibold text-violet-950 dark:text-violet-100">
-              第一个可核对结果 · {task.label}
+              样本结果 · {task.label}
             </h2>
             <span className="rounded-full bg-violet-600/10 px-2 py-0.5 text-[10px] font-medium text-violet-700 dark:text-violet-300">内置演示数据</span>
           </div>
@@ -555,7 +555,7 @@ function FirstResultStep({ task, onBack, onEnter, onSample, onConnectData, pendi
           {!series && (
             <div className="mt-4 space-y-2">
               <p className="text-xs leading-5 text-violet-950/70 dark:text-violet-100/70">
-                AI 研究随当前页面出题；首次使用不需要密钥或模型，配置模型后可直接发送。
+                AI 研究会结合当前页面提问；第一次使用不需要密钥或模型，配置好模型后就能直接发送。
               </p>
               <ul className="space-y-1.5">
                 {AI_QUESTION_PREVIEWS.map(question => (
@@ -586,7 +586,7 @@ function FirstResultStep({ task, onBack, onEnter, onSample, onConnectData, pendi
             disabled={pending}
             className="inline-flex items-center gap-2 px-4 h-10 rounded-xl border border-accent/40 bg-accent/10 text-sm font-medium text-accent hover:bg-accent/15 disabled:opacity-60 transition-all"
           >
-            先看离线样本研究
+            先看样本研究
           </button>
           <button
             type="button"
