@@ -337,3 +337,26 @@ html.dark .pb-fx {
   pointer-events: none;
 }
 .pb-fx .pb-hero:hover::before { opacity: 1; }
+
+/* ---------- 14. 第三波：选择芯片、档案计数条、折叠标题悬停 ---------- */
+/* 标的池等 aria-pressed 选择芯片：按下有弹性微跳，选中带金影 */
+.pb-fx button[aria-pressed] { transition: transform .2s var(--pb-spring), border-color .2s ease, background-color .2s ease, color .2s ease, box-shadow .2s ease; }
+.pb-fx button[aria-pressed]:not(:disabled):hover { transform: translateY(-1px); }
+.pb-fx button[aria-pressed="true"] { box-shadow: 0 5px 14px -9px hsl(var(--accent) / .8), inset 0 0 0 1px hsl(var(--gold) / .35); }
+html.dark .pb-fx button[aria-pressed="true"] { box-shadow: 0 5px 14px -8px hsl(var(--gold) / .6), inset 0 0 0 1px hsl(var(--gold) / .4); }
+
+/* 公募基金档案计数行：金线小条 + 衬线数字 */
+.pb-fx .pb-count-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 10px;
+  border-left: 3px solid hsl(var(--gold));
+  border-radius: 0 6px 6px 0;
+  background: linear-gradient(90deg, hsl(var(--gold) / .09), transparent 70%);
+}
+.pb-fx .pb-count-line b { font-family: "Songti SC", "STSong", Georgia, serif; font-size: 1.2rem; line-height: 1.2; }
+
+/* 折叠标题悬停变金 */
+.pb-fx summary { transition: color .2s ease; }
+.pb-fx summary:hover { color: hsl(var(--gold)); }
