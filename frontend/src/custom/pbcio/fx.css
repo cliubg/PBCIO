@@ -168,8 +168,13 @@ html.dark .pb-fx .pbcio-metric:hover {
   left: 0;
   width: 38%;
   background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .09), transparent);
-  animation: pb-sheen 1.5s var(--pb-ease) .25s backwards;
+  animation: pb-hero-sheen 11s ease-in-out 1.2s infinite;
   pointer-events: none;
+}
+@keyframes pb-hero-sheen {
+  0% { transform: translateX(-130%) skewX(-18deg); opacity: 1; }
+  14% { transform: translateX(230%) skewX(-18deg); opacity: 1; }
+  15%, 100% { transform: translateX(230%) skewX(-18deg); opacity: 0; }
 }
 .pb-fx .pb-hero :is(.text-foreground) { color: #f7f1e5; }
 .pb-fx .pb-hero :is(.text-secondary) { color: rgba(240, 234, 222, .74); }
