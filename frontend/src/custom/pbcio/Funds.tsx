@@ -527,7 +527,7 @@ export function Funds() {
         <label className="text-sm">投资维度 <select className={inputClass} value={investment} onChange={event => update({ investment: event.target.value, offset: '', symbol: '' })}><option value="">全部</option><option>QDII</option></select></label>
       </div>
       <CatalogLayout selected={symbol} onClear={() => update({ symbol: '', view: '' })} catalog={<section className="min-w-0 space-y-3">
-          <div className="text-xs text-secondary">已登记 {catalog.data?.total ?? 0} 项档案</div>
+          <div className="pb-count-line text-xs text-secondary">已登记 <b className="font-semibold text-foreground">{catalog.data?.total ?? 0}</b> 项档案</div>
           <Notice error={catalog.error} loading={catalog.isLoading} empty={!catalog.isLoading && !catalog.data?.items.length ? '当前筛选没有匹配份额，可调整分类、经理或关键词。' : undefined} />
           {symbol ? <CatalogEntries rows={catalog.data?.items ?? []} symbol={symbol} onSelect={row => update({ symbol: String(row.symbol), report_period: '', share_class: '' })} /> : <div className="pbcio-directory-full"><Records rows={catalog.data?.items ?? []} columns={[['name', '名称'], ['symbol', '份额代码'], ['category', '细分类']]} onSelect={row => update({ symbol: String(row.symbol), report_period: '', share_class: '' })} /></div>}
           <div className="flex gap-2">
