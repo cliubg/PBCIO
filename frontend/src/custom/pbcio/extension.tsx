@@ -1,4 +1,5 @@
-import { lazy } from 'react'
+import { lazy, type ComponentType } from 'react'
+import { FxPage } from './FxPage'
 import { BarChart3, Landmark, Coins, ArrowLeftRight, Layers, Workflow, Activity, Database, History, Cable, FlaskConical, Target, Gauge } from 'lucide-react'
 import type { FrontendExtension } from '@/extensions/types'
 
@@ -17,24 +18,32 @@ const SourceDetail = lazy(() => import('./SourceDetail').then(module => ({ defau
 const NativeResearchSourceDetail = lazy(() => import('./SourceDetail').then(module => ({ default: module.NativeResearchSourceDetail })))
 const Optimize = lazy(() => import('./Optimize').then(module => ({ default: module.Optimize })))
 
+// 私行质感层（2026-12-17）：PBCIO 自建页统一包一层动效/配色作用域。
+// 个股研究页（stocks）与指数研究页（indices，同属 Stocks.tsx 红线）不包裹、不动。
+function withFx(Page: ComponentType) {
+  return function FxRoute() {
+    return <FxPage><Page /></FxPage>
+  }
+}
+
 const extension: FrontendExtension = {
   id: 'pbcio.research',
   apiVersion: 1,
   routes: [
     { id: 'stocks', path: '/research/stocks', component: Stocks },
     { id: 'indices', path: '/research/indices', component: IndexResearch },
-    { id: 'bonds', path: '/research/bonds', component: Assets },
-    { id: 'fx', path: '/research/fx', component: Assets },
-    { id: 'commodities', path: '/research/commodities', component: Assets },
-    { id: 'funds', path: '/research/funds', component: Funds },
-    { id: 'strategies', path: '/research/strategies', component: Strategies },
-    { id: 'optimize', path: '/research/optimize', component: Optimize },
-    { id: 'tracking', path: '/research/tracking', component: Tracking },
-    { id: 'sources', path: '/research/sources', component: Sources },
-    { id: 'coverage', path: '/research/coverage', component: Coverage },
-    { id: 'tasks', path: '/research/tasks', component: Tasks },
-    { id: 'status', path: '/research/status', component: Status },
-    { id: 'samples', path: '/research/samples', component: SampleData },
+    { id: 'bonds', path: '/research/bonds', component: withFx(Assets) },
+    { id: 'fx', path: '/research/fx', component: withFx(Assets) },
+    { id: 'commodities', path: '/research/commodities', component: withFx(Assets) },
+    { id: 'funds', path: '/research/funds', component: withFx(Funds) },
+    { id: 'strategies', path: '/research/strategies', component: withFx(Strategies) },
+    { id: 'optimize', path: '/research/optimize', component: withFx(Optimize) },
+    { id: 'tracking', path: '/research/tracking', component: withFx(Tracking) },
+    { id: 'sources', path: '/research/sources', component: withFx(Sources) },
+    { id: 'coverage', path: '/research/coverage', component: withFx(Coverage) },
+    { id: 'tasks', path: '/research/tasks', component: withFx(Tasks) },
+    { id: 'status', path: '/research/status', component: withFx(Status) },
+    { id: 'samples', path: '/research/samples', component: withFx(SampleData) },
   ],
   navigation: [
     { id: 'stocks', routeId: 'stocks', label: '股票', icon: BarChart3 },

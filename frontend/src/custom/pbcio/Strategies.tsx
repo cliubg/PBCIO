@@ -7,6 +7,7 @@ import type { ResearchRow } from '@/lib/pbcioTypes'
 import { DailyReminders } from './Reminders'
 import { StrategyDashboard } from './StrategyDashboard'
 import { MarketOverview, MarketSourceFooter, useMarketOverview } from './OverviewMarket'
+import { FxPage } from './FxPage'
 import { Button, inputClass, LineChart, Metrics, Notice, PagedRecords, Records, ResearchHeader, Tabs, actionError, formatNumber, statusLabel, usePageContext, useSelection } from './ui'
 import { researchLink } from './researchLinks'
 
@@ -306,7 +307,7 @@ export function Overview() {
     { name: '外汇与商品', path: '/research/fx', detail: '人民币、美元指数，黄金、白银和原油' },
     { name: '公募基金', path: '/research/funds', detail: fundCatalog.data ? fundCatalog.data.total.toLocaleString() + ' 项基金登记档案，分类、经理与净值' : '基金目录、经理任职与披露资料' },
   ]
-  return <>
+  return <FxPage><>
     <ResearchHeader
       title="总览"
       path="总览 / 工作总览"
@@ -394,7 +395,7 @@ export function Overview() {
       {/* 来源页脚一行小灰字（对标霸菱页脚形态）。 */}
       <MarketSourceFooter data={market} />
     </div>
-  </>
+  </></FxPage>
 }
 
 function FavoriteResearchLink({ symbol }: { symbol: string }) {
