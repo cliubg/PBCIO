@@ -109,6 +109,8 @@ def test_metrics_schedule_keeps_seven_day_cadence(monkeypatch):
     recorder = _SleepRecorder(stop=lambda: len(marks) >= 2)
     monkeypatch.setattr(financial_sync, "sync_metrics", fake_sync)
     monkeypatch.setattr(financial_sync, "asyncio", recorder)
+    # P2 错峰窗口依赖真实时钟(白天会空等至 22:30), 测试只在当前窗口内才不挂 → 打桩放行
+    monkeypatch.setattr(financial_sync.FinancialScheduler, "_wait_for_p2_window", lambda _self: True)
 
     async def drive():
         sched = financial_sync.FinancialScheduler()
@@ -136,12 +138,14 @@ def test_report_loop_runs_weekly_offset_from_metrics(monkeypatch):
 
     sched = financial_sync.FinancialScheduler()
 
-    def fake_reports() -> dict[str, int]:
+    def fake_reports(*_args) -> dict[str, int]:
+        # PR #117 后 _reports_in_window 以 start_table 参数调用 run_reports_once
         marks.append(len(recorder.sleeps))
         return {}
 
     recorder = _SleepRecorder(stop=lambda: len(marks) >= 2)
     monkeypatch.setattr(financial_sync, "asyncio", recorder)
+    monkeypatch.setattr(financial_sync.FinancialScheduler, "_wait_for_p2_window", lambda _self: True)
     sched.run_reports_once = fake_reports  # type: ignore[method-assign]
     sched._running = True
 
@@ -179,6 +183,7 @@ def test_metrics_first_run_leaves_event_loop_responsive(monkeypatch):
     recorder = _SleepRecorder(stop=sync_finished.is_set)
     monkeypatch.setattr(financial_sync, "sync_metrics", blocking_sync)
     monkeypatch.setattr(financial_sync, "asyncio", recorder)
+    monkeypatch.setattr(financial_sync.FinancialScheduler, "_wait_for_p2_window", lambda _self: True)
 
     async def drive():
         sched = financial_sync.FinancialScheduler()
