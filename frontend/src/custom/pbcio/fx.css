@@ -311,3 +311,17 @@ html.dark .pb-fx {
     radial-gradient(900px 300px at 88% -120px, hsl(var(--gold) / .08), transparent 70%),
     radial-gradient(700px 260px at 6% -140px, hsl(var(--accent) / .06), transparent 70%);
 }
+
+/* ---------- 12. 总览快捷入口卡：错落入场 + 悬停抬升 ---------- */
+.pb-fx section[aria-label="资产研究快捷入口"] > a {
+  animation: pb-rise .55s var(--pb-ease) backwards;
+  transition: transform .28s var(--pb-ease), border-color .28s ease, box-shadow .28s ease, background-color .28s ease;
+}
+.pb-fx section[aria-label="资产研究快捷入口"] > a:hover {
+  transform: translateY(-3px);
+  border-color: hsl(var(--gold) / .5);
+  box-shadow: 0 14px 30px -20px rgba(20, 30, 50, .5);
+}
+.pb-fx section[aria-label="资产研究快捷入口"] > a:nth-child(2) { animation-delay: .05s; }
+.pb-fx section[aria-label="资产研究快捷入口"] > a:nth-child(3) { animation-delay: .1s; }
+.pb-fx section[aria-label="资产研究快捷入口"] > a:nth-child(4) { animation-delay: .15s; }
