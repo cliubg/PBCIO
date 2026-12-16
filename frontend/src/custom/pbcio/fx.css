@@ -384,3 +384,18 @@ html.dark .pb-fx button[aria-pressed="true"] { box-shadow: 0 5px 14px -8px hsl(v
   .pb-fx .pb-hero .overflow-hidden.rounded-md > span { padding-inline: 5px; }
   .pb-fx .pb-hero [class*="text-[58px]"] { font-size: 44px; }
 }
+
+/* ---------- 17. AI 本页可做 面板：蓝边改金边，分析标签换私行金 ---------- */
+.pb-fx [role="dialog"][aria-label="AI 本页可做"] {
+  border-color: hsl(var(--gold)) !important;
+  background: linear-gradient(180deg, hsl(var(--surface)), hsl(var(--elevated) / .55)) !important;
+  box-shadow: 0 18px 40px -22px hsl(220 40% 20% / .45);
+}
+.pb-fx [role="dialog"][aria-label="AI 本页可做"] [class*="bg-[#EEF2FF]"] {
+  background: hsl(var(--gold) / .16) !important;
+  color: hsl(var(--fg-primary)) !important;
+}
+.pb-fx [role="dialog"][aria-label="AI 本页可做"] [class*="text-[#2563EB]"] { color: hsl(var(--gold)) !important; }
+html.dark .pb-fx [role="dialog"][aria-label="AI 本页可做"] {
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .7);
+}
