@@ -8,6 +8,10 @@ latest_only 分档 (limit 1 vs 8)、metrics 组装 (eps_basic 顺带 / bps 估�
 
 from __future__ import annotations
 
+import os
+import tempfile
+from pathlib import Path
+
 import polars as pl
 import pytest
 
@@ -59,6 +63,16 @@ def _provider_with(monkeypatch, fake):
     )
     monkeypatch.setattr(fp, "get_api_key", lambda: "test-key")
     monkeypatch.setattr(fp, "_HIST_INTERVAL_S", 0)
+    # 配额闸门注入临时禁用实例: 本文件的用例只验证字段映射与组装语义,
+    # 不验证配额纪律, 且不能让测试往真实 data_dir 写状态文件。
+    from app.plugins.fuyao.quota import FuyaoQuotaGate
+    monkeypatch.setattr(
+        fp, "get_gate",
+        lambda: FuyaoQuotaGate(
+            state_path=Path(tempfile.gettempdir()) / f"fuyao_quota_test_{os.getpid()}.json",
+            config={"enabled": False},
+        ),
+    )
     return FuyaoProvider()
 
 

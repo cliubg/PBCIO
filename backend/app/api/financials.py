@@ -61,6 +61,14 @@ def financial_status(request: Request):
     fs = getattr(request.app.state, "financial_scheduler", None)
     last_sync = fs.last_sync if fs else {}
 
+    # 扶摇配额闸门快照: 当日计数/预算/撞墙/错峰窗口/断点。纯增量字段, 前端
+    # 未消费也不受影响; 供排查"同步为何没跑"时直接看状态。
+    try:
+        from app.plugins.fuyao.quota import get_gate
+        quota = get_gate().status()
+    except Exception as e:  # noqa: BLE001
+        quota = {"error": str(e)}
+
     return {
         "available": True,
         "tables": tables,
@@ -68,6 +76,7 @@ def financial_status(request: Request):
         # 服务端是否正在同步(手动触发)——前端据此显示"同步中"并防重复点击,
         # 且刷新页面后仍能正确反映服务端状态。
         "syncing": bool(fs and fs.is_syncing),
+        "quota": quota,
     }
 
 

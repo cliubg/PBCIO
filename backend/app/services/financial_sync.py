@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,6 +15,7 @@ from typing import Any
 
 import polars as pl
 
+from app.plugins.fuyao.quota import FuyaoQuotaStoppedError, get_gate
 from app.services.fs_utils import atomic_write_parquet
 from app.tickflow.capabilities import Cap, CapabilitySet
 
@@ -76,6 +78,7 @@ def _fetch_table(
     symbols: list[str],
     capset: CapabilitySet,
     latest_only: bool = True,
+    budget_class: str = "p2",
 ) -> pl.DataFrame:
     """通过当前财务数据源拉取一张标准化财务表。"""
     is_custom = _financial_is_custom()
@@ -92,7 +95,13 @@ def _fetch_table(
         from app.data_providers import custom as custom_sources
         try:
             provider = custom_sources.get_provider(preferences.get_financial_provider())
-            df = provider.get_financials(table, symbols, latest_only=latest_only)
+            kwargs: dict[str, Any] = {"latest_only": latest_only}
+            # 配额闸门分级只对扶摇生效; 其他自定义源签名不受影响。
+            if getattr(provider, "name", "") == "fuyao":
+                kwargs["budget_class"] = budget_class
+            df = provider.get_financials(table, symbols, **kwargs)
+        except FuyaoQuotaStoppedError:
+            raise
         except Exception as e:  # noqa: BLE001
             logger.warning("sync_%s custom provider failed: %s", table, e)
             return pl.DataFrame()
@@ -164,11 +173,12 @@ def _sync_table(
     data_dir: Path,
     capset: CapabilitySet,
     latest_only: bool = True,
+    budget_class: str = "p2",
 ) -> int:
     """同步单张财务表。返回写入的行数。"""
     return _write_table(
         table,
-        _fetch_table(table, symbols, capset, latest_only=latest_only),
+        _fetch_table(table, symbols, capset, latest_only=latest_only, budget_class=budget_class),
         data_dir,
     )
 
@@ -213,6 +223,7 @@ def _sync_history_table_for_symbols(
     symbols: list[str],
     data_dir: Path,
     capset: CapabilitySet,
+    budget_class: str = "p2",
 ) -> int:
     """历史累积同步: 保留已有各期记录, 仅拉最新期 + 为新标的补全量历史。
 
@@ -221,52 +232,52 @@ def _sync_history_table_for_symbols(
     """
     existing = get_financial_df(data_dir, table)
     if existing.is_empty() or not {"symbol", "period_end"} <= set(existing.columns):
-        return _sync_table(table, symbols, data_dir, capset, latest_only=False)
+        return _sync_table(table, symbols, data_dir, capset, latest_only=False, budget_class=budget_class)
 
     existing_symbols = set(existing["symbol"].drop_nulls().to_list())
     missing_symbols = [symbol for symbol in symbols if symbol not in existing_symbols]
     missing_history = (
-        _fetch_table(table, missing_symbols, capset, latest_only=False)
+        _fetch_table(table, missing_symbols, capset, latest_only=False, budget_class=budget_class)
         if missing_symbols
         else pl.DataFrame()
     )
     current_symbols = [symbol for symbol in symbols if symbol in existing_symbols]
-    latest = _fetch_table(table, current_symbols, capset, latest_only=True)
+    latest = _fetch_table(table, current_symbols, capset, latest_only=True, budget_class=budget_class)
     merged = _merge_report_history(existing, missing_history, latest)
     return _write_table(table, merged, data_dir)
 
 
-def sync_metrics(data_dir: Path, capset: CapabilitySet) -> int:
+def sync_metrics(data_dir: Path, capset: CapabilitySet, budget_class: str = "p2") -> int:
     """同步核心财务指标 (metrics), 历史各期累积保留。"""
     symbols = _get_symbols(data_dir)
-    return _sync_history_table_for_symbols("metrics", symbols, data_dir, capset)
+    return _sync_history_table_for_symbols("metrics", symbols, data_dir, capset, budget_class)
 
 
-def sync_income(data_dir: Path, capset: CapabilitySet) -> int:
+def sync_income(data_dir: Path, capset: CapabilitySet, budget_class: str = "p2") -> int:
     """同步利润表, 历史各期累积保留。"""
     symbols = _get_symbols(data_dir)
-    return _sync_history_table_for_symbols("income", symbols, data_dir, capset)
+    return _sync_history_table_for_symbols("income", symbols, data_dir, capset, budget_class)
 
 
-def sync_balance_sheet(data_dir: Path, capset: CapabilitySet) -> int:
+def sync_balance_sheet(data_dir: Path, capset: CapabilitySet, budget_class: str = "p2") -> int:
     """同步资产负债表, 历史各期累积保留。"""
     symbols = _get_symbols(data_dir)
-    return _sync_history_table_for_symbols("balance_sheet", symbols, data_dir, capset)
+    return _sync_history_table_for_symbols("balance_sheet", symbols, data_dir, capset, budget_class)
 
 
-def sync_cash_flow(data_dir: Path, capset: CapabilitySet) -> int:
+def sync_cash_flow(data_dir: Path, capset: CapabilitySet, budget_class: str = "p2") -> int:
     """同步现金流量表, 历史各期累积保留。"""
     symbols = _get_symbols(data_dir)
-    return _sync_history_table_for_symbols("cash_flow", symbols, data_dir, capset)
+    return _sync_history_table_for_symbols("cash_flow", symbols, data_dir, capset, budget_class)
 
 
-def sync_shares(data_dir: Path, capset: CapabilitySet) -> int:
+def sync_shares(data_dir: Path, capset: CapabilitySet, budget_class: str = "p2") -> int:
     """同步历史股本表。"""
     symbols = _get_symbols(data_dir)
-    return _sync_history_table_for_symbols("shares", symbols, data_dir, capset)
+    return _sync_history_table_for_symbols("shares", symbols, data_dir, capset, budget_class)
 
 
-def sync_all(data_dir: Path, capset: CapabilitySet) -> dict[str, int]:
+def sync_all(data_dir: Path, capset: CapabilitySet, budget_class: str = "p2") -> dict[str, int]:
     """同步所有财务表。返回 {table: rows}。"""
     if not capset.has(Cap.FINANCIAL) and not _financial_is_custom():
         logger.info("sync_all financials skipped: %s 不可用", _financial_capability_label())
@@ -276,7 +287,7 @@ def sync_all(data_dir: Path, capset: CapabilitySet) -> dict[str, int]:
     results: dict[str, int] = {}
     for table in FINANCIAL_TABLES:
         results[table] = _sync_history_table_for_symbols(
-            table, symbols, data_dir, capset
+            table, symbols, data_dir, capset, budget_class
         )
 
     # 同步完成后注册 DuckDB 视图
@@ -446,11 +457,18 @@ class FinancialScheduler:
                     # 同步 I/O 移出事件循环 (task-19): 全量 metrics 拉取约
                     # 9-12 分钟, 直接跑在循环线程会让启动后 /health、/api
                     # 全程 000。to_thread 保持同步语义不变。
-                    rows = await asyncio.to_thread(
-                        sync_metrics, self._data_dir, self._capset
-                    )
+                    # 自动挖掘属 P2: 先在工作线程等错峰窗口开启, 再开始同步。
+                    rows = await asyncio.to_thread(self._metrics_in_window)
+                    if rows is None:
+                        break  # 调度器已停止
                     self._record_sync("metrics")
                     logger.info("FinancialScheduler: metrics synced, %d rows", rows)
+                except FuyaoQuotaStoppedError as e:
+                    logger.warning(
+                        "FinancialScheduler: metrics 被扶摇配额闸门叫停(%s), 下一个错峰窗口续跑", e.reason
+                    )
+                    await self._sleep_until_next_window()
+                    continue  # 不等 7 天: 断点已记, 下一个错峰窗口继续
                 except Exception as e:
                     logger.warning("FinancialScheduler: metrics sync failed: %s", e)
 
@@ -469,18 +487,32 @@ class FinancialScheduler:
         保守限频: 首跑错后 24h, 与 metrics 启动后 60s 的首跑不叠在同一窗口;
         之后每 7 天一轮, 与 metrics 同频、不加密。fuyao 为单股单请求且自带
         0.12s/标的节流, 单表 2470 标的 ≈2470 请求。
+        自动挖掘属 P2: 跑前等错峰窗口; 被闸门叫停后从被拦截的表续跑。
         """
         try:
+            resume_table: str | None = None
             while self._running:
                 await asyncio.sleep(REPORT_FIRST_DELAY_S)
                 if not self._running:
                     break
                 try:
                     # 同 _run_loop: 同步 I/O 走工作线程, 不占用事件循环。
-                    rows = await asyncio.to_thread(self.run_reports_once)
-                    logger.info("FinancialScheduler: weekly reports synced: %s", rows)
+                    rows = await asyncio.to_thread(self._reports_in_window, resume_table)
                 except Exception as e:  # noqa: BLE001
                     logger.warning("FinancialScheduler: weekly reports sync failed: %s", e)
+                    rows = None
+                stopped = isinstance(rows, dict) and rows.pop("_quota_stopped", None)
+                if stopped:
+                    resume_table = stopped.get("table")
+                    logger.warning(
+                        "FinancialScheduler: reports 被扶摇配额闸门叫停(%s %s), 下一个错峰窗口续跑",
+                        resume_table, stopped.get("reason"),
+                    )
+                    await self._sleep_until_next_window()
+                    continue  # 不等 7 天: 断点已记, 下一个错峰窗口从被拦截的表继续
+                resume_table = None
+                if isinstance(rows, dict):
+                    logger.info("FinancialScheduler: weekly reports synced: %s", rows)
 
                 # 等待下一次 (7天)
                 for _ in range(REPORT_INTERVAL_MINUTES):  # 每分钟检查一次 _running
@@ -491,15 +523,48 @@ class FinancialScheduler:
         except asyncio.CancelledError:
             pass
 
-    def run_reports_once(self) -> dict[str, int]:
+    def _wait_for_p2_window(self) -> bool:
+        """在工作线程里等错峰窗口开启。返回 False=调度器已停止。"""
+        return get_gate().wait_for_p2_window(lambda: self._running)
+
+    def _metrics_in_window(self) -> int | None:
+        if not self._wait_for_p2_window():
+            return None
+        return sync_metrics(self._data_dir, self._capset)
+
+    def _reports_in_window(self, start_table: str | None = None) -> dict[str, int]:
+        if not self._wait_for_p2_window():
+            return {}
+        return self.run_reports_once(start_table)
+
+    async def _sleep_until_next_window(self) -> None:
+        """闸门叫停后等到下一个错峰窗口 (每分钟检查 _running)。"""
+        seconds = get_gate().seconds_until_next_window()
+        logger.info("FinancialScheduler: %d 秒后下一个错峰窗口, 等待续跑", round(seconds))
+        for _ in range(math.ceil(seconds / 60.0)):
+            if not self._running:
+                break
+            await asyncio.sleep(60)
+
+    def run_reports_once(self, start_table: str | None = None) -> dict[str, int]:
         """报表周计划单轮: 依次同步四张报表并记录 last_sync。
 
         供 _run_report_loop 与测试调用; 与手动同步共用 run_now 的防并发锁,
         手动同步进行中则该表跳过 (返回值里不含该表)。
+        start_table 非空时从该表开始 (被闸门叫停后的续跑); 被叫停时返回
+        _quota_stopped = {table, reason} 供调度循环决定续跑。
         """
         result: dict[str, int] = {}
+        skip = start_table is not None
         for table in REPORT_TABLES:
-            out = self.run_now(table)
+            if skip and table != start_table:
+                continue
+            skip = False
+            try:
+                out = self.run_now(table)
+            except FuyaoQuotaStoppedError as e:
+                result["_quota_stopped"] = {"table": table, "reason": e.reason}
+                break
             if out.get("_skipped"):
                 logger.info(
                     "FinancialScheduler: report %s skipped (manual sync in progress)", table
@@ -508,11 +573,12 @@ class FinancialScheduler:
             result.update(out)
         return result
 
-    def _run_body(self, table: str | None) -> dict[str, int]:
+    def _run_body(self, table: str | None, budget_class: str = "p2") -> dict[str, int]:
         """同步逻辑本体(不加锁,假设调用方已持有 _is_syncing)。
 
         table=None 同步全部财务表;否则只同步指定表。
         每张表完成立即更新 last_sync,让前端轮询 /status 能看到进度递增。
+        budget_class: 扶摇配额闸门分级 (p1=手动/助手指令, p2=自动周计划)。
         """
         if table:
             fn = {
@@ -524,7 +590,7 @@ class FinancialScheduler:
             }.get(table)
             if not fn:
                 return {}
-            rows = fn(self._data_dir, self._capset)
+            rows = fn(self._data_dir, self._capset, budget_class=budget_class)
             self._record_sync(table)
             return {table: rows}
         # 全部同步
@@ -532,13 +598,13 @@ class FinancialScheduler:
         result: dict[str, int] = {}
         for t in FINANCIAL_TABLES:
             result[t] = _sync_history_table_for_symbols(
-                t, symbols, self._data_dir, self._capset
+                t, symbols, self._data_dir, self._capset, budget_class
             )
             self._record_sync(t)
         _refresh_financials_views(self._data_dir)
         return result
 
-    def run_now(self, table: str | None = None) -> dict[str, int]:
+    def run_now(self, table: str | None = None, budget_class: str = "p2") -> dict[str, int]:
         """同步执行一次同步(阻塞调用线程)。
 
         ⚠ 全量同步需数分钟,务必在后台线程调用,不要直接在 HTTP 请求线程里阻塞,
@@ -556,12 +622,12 @@ class FinancialScheduler:
                 return {"_skipped": 1}
             self._is_syncing = True
         try:
-            return self._run_body(table)
+            return self._run_body(table, budget_class)
         finally:
             with self._lock:
                 self._is_syncing = False
 
-    def trigger(self, table: str | None = None) -> dict[str, int]:
+    def trigger(self, table: str | None = None, budget_class: str = "p1") -> dict[str, int]:
         """触发一次同步(非阻塞,立即返回)。
 
         在后台线程执行同步体,HTTP 请求无需等待。
@@ -572,6 +638,7 @@ class FinancialScheduler:
         ⚠ _is_syncing 在此处置 True(持锁),确保 trigger 返回时前端轮询
         /status 已能看到 syncing=True,无竞态窗口;同时防止快速重复点击
         启动多个后台线程。后台线程复用 _run_body 执行真正的同步逻辑。
+        budget_class 默认 p1 (用户显式触发, 不受 P2 错峰窗口限制)。
         """
         if not self._capset or (not self._capset.has(Cap.FINANCIAL) and not _financial_is_custom()):
             return {"started": False, "reason": "no FINANCIAL capability"}
@@ -584,7 +651,9 @@ class FinancialScheduler:
 
         def _bg() -> None:
             try:
-                self._run_body(table)
+                self._run_body(table, budget_class)
+            except FuyaoQuotaStoppedError as e:
+                logger.warning("manual financial sync stopped by fuyao quota gate: %s", e.reason)
             except Exception as e:  # noqa: BLE001
                 logger.exception("background financial sync failed: %s", e)
             finally:

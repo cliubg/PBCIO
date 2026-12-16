@@ -439,6 +439,12 @@ def get_financial_provider() -> str:
     return _validated_provider(provider, "financial_data_provider")
 
 
+def get_fuyao_quota() -> dict:
+    """扶摇配额闸门配置。缺省/非 dict 时返回空, 闸门用内置默认值。"""
+    value = load().get("fuyao_quota")
+    return dict(value) if isinstance(value, dict) else {}
+
+
 # ===== 盘后管道拉取内容开关 (A股 / ETF / 指数 独立控制) =====
 
 def get_pipeline_pull_a_share() -> bool:
