@@ -31,6 +31,9 @@ export function FxPage({ children }: { children: ReactNode }) {
       const limit = window.innerHeight * 0.94
       root.querySelectorAll<HTMLElement>(CANDIDATES).forEach(element => {
         if (seen.has(element)) return
+        // 折叠的 <details> 内部（如总览「后台管理」里的表格）浏览器不布局，先不挂隐藏类；
+        // 展开时由下方 toggle 监听重新扫描，避免展开后表格永远透明。
+        if (element.closest('details:not([open])')) return
         seen.add(element)
         if (element.getBoundingClientRect().top > limit) {
           element.classList.add('pb-reveal')
@@ -41,16 +44,19 @@ export function FxPage({ children }: { children: ReactNode }) {
 
     scan()
     let queued = 0
-    const mutation = new MutationObserver(() => {
+    const schedule = () => {
       if (queued) return
       queued = window.requestAnimationFrame(() => {
         queued = 0
         scan()
       })
-    })
+    }
+    const mutation = new MutationObserver(schedule)
     mutation.observe(root, { childList: true, subtree: true })
+    root.addEventListener('toggle', schedule, true)
     return () => {
       mutation.disconnect()
+      root.removeEventListener('toggle', schedule, true)
       observer.disconnect()
       if (queued) cancelAnimationFrame(queued)
     }
