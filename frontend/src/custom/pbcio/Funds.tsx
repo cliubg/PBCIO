@@ -627,18 +627,24 @@ export function Funds() {
                     <div className="min-w-0"><h4 className="mb-2 text-xs text-secondary">{incomeHeading}</h4>
                       <LineChart rows={earningsRows.filter(row => typeof row.income_per_10000 === 'number')} field="income_per_10000" scope={symbol + '-income-per-10000'} unit="披露币种／万份" /></div>
                   </div>
-                  <Records rows={earningsRows.slice(-20).reverse()} columns={[
-                    ['date', '估值日'], ['income_per_10000', convertedIncome ? '折算每万份收益' : '每万份收益'],
-                    ...(convertedIncome ? [['source_income_amount', '原披露收益']] as const : []),
-                    ['seven_day_annualized_yield', '七日年化（%）'], ['currency', '币种'], ['source_url', '披露'],
-                  ]} renderers={{
-                    seven_day_annualized_yield: row => typeof row.seven_day_annualized_yield === 'number' ? (row.seven_day_annualized_yield * 100).toFixed(3) : '—',
-                    source_income_amount: row => typeof row.source_income_amount === 'number' && typeof row.source_income_shares === 'number'
-                      ? `${row.source_income_amount}／${row.source_income_shares.toLocaleString('zh-CN')}份` : '—',
-                    currency: row => String(row.currency || '未披露'),
-                    source_url: row => typeof row.source_url === 'string' && /^https?:\/\//.test(row.source_url)
-                      ? <a className="text-accent underline" href={row.source_url} target="_blank" rel="noreferrer">基金原披露</a> : '—',
-                  }} />
+                  {/* 批次·长表图示化 A5：收益明细表折叠，币种整列同值收脚注，披露链接行级保留 */}
+                  <details aria-label="收益明细" className="rounded-lg border border-border p-3">
+                    <summary className="cursor-pointer text-sm font-medium">收益明细（{Math.min(earningsRows.length, 20)} 条）</summary>
+                    <div className="mt-3 space-y-2">
+                      <p className="text-xs text-secondary">币种 {String(earningsRows.find(row => row.currency)?.currency || '未披露')}（原披露收益按源币种折算）</p>
+                      <Records rows={earningsRows.slice(-20).reverse()} columns={[
+                        ['date', '估值日'], ['income_per_10000', convertedIncome ? '折算每万份收益' : '每万份收益'],
+                        ...(convertedIncome ? [['source_income_amount', '原披露收益']] as const : []),
+                        ['seven_day_annualized_yield', '七日年化（%）'], ['source_url', '披露'],
+                      ]} renderers={{
+                        seven_day_annualized_yield: row => typeof row.seven_day_annualized_yield === 'number' ? (row.seven_day_annualized_yield * 100).toFixed(3) : '—',
+                        source_income_amount: row => typeof row.source_income_amount === 'number' && typeof row.source_income_shares === 'number'
+                          ? `${row.source_income_amount}／${row.source_income_shares.toLocaleString('zh-CN')}份` : '—',
+                        source_url: row => typeof row.source_url === 'string' && /^https?:\/\//.test(row.source_url)
+                          ? <a className="text-accent underline" href={row.source_url} target="_blank" rel="noreferrer">基金原披露</a> : '—',
+                      }} />
+                    </div>
+                  </details>
                 </>}
               </section>}
               {showEarnings && <h3 className="text-sm font-semibold">基金份额净值</h3>}
@@ -663,11 +669,17 @@ export function Funds() {
               {performance.data?.comparison_note && <p className="text-xs text-secondary">{performance.data.comparison_note}</p>}
               <details aria-label="口径" className="text-xs text-secondary"><summary className="cursor-pointer select-none">口径</summary><p className="mt-0.5">累计净值为原始披露字段。此图展示单位净值，收益比较需匹配分红及复权因子。</p></details>
               {nav.data?.source === 'csrc_eid' && <p className="text-xs text-secondary">披露币种和公告日期为空时保留空值。 <a href="http://eid.csrc.gov.cn/fund/disclose/index.html" target="_blank" rel="noreferrer" className="text-accent underline">查看基金电子披露原站</a></p>}
-              <Records rows={navRows.slice(-20).reverse()} columns={[
-                ['date', '净值日'], ['unit_nav', '单位净值'],
-                ...((navRows.some(row => row.adj_nav != null) ? [['adj_nav', '复权净值']] : []) as [string, string][]),
-                ['accum_nav', '累计净值'], ['announcement_date', '公告日'],
-              ]} />
+              {/* 批次·长表图示化 A3：净值明细表折叠，行级列全保留（累计净值/公告日为图上没有的信息） */}
+              <details aria-label="净值明细" className="rounded-lg border border-border p-3">
+                <summary className="cursor-pointer text-sm font-medium">净值明细（{Math.min(navRows.length, 20)} 条）</summary>
+                <div className="mt-3">
+                  <Records rows={navRows.slice(-20).reverse()} columns={[
+                    ['date', '净值日'], ['unit_nav', '单位净值'],
+                    ...((navRows.some(row => row.adj_nav != null) ? [['adj_nav', '复权净值']] : []) as [string, string][]),
+                    ['accum_nav', '累计净值'], ['announcement_date', '公告日'],
+                  ]} />
+                </div>
+              </details>
               </>}
             </>}
             {view === 'dividends' && <><Notice error={dividends.error} loading={dividends.isLoading} />

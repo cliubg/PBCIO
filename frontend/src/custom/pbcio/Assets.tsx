@@ -479,7 +479,16 @@ export function Assets() {
               <h2 className="font-medium">主图与证据</h2>
               {spreadCompatible && <>
                 <LineChart rows={spread.data?.rows ?? []} scope={credit + benchmark + term} unit="利差（bp）" />
-                {!!(spread.data?.rows.length) && <Records rows={spread.data.rows.slice(-30).reverse().map(row => ({ ...row, credit_pct: typeof row.credit_yield === 'number' ? (row.credit_yield * 100).toFixed(4) + '%' : '—', benchmark_pct: typeof row.benchmark_yield === 'number' ? (row.benchmark_yield * 100).toFixed(4) + '%' : '—' }))} columns={[['date', '日期'], ['value', '利差（bp）'], ['credit_pct', '研究收益率'], ['benchmark_pct', '基准收益率'], ['curve_provider', '编制方']]} />}
+                {/* 批次·长表图示化 A2：逐日利差表折叠，编制方整列同值收脚注，两端收益率行级保留 */}
+                {!!(spread.data?.rows.length) && (
+                  <details aria-label="逐日利差" className="rounded-lg border border-border p-3">
+                    <summary className="cursor-pointer text-sm font-medium">逐日利差（{Math.min(spread.data.rows.length, 30)} 条）</summary>
+                    <div className="mt-3 space-y-2">
+                      <p className="text-xs text-secondary">编制方 {displayValue(spreadLatest?.curve_provider)} · 来源 {displayValue(spreadLatest?.source)} · 数据版本 {spread.data?.generation ?? '—'}</p>
+                      <Records rows={spread.data.rows.slice(-30).reverse().map(row => ({ ...row, credit_pct: typeof row.credit_yield === 'number' ? (row.credit_yield * 100).toFixed(4) + '%' : '—', benchmark_pct: typeof row.benchmark_yield === 'number' ? (row.benchmark_yield * 100).toFixed(4) + '%' : '—' }))} columns={[['date', '日期'], ['value', '利差（bp）'], ['credit_pct', '研究收益率'], ['benchmark_pct', '基准收益率']]} />
+                    </div>
+                  </details>
+                )}
               </>}
             </section>
             <BondSourceCoverage
@@ -511,10 +520,19 @@ export function Assets() {
               <h2 className="font-medium">主图与证据</h2>
               {curveDate && <section className="rounded-lg border border-border p-3"><h2 className="text-sm font-medium">{curveDate}：期限曲线</h2><YieldCurveChart rows={chosen.filter(row => row.term_years !== 0)} onSelect={value => update({ term: String(value) })} /></section>}
               <LineChart rows={seriesRows} scope={symbol + term} unit={unit} />
-              {!!chosen.length && <Records rows={chosen.map(row => ({
-                ...row, term_label: row.term_years === 0 && row.tenor === '0d' ? '0 日（曲线起点）' : formatCurveTerm(Number(row.term_years)),
-                yield_pct: typeof row.value === 'number' ? (row.value * 100).toFixed(4) + '%' : '—',
-              }))} columns={[['term_label', '期限'], ['yield_pct', '收益率'], ['source', '来源']]} />}
+              {/* 批次·长表图示化 A4：当日横截面期限表折叠，来源整列同值收脚注，只留期限与收益率 */}
+              {!!chosen.length && (
+                <details aria-label="当日各期限收益率" className="rounded-lg border border-border p-3">
+                  <summary className="cursor-pointer text-sm font-medium">{curveDate} 各期限收益率（{chosen.length} 个期限点）</summary>
+                  <div className="mt-3 space-y-2">
+                    <p className="text-xs text-secondary">来源 {displayValue(chosen[0]?.source)} · 数据版本 {tenorHistory.data?.generation ?? observations.data?.generation ?? '—'}</p>
+                    <Records rows={chosen.map(row => ({
+                      ...row, term_label: row.term_years === 0 && row.tenor === '0d' ? '0 日（曲线起点）' : formatCurveTerm(Number(row.term_years)),
+                      yield_pct: typeof row.value === 'number' ? (row.value * 100).toFixed(4) + '%' : '—',
+                    }))} columns={[['term_label', '期限'], ['yield_pct', '收益率']]} />
+                  </div>
+                </details>
+              )}
             </section>
             <BondSourceCoverage
               dataset="yield_curve"
@@ -586,12 +604,18 @@ export function Assets() {
           )}
         </section>
         <section aria-label="共同日期比较" className="space-y-3"><Button onClick={() => setCompareSymbols(previous => previous.includes(symbol) ? previous.filter(value => value !== symbol) : [...previous.slice(-6), symbol])}>{compareSymbols.includes(symbol) ? '移出比较' : '加入比较'}</Button><span className="ml-3 text-xs text-secondary">{compareSymbols.join('、')}</span><Button disabled={compareSymbols.length < 2 || comparison.isPending} onClick={() => comparison.mutate({ symbols: [...compareSymbols], start, end, generation: observations.data?.generation })}>比较共同观察区间</Button><Notice loading={comparison.isPending} error={comparison.error} empty={comparisonStale ? '比较结果已过期，区间或数据版本已变化，请重新比较。' : comparison.data?.reason} />{comparisonUsable && <ComparisonChart series={comparison.data?.series ?? []} scope={kind + '-comparison'} />}<details aria-label="口径" className="text-xs text-secondary"><summary className="cursor-pointer select-none">比较口径</summary><p className="mt-0.5">{kind === 'fx' ? '比较保留各指标原始方向和原币，仅使用共同有效观测日，不填补周频、月频空档。' : '比较保留各指标原始单位和报价身份，仅使用共同有效观察日，不填补空档，不做单位换算后的高低比较。'}</p></details></section>
-        <WindowSummary summary={observations.data?.summary} />
         <LineChart rows={all} scope={symbol} unit={String(all.at(-1)?.unit ?? '')} />
-        <Records rows={all.slice(-30).reverse().map(row => ({ ...row, publisher: row.publication_source === 'Federal Reserve Board H.10' ? '美联储 H.10' : row.source === 'eia' ? '美国能源信息署' : row.source === 'fred' ? 'FRED' : row.source }))}
-          columns={symbol === 'DEXCHUS' ? [['date', '观察日'], ['value', '每美元兑人民币'], ['publisher', '发布渠道'], ['source_url', '原始记录']]
-            : symbol === 'DCOILWTICO' || symbol === 'DCOILBRENTEU' ? [['date', '观察日'], ['value', '每桶美元'], ['publisher', '发布渠道'], ['source_url', '原始记录']]
-              : [['date', '日期'], ['value', '原始数值'], ['unit', '单位'], ['frequency', '频率']]} />
+        {/* 批次·长表图示化 A1：原始观测表折叠收起，整列同值的单位/频率/发布渠道收进表头脚注 */}
+        <details aria-label="原始观测" className="rounded-lg border border-border p-3">
+          <summary className="cursor-pointer text-sm font-medium">原始观测（{Math.min(all.length, 30)} 条）</summary>
+          <div className="mt-3 space-y-2">
+            <p className="text-xs text-secondary">单位 {unit || '未返回'} · 频率 {fxFrequencyLabel} · 来源 {fxSourceLabel}</p>
+            <Records rows={all.slice(-30).reverse()}
+              columns={symbol === 'DEXCHUS' ? [['date', '观察日'], ['value', '每美元兑人民币'], ['source_url', '原始记录']]
+                : symbol === 'DCOILWTICO' || symbol === 'DCOILBRENTEU' ? [['date', '观察日'], ['value', '每桶美元'], ['source_url', '原始记录']]
+                  : [['date', '日期'], ['value', '原始数值']]} />
+          </div>
+        </details>
         <BondSourceCoverage
           dataset="series"
           datasetLabel={kind === 'fx' ? '外汇序列' : '商品序列'}
