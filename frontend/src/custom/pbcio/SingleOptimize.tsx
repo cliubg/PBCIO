@@ -79,9 +79,9 @@ function EquityCurve({ points }: { points: { date: string; value: number }[] }) 
         </g>
       ))}
       <line x1={padLeft} y1={y(100)} x2={width - padRight} y2={y(100)} stroke="currentColor" strokeOpacity="0.3" strokeDasharray="3 3" />
-      <polyline points={line} fill="none" stroke="#3B82F6" strokeWidth="2" />
-      <circle cx={x(points.length - 1)} cy={y(last)} r="4" fill="#3B82F6" />
-      <text x={x(points.length - 1) + 8} y={y(last) - 6} fontSize="11" fill="#3B82F6">
+      <polyline points={line} fill="none" stroke="hsl(var(--accent))" strokeWidth="2" />
+      <circle cx={x(points.length - 1)} cy={y(last)} r="4" fill="hsl(var(--accent))" />
+      <text x={x(points.length - 1) + 8} y={y(last) - 6} fontSize="11" fill="hsl(var(--accent))">
         {'期末 ' + last.toFixed(1) + '，总收益 ' + (totalReturn >= 0 ? '+' : '') + totalReturn.toFixed(1) + '%'}
       </text>
       <text x={padLeft} y={height - padBottom + 16} fontSize="11" fill="currentColor" fillOpacity="0.6">{points[0].date}</text>
