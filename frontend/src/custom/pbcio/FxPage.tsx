@@ -7,7 +7,7 @@ import './fx.css'
  * 2) 首屏之外的卡片在进入视口时渐现（IntersectionObserver；无此 API 的环境直接跳过，内容不受影响）。
  * 动效偏好为 reduced-motion 时不做任何首屏外隐藏。
  */
-const CANDIDATES = 'section[aria-label], .pbcio-metric, .pbcio-records, .pbcio-catalog-list'
+const CANDIDATES = 'section[aria-label], [data-element="source-card"], .pbcio-metric, .pbcio-records, .pbcio-catalog-list'
 
 export function FxPage({ children }: { children: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null)

@@ -242,3 +242,72 @@ html.dark .pb-fx .pbcio-metric:hover {
   }
   .pb-fx .pb-reveal { opacity: 1; transform: none; }
 }
+
+/* ---------- 11. 第二波：数据管理线 + 全局细节 ---------- */
+/* 页面顶部氛围光（极淡，不抢内容） */
+.pb-fx {
+  background:
+    radial-gradient(900px 300px at 88% -120px, hsl(var(--gold) / .09), transparent 70%),
+    radial-gradient(700px 260px at 6% -140px, hsl(var(--accent) / .05), transparent 70%);
+}
+/* 数据源卡片：错落入场 + 悬停上浮 + 状态描金 */
+.pb-fx [data-element="source-card"] {
+  animation: pb-rise .55s var(--pb-ease) backwards;
+  transition: transform .3s var(--pb-ease), box-shadow .3s var(--pb-ease), border-color .3s ease;
+}
+.pb-fx [data-element="source-card"]:hover {
+  transform: translateY(-3px);
+  border-color: hsl(var(--gold) / .5);
+  box-shadow: 0 16px 34px -22px hsl(220 40% 22% / .45), 0 1px 0 hsl(var(--gold) / .1);
+}
+html.dark .pb-fx [data-element="source-card"]:hover { box-shadow: 0 16px 34px -20px rgba(0, 0, 0, .65); }
+.pb-fx [data-element="source-card"]:nth-child(1) { animation-delay: .02s; }
+.pb-fx [data-element="source-card"]:nth-child(2) { animation-delay: .06s; }
+.pb-fx [data-element="source-card"]:nth-child(3) { animation-delay: .1s; }
+.pb-fx [data-element="source-card"]:nth-child(4) { animation-delay: .14s; }
+.pb-fx [data-element="source-card"]:nth-child(5) { animation-delay: .18s; }
+.pb-fx [data-element="source-card"]:nth-child(6) { animation-delay: .22s; }
+.pb-fx [data-element="source-card"]:nth-child(7) { animation-delay: .26s; }
+.pb-fx [data-element="source-card"]:nth-child(8) { animation-delay: .3s; }
+.pb-fx [data-element="source-card"]:nth-child(9) { animation-delay: .34s; }
+
+/* 数据源概览条：鎏金底线 + 暖底渐变 */
+.pb-fx section[aria-label="数据源概览"] {
+  background: linear-gradient(180deg, hsl(var(--surface)), hsl(var(--gold) / .04));
+  border-color: hsl(var(--gold) / .32);
+}
+
+/* 顶栏 AI 入口改成私行金边（原硬编码电光蓝） */
+.pb-fx button[aria-label="分析本页内容或执行本页动作"] {
+  border-color: hsl(var(--gold)) !important;
+  color: hsl(var(--fg-primary)) !important;
+  background: linear-gradient(135deg, hsl(var(--gold) / .16), hsl(var(--gold) / .04));
+  font-weight: 600;
+}
+.pb-fx button[aria-label="分析本页内容或执行本页动作"]:hover { background: hsl(var(--gold) / .24) !important; }
+
+/* 表格：淡斑马纹 + 表头金线 */
+.pb-fx .pbcio-records tbody tr:nth-child(even) { background: hsl(var(--elevated) / .28); }
+.pb-fx .pbcio-records tbody tr:hover { background: hsl(var(--gold) / .08); }
+.pb-fx .pbcio-records th { box-shadow: inset 0 -1px 0 hsl(var(--gold) / .3); }
+
+/* 输入控件：聚焦金边微光 */
+.pb-fx :is(input, select, textarea) { transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease; }
+.pb-fx :is(input, select, textarea):focus {
+  border-color: hsl(var(--gold) / .7);
+  box-shadow: 0 0 0 3px hsl(var(--gold) / .16);
+  outline: none;
+}
+
+/* 档案计数行（公募基金目录） */
+.pb-fx .pb-count-line b { font-variant-numeric: tabular-nums; font-size: 1rem; margin: 0 2px; }
+
+/* 按钮悬停：底边金线 */
+.pb-fx .pbcio-button:hover { border-color: hsl(var(--gold) / .6); }
+
+/* 深色主题：氛围光减弱 */
+html.dark .pb-fx {
+  background:
+    radial-gradient(900px 300px at 88% -120px, hsl(var(--gold) / .08), transparent 70%),
+    radial-gradient(700px 260px at 6% -140px, hsl(var(--accent) / .06), transparent 70%);
+}
