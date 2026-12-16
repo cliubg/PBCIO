@@ -330,7 +330,7 @@ function Hero({ data }: { data: MarketOverviewData }) {
   const high = data.topVols.map(item => `${item.name} ${item.volPct?.toFixed(1)}%`).join('、')
   const low = data.bottomVols.map(item => `${item.name} ${item.volPct?.toFixed(1)}%`).join('、')
   return (
-    <section aria-label="全市场核心结论" className="rounded-card border border-border bg-surface p-4">
+    <section aria-label="全市场核心结论" className="pb-hero rounded-card border border-border bg-surface p-4">
       <div className="flex flex-wrap items-center gap-x-7 gap-y-4">
         <div className="min-w-[200px] shrink-0 border-r border-border pr-6 text-center">
           <div className={`text-[58px] font-extrabold leading-none tracking-tight tabular-nums ${data.medianReturnPct >= 0 ? 'text-bull' : 'text-bear'}`}>{formatPct(data.medianReturnPct, 1)}</div>
@@ -503,11 +503,11 @@ function Bars({ data }: { data: MarketOverviewData }) {
           const positive = value >= 0
           const tooltip = `${item.name}；近半年 ${formatPct(item.returnPct, 2)}；年化波动 ${item.volPct?.toFixed(1)}%；截止 ${item.last ?? '—'}；${sourceLabel({ dataset: item.dataset, source: item.source }, item.lagDays)}`
           return (
-            <Link key={item.key} to={item.href} title={tooltip} className="grid grid-cols-[104px_minmax(0,1fr)_52px_76px] items-center gap-2.5 rounded px-1 py-0.5 text-[12.5px] no-underline hover:bg-elevated">
+            <Link key={item.key} to={item.href} title={tooltip} className="pb-bar-row grid grid-cols-[104px_minmax(0,1fr)_52px_76px] items-center gap-2.5 rounded px-1 py-0.5 text-[12.5px] no-underline hover:bg-elevated">
               <span className="truncate font-medium" style={{ color: item.colorVar }}>{item.name}</span>
               <span className="relative h-3 rounded-[3px] bg-elevated">
                 <span aria-hidden="true" className="absolute -top-0.5 bottom-[-3px] w-px" style={{ left: negSide * 100 + '%', background: 'repeating-linear-gradient(to bottom, hsl(var(--bull)) 0 3px, transparent 3px 6px)' }} />
-                <span aria-hidden="true" className={`absolute top-0 bottom-0 rounded-[2px] ${positive ? 'bg-bull' : 'bg-bear'}`} style={positive ? { left: negSide * 100 + '%', width: scale(value) * 100 + '%' } : { right: (1 - negSide) * 100 + '%', width: scale(value) * 100 + '%' }} />
+                <span aria-hidden="true" className={`pb-bar-fill absolute top-0 bottom-0 rounded-[2px] ${positive ? 'bg-bull' : 'bg-bear'}`} style={positive ? { left: negSide * 100 + '%', width: scale(value) * 100 + '%' } : { right: (1 - negSide) * 100 + '%', width: scale(value) * 100 + '%' }} />
               </span>
               <span className="text-right text-[11.5px] tabular-nums text-muted">{mmdd(item.last)}</span>
               <span className={`text-right font-semibold tabular-nums ${positive ? 'text-bull' : 'text-bear'}`}>{formatPct(item.returnPct, 2)}</span>
@@ -544,7 +544,7 @@ function MarketCards({ data }: { data: MarketOverviewData }) {
       )}
       <div className="mt-2.5 grid gap-2.5 sm:grid-cols-3">
         {cards.map(card => (
-          <Link key={card.key} to={card.href} className="block rounded-lg border border-border p-2.5 no-underline hover:border-accent/60 hover:bg-elevated/60">
+          <Link key={card.key} to={card.href} className="pb-mcard block rounded-lg border border-border p-2.5 no-underline hover:border-accent/60 hover:bg-elevated/60">
             <div className="text-xs text-secondary">{card.market}</div>
             <div className="mt-0.5 text-[13px] font-semibold text-foreground">
               {card.name}

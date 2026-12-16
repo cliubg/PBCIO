@@ -331,7 +331,7 @@ export function Notice({ error, loading, empty, onRetry, retryLabel = '重试', 
       </div>
     )
   }
-  if (loading) return <div role="status" className="py-8 text-sm text-secondary">正在读取已发布数据…</div>
+  if (loading) return <div role="status" className="pb-loading py-8 text-sm text-secondary">正在读取已发布数据…</div>
   if (empty) return <div className="py-8 text-sm text-secondary">{empty}</div>
   return null
 }
