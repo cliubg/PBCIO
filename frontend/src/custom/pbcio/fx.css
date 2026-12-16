@@ -372,3 +372,10 @@ html.dark .pb-fx button[aria-pressed="true"] { box-shadow: 0 5px 14px -8px hsl(v
   text-align: center;
 }
 .pb-fx ::selection { background: hsl(var(--gold) / .3); }
+
+/* ---------- 16. 窄屏（≤520px）Hero 条文案压缩，避免「涨/跌 N 项」被裁切 ---------- */
+@media (max-width: 520px) {
+  .pb-fx .pb-hero .overflow-hidden.rounded-md { font-size: 11px; }
+  .pb-fx .pb-hero .overflow-hidden.rounded-md > span { padding-inline: 5px; }
+  .pb-fx .pb-hero [class*="text-[58px]"] { font-size: 44px; }
+}
