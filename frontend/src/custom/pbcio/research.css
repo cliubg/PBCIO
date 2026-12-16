@@ -53,3 +53,25 @@
 @media (max-width: 480px) {
   .pbcio-spread-controls > label { flex-basis: 100%; }
 }
+
+/* 总览四象限散点 hover：点放大 + 标签加粗（明细见原生 title 浮层） */
+.ovq-point { cursor: pointer; }
+.ovq-point:hover .ovq-core { r: 8.5px; }
+.ovq-point:hover .ovq-label { font-weight: 700; }
+
+/* 总览资产族色（2026-12-16 用户修订：族色深色调可辨识，同族深浅区分个股）。
+ * 亮色主题 = 方案深色值；暗色主题（TSP 默认）= 同族提亮可辨识值。 */
+:root {
+  --fam-stock: #991b1b; --fam-bond: #1e3a8a; --fam-com: #a16207; --fam-fx: #166534;
+  --ov-s1: #991b1b; --ov-s2: #7f1d1d; --ov-s3: #b91c1c; --ov-s4: #dc2626;
+  --ov-s5: #9f1239; --ov-s6: #ef4444; --ov-s7: #c53030;
+  --ov-bond: #1e3a8a; --ov-c1: #a16207; --ov-c2: #854d0e;
+  --ov-f1: #166534; --ov-f2: #15803d;
+}
+html.dark {
+  --fam-stock: #f87171; --fam-bond: #60a5fa; --fam-com: #f59e0b; --fam-fx: #4ade80;
+  --ov-s1: #f87171; --ov-s2: #fca5a5; --ov-s3: #ef4444; --ov-s4: #fb7185;
+  --ov-s5: #f43f5e; --ov-s6: #fda4af; --ov-s7: #e11d48;
+  --ov-bond: #60a5fa; --ov-c1: #f59e0b; --ov-c2: #fbbf24;
+  --ov-f1: #4ade80; --ov-f2: #86efac;
+}
