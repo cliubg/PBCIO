@@ -30,6 +30,12 @@ export function DailyReminders() {
     <Records rows={(query.data?.reminders ?? []).map(row => ({ ...row, condition: row.direction === 'gte' ? '达到或高于' : '达到或低于', enabled_label: row.enabled ? '已启用' : '已暂停' }))} columns={[['symbol', '标的'], ['condition', '收盘条件'], ['level', '价格'], ['currency', '币种'], ['enabled_label', '状态']]} onSelect={setSelected} />
     {selected && <Button disabled={save.isPending} onClick={() => save.mutate()}>{selected.enabled ? '暂停此提醒' : '按当前价基重新启用此提醒'}</Button>}
     {query.data?.health?.status === 'failed' && <Notice empty={'最近检查失败 ' + String(query.data.health.error) + '，请核数据源和更新任务。'} />}
-    <h3 className="text-sm font-medium">触发记录</h3><Records rows={[...(query.data?.events ?? [])].reverse()} columns={[['date', '实际交易日'], ['symbol', '标的'], ['close', '收盘'], ['level', '提醒价'], ['quote_source', '行情来源'], ['message', '结果']]} />
+    {/* 批次·长表图示化 C1：触发记录降级——事件日志收进折叠默认收起，规则表保持首屏 */}
+    <details aria-label="触发记录" className="rounded-lg border border-border p-3">
+      <summary className="cursor-pointer text-sm font-medium">触发记录（{(query.data?.events ?? []).length} 条）</summary>
+      <div className="mt-3">
+        <Records rows={[...(query.data?.events ?? [])].reverse()} columns={[['date', '实际交易日'], ['symbol', '标的'], ['close', '收盘'], ['level', '提醒价'], ['quote_source', '行情来源'], ['message', '结果']]} />
+      </div>
+    </details>
   </section>
 }
