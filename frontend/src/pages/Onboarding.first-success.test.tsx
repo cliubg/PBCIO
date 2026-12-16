@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 批次7 三步旅程：结构断言 + 首个可核对结果 + 完成流程回归（原五步用例语义保留）。
+// 批次7 三步旅程：结构断言 + 样本结果 + 完成流程回归（原五步用例语义保留）。
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, useLocation } from 'react-router-dom'
@@ -104,7 +104,7 @@ it('三步结构：进度条三段 + 法律文本保留 + 六任务卡 + 首个�
 
   // 进度条三段（位置/样式沿用现状，段数按三步渲染）
   const steps = [...host.querySelectorAll('ol[aria-label="初始设置进度"] li')].map(li => li.textContent?.trim())
-  expect(steps).toEqual(['使用须知', '选研究任务', '第一个可核对结果'])
+  expect(steps).toEqual(['使用须知', '选研究任务', '样本结果'])
 
   // 第 1 步：免责/许可文本信息不丢失（含折叠全文入口）
   expect(host.textContent).toContain('不内置策略')
@@ -113,10 +113,10 @@ it('三步结构：进度条三段 + 法律文本保留 + 六任务卡 + 首个�
   expect(host.textContent).toContain('查看软件许可')
   expect(host.textContent).toContain('我已了解，继续')
 
-  // 第 2 步：六任务卡（标题 + 30–60 秒 + 一句问题 + 使用样本开始），密钥不进首次门槛
+  // 第 2 步：六任务卡（标题 + 30–60 秒 + 一句问题 + 用样本开始），密钥不进首次门槛
   await act(async () => buttonByText('我已了解，继续').click())
   const cards = [...host.querySelectorAll('section[aria-labelledby="onboarding-tasks-title"] div.rounded-xl')]
-    .filter(card => card.textContent?.includes('使用样本开始'))
+    .filter(card => card.textContent?.includes('用样本开始'))
   expect(cards).toHaveLength(6)
   for (const label of ['股票研究', '债券研究', '指数研究', '公募基金研究', '外汇与商品研究', 'AI 研究']) {
     expect(host.textContent).toContain(label)
@@ -126,37 +126,37 @@ it('三步结构：进度条三段 + 法律文本保留 + 六任务卡 + 首个�
   expect(host.textContent).not.toContain('配置数据源')
   expect(host.querySelectorAll('input[type="password"]')).toHaveLength(0)
 
-  // 第 3 步：第一个可核对结果（四瓷贴 + 内置演示数据徽标）+ 完成双出口 + 连接我的数据（首成功之后）
-  await act(async () => buttonByText('继续：看第一个可核对结果').click())
+  // 第 3 步：样本结果（四瓷贴 + 内置演示数据徽标）+ 完成双出口 + 连接我的数据（首成功之后）
+  await act(async () => buttonByText('下一步').click())
   await until(() => host.textContent?.includes('样本区间') ?? false, '四瓷贴')
-  expect(host.textContent).toContain('第一个可核对结果 · 股票研究')
+  expect(host.textContent).toContain('样本结果 · 股票研究')
   expect(host.textContent).toContain('内置演示数据')
   expect(host.textContent).toContain('数据截止')
   expect(host.textContent).toContain('样本行数')
   expect(host.textContent).toContain('价格口径')
   expect(host.querySelector('svg[aria-label="内置样本走势"]')).not.toBeNull()
   expect(host.textContent).toContain('进入面板')
-  expect(host.textContent).toContain('先看离线样本研究')
+  expect(host.textContent).toContain('先看样本研究')
   expect(host.textContent).toContain('连接我的数据')
 })
 
-it('任务卡「使用样本开始」直达该任务的首个结果（切债券任务回显对应样本）', async () => {
+it('任务卡「用样本开始」直达该任务的样本结果（切债券任务回显对应样本）', async () => {
   await renderOnboarding()
   await act(async () => buttonByText('我已了解，继续').click())
-  await act(async () => buttonByText('使用样本开始').click())
-  await until(() => host.textContent?.includes('第一个可核对结果') ?? false, '首个结果')
+  await act(async () => buttonByText('用样本开始').click())
+  await until(() => host.textContent?.includes('样本结果') ?? false, '样本结果')
   // 默认任务=股票（第一张卡）
-  expect(host.textContent).toContain('第一个可核对结果 · 股票研究')
+  expect(host.textContent).toContain('样本结果 · 股票研究')
   expect(api.pbcioSampleObservations).toHaveBeenCalledWith('daily', expect.objectContaining({ symbol: '600519.SH' }))
 })
 
 it('offers an offline sample path from the onboarding finish actions', async () => {
   await renderOnboarding()
   await act(async () => buttonByText('我已了解，继续').click())
-  await act(async () => buttonByText('继续：看第一个可核对结果').click())
-  await until(() => host.textContent?.includes('先看离线样本研究') ?? false, 'sample 出口')
+  await act(async () => buttonByText('下一步').click())
+  await until(() => host.textContent?.includes('先看样本研究') ?? false, 'sample 出口')
 
-  const sampleButton = buttonByText('先看离线样本研究')
+  const sampleButton = buttonByText('先看样本研究')
   await act(async () => sampleButton.click())
   expect(api.completeOnboarding).toHaveBeenCalledTimes(1)
   expect(pbcioFirstSuccessUrl()).toContain('data_mode=sample')
@@ -167,7 +167,7 @@ it('completes onboarding and enters the dashboard through the three steps', asyn
   await renderOnboarding()
 
   await act(async () => buttonByText('我已了解，继续').click())
-  await act(async () => buttonByText('继续：看第一个可核对结果').click())
+  await act(async () => buttonByText('下一步').click())
   await until(() => host.textContent?.includes('进入面板') ?? false, '完成出口')
   await act(async () => buttonByText('进入面板').click())
 
