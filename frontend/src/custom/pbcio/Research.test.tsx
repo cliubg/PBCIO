@@ -1474,7 +1474,7 @@ it('renders the FX conclusion, coverage, and three same-source questions', async
 
   await mount(<Assets />, '/research/fx?symbol=DEXCHUS&start=2026-12-01&end=2026-12-08')
 
-  expect(host.textContent).toContain('当前可研究序列 4 条')
+  expect(host.textContent).not.toContain('当前可研究序列 4 条')
   const conclusion = host.querySelector('[aria-label="当前结论"]')!
   const coverage = host.querySelector('[aria-label="来源与覆盖"]')!
   const ai = host.querySelector('[aria-label="页面 AI"]')!
@@ -2205,8 +2205,8 @@ it('aligns the commodity branch with the four-layer structure and keeps bond-onl
 
   await mount(<Assets />, '/research/commodities?symbol=DCOILWTICO&start=2026-12-01&end=2026-12-08')
 
-  expect(host.textContent).toContain('当前可研究序列 4 条')
-  expect(host.textContent).toContain('不代表完整商品市场')
+  expect(host.textContent).not.toContain('当前可研究序列 4 条')
+  expect(host.textContent).not.toContain('不代表完整商品市场')
   const conclusion = host.querySelector('[aria-label="当前结论"]')!
   const coverage = host.querySelector('[aria-label="来源与覆盖"]')!
   const ai = host.querySelector('[aria-label="页面 AI"]')!

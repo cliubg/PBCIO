@@ -243,7 +243,6 @@ export function Assets() {
         ? '来源读取中'
         : '来源未返回'
       : displayValue(observationSource)
-  const provenance = <div className="space-y-2 text-xs leading-6 text-secondary"><p>来源 {displaySourceLabel}，实际观察日 {displayValue(latestObservation?.date)}{latestObservation?.frequency ? '，' + (({ daily: '日频', weekly: '周频', monthly: '月频' } as Record<string, string>)[String(latestObservation.frequency)] || String(latestObservation.frequency)) : ''}</p>{Boolean(latestObservation?.definition ?? latestObservation?.name) && <details aria-label="口径"><summary className="cursor-pointer select-none">口径</summary><p className="mt-0.5">口径 {displayValue(latestObservation?.definition ?? latestObservation?.name)}</p></details>}{kind === 'bonds' && !tenor.length && <p>所选期限尚无已发布历史</p>}{issues.map(issue => <Notice key={String(issue.id || issue.symbol)} error={String(issue.message || '该来源存在已登记数据问题，请查看数据源管理。')} />)}</div>
   const liveResearchContext = useResearchContext()
   const expectedContextSymbol = tab === 'spread' ? credit : tab === 'bond' ? params.get('bond') || '' : symbol
   const contextReady = liveResearchContext?.route === location.pathname
@@ -564,9 +563,8 @@ export function Assets() {
               {(kind === 'fx' ? FX : COMMODITIES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select></label>
           </div>
-          <p className="text-xs text-secondary">当前可研究序列 4 条，仅覆盖内置参考序列，不代表{kind === 'fx' ? '完整外汇市场' : '完整商品市场'}。</p>
-          {provenance}
         </div>
+        {issues.map(issue => <Notice key={String(issue.id || issue.symbol)} error={String(issue.message || '该来源存在已登记数据问题，请查看数据源管理。')} />)}
         {kind === 'fx' && (
           <L1MetricBand
             metrics={fxL1Metrics(all, fxSummary, { start, end, source: displaySourceLabel, asOf: fxLatestDate })}
