@@ -259,3 +259,35 @@ def test_set_config_validates_pairs_and_reports_status(tmp_path):
     assert status['targets'][0]['active_source'] == 'yahoo'
     assert status['targets'][0]['consecutive_failures'] == 0
     assert events_of(service, 'config_updated')
+
+
+# ---------------------------------------------------------------- 多源读取兜底（路由缺失）
+
+
+def test_read_fallback_uses_selfheal_active_source_when_route_missing(tmp_path):
+    """路由缺失 + 多来源都有该标的时，按自愈目标的活跃源读取，而不是返回多源歧义空结果。"""
+    service = make_service(tmp_path, selfheal_config=default_config())
+    publish_days(service, 'yahoo', 'HSI.HK', ['2026-12-10'])
+    publish_days(service, 'eastmoney', 'HSI.HK', ['2026-12-11'])
+    assert 'daily:HSI.HK' not in service.config()['routes']
+
+    result = service.observations('daily', 'HSI.HK', start='2026-12-01')
+    assert result['rows'] and result['source'] == 'yahoo'
+    assert 'reason' not in result
+
+    # 显式路由仍优先：切到备源后读备源
+    service.set_routes({**service.config()['routes'], 'daily:HSI.HK': 'eastmoney'})
+    switched = service.observations('daily', 'HSI.HK', start='2026-12-01')
+    assert switched['source'] == 'eastmoney'
+    assert switched['rows'][0]['date'] == '2026-12-11'
+
+
+def test_read_without_selfheal_target_keeps_ambiguity_reason(tmp_path):
+    """未声明自愈目标的多源标的，行为不变：返回空结果 + 多源歧义提示。"""
+    service = make_service(tmp_path)
+    publish_days(service, 'yahoo', 'HSI.HK', ['2026-12-10'])
+    publish_days(service, 'eastmoney', 'HSI.HK', ['2026-12-11'])
+
+    result = service.observations('daily', 'HSI.HK', start='2026-12-01')
+    assert result['rows'] == []
+    assert '多个来源' in result.get('reason', '')

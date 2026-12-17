@@ -110,6 +110,26 @@ def active_source(target: dict, config: dict) -> str:
     return (config.get("routes") or {}).get(target_key(target)) or target["primary"]
 
 
+def find_target(config: dict, dataset: str, symbol: str) -> dict | None:
+    """按 (dataset, symbol) 找自愈目标；未命中返回 None。"""
+    for target in (config.get("selfheal") or {}).get("targets", []):
+        if target.get("dataset") == dataset and target.get("symbol") == symbol:
+            return target
+    return None
+
+
+def read_fallback_source(config: dict, dataset: str, symbol: str, available: list[str]) -> str:
+    """读取路由缺失且多源歧义时的只读兜底：用自愈目标的活跃源（显式路由优先，否则主源）。
+
+    只读兜底不改路由：显式路由、路由切换（含 failover）仍按原语义优先。
+    """
+    target = find_target(config, dataset, symbol)
+    if not target:
+        return ""
+    active = active_source(target, config)
+    return active if active in available else ""
+
+
 def _threshold(section: dict, target: dict) -> int:
     return int(target.get("failure_threshold") or section["failure_threshold"])
 
