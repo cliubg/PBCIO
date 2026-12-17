@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { QK } from '@/lib/queryKeys'
 import { Button, Notice } from '../ui'
-import { DM, daysBehind, fmtPbcioTime } from './config'
+import { DM, daysBehind, fmtPbcioTime, planStaleWarnDays } from './config'
 import { FAILED_JOB_STATUSES } from './shared'
 import type { ScheduleRow } from './shared'
 
@@ -24,7 +24,7 @@ export function jobDay08(iso: string): string | null {
   return new Date(at + 8 * 3600_000).toISOString().slice(0, 10)
 }
 
-const STATE_RANK = { failed: 0, stale: 1, running: 2, normal: 3 } as const
+const STATE_RANK = { failed: 0, stale: 1, running: 2, normal: 3, disabled: 4 } as const
 type PlanState = keyof typeof STATE_RANK
 
 /** 运行状态页内容（Data.tsx Status() 组装 ResearchHeader + 本组件）。 */
@@ -75,8 +75,9 @@ export function DataStatusPage() {
     const runningJob = own.find(job => job.status === 'running' || job.status === 'queued') ?? null
     const coverage = planCoverage[plan.id]
     const behind = daysBehind(coverage?.last_date)
-    const stale = behind !== null && behind > DM.stale_warn_days
-    const state: PlanState = failedJob ? 'failed' : stale ? 'stale' : runningJob ? 'running' : 'normal'
+    const enabled = plan.enabled !== false
+    const stale = enabled && behind !== null && behind > planStaleWarnDays(plan.label)
+    const state: PlanState = !enabled ? 'disabled' : failedJob ? 'failed' : stale ? 'stale' : runningJob ? 'running' : 'normal'
     const succeeded = own.filter(job => job.status === 'succeeded').length
     return { plan, coverage, stale, state, failedJob, runningJob, succeeded, index }
   })
@@ -106,19 +107,22 @@ export function DataStatusPage() {
     failed: 'bg-danger',
     stale: 'bg-warning',
     running: 'bg-accent',
-    normal: 'bg-bear'
+    normal: 'bg-bear',
+    disabled: 'bg-muted'
   }
   const stateLabel: Record<PlanState, string> = {
     failed: '失败',
     stale: '水位过期',
     running: '运行中',
-    normal: '正常'
+    normal: '正常',
+    disabled: '已停用'
   }
   const stateCls: Record<PlanState, string> = {
     failed: 'font-semibold text-danger',
     stale: 'font-semibold text-[#B54708]',
     running: '',
-    normal: ''
+    normal: '',
+    disabled: 'text-secondary'
   }
   const edgeCls: Partial<Record<PlanState, string>> = {
     failed: 'shadow-[inset_2.5px_0_0_#E5484D]',
@@ -190,7 +194,9 @@ export function DataStatusPage() {
                         {row.runningJob && <span className="ml-1 text-secondary">运行中</span>}
                       </td>
                       <td className="px-2 py-1">
-                        {row.failedJob
+                        {row.state === 'disabled'
+                          ? <span className="text-secondary">—</span>
+                          : row.failedJob
                           ? <Button onClick={() => retry.mutate(row.failedJob.id)}>重跑</Button>
                           : row.stale
                             ? (

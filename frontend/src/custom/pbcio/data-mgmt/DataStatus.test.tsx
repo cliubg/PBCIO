@@ -235,3 +235,38 @@ it('task-91 API 失败：错误态给原因 + 重试按钮，点重试重新拉�
   // 冲刷点重试后的结算, 避免其状态更新落在测试收尾的 act 之外
   for (let i = 0; i < 6; i++) await act(async () => { await Promise.resolve() })
 })
+
+
+it('周期口径：周度/月末按周期放宽容忍；停用计划不再报水位过期', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-14T02:00:00Z')) // 12-14 10:00 (+08)
+  const plans = [
+    { id: 'p-weekly', label: '美元兑人民币 H.10 周度更新', enabled: true, interval_minutes: 1440, priority: 1, request: { source: 'fed_h10', dataset: 'series', params: {} } },
+    { id: 'p-month', label: '恒生/国企指数月末估值更新', enabled: true, interval_minutes: 1440, priority: 1, request: { source: 'hsi', dataset: 'index_valuation', params: {} } },
+    { id: 'p-daily', label: 'WTI 库欣现货日度更新', enabled: true, interval_minutes: 1440, priority: 1, request: { source: 'eia', dataset: 'series', params: {} } },
+    { id: 'p-off', label: '恒生指数日度更新（Yahoo）', enabled: false, interval_minutes: 1440, priority: 1, request: { source: 'yahoo', dataset: 'daily', params: {} } },
+  ]
+  mocks.sources.mockResolvedValue({
+    sources: [],
+    routes: {},
+    schedules: plans,
+    plan_coverage: {
+      'p-weekly': { scope: 'symbol', last_date: '2026-12-08' }, // 落后 6 天，周度容忍 10 天
+      'p-month': { scope: 'source_dataset', last_date: '2026-11-30' }, // 落后 14 天，月末容忍 45 天
+      'p-daily': { scope: 'symbol', last_date: '2026-12-08' }, // 落后 6 天，日度阈值 3 天 → 水位过期
+      'p-off': { scope: 'symbol', last_date: '2026-12-11' }, // 已停用 → 不报过期
+    },
+    generation: 1,
+  })
+  mocks.jobs.mockResolvedValue({ jobs: [job({ id: 'j-other', created_at: '2026-12-14T01:00:00Z' })] })
+  await mount(<DataStatusPage />)
+  await vi.waitFor(() => expect(node.querySelectorAll('[data-element="status-row"]').length).toBe(4))
+  const rowOf = (id: string) => [...node.querySelectorAll('[data-element="status-row"]')].find(row => row.textContent?.includes(id))!
+  expect(rowOf('p-weekly').getAttribute('data-state')).toBe('normal')
+  expect(rowOf('p-month').getAttribute('data-state')).toBe('normal')
+  expect(rowOf('p-daily').getAttribute('data-state')).toBe('stale')
+  expect(rowOf('p-daily').textContent).toContain('水位过期')
+  expect(rowOf('p-off').getAttribute('data-state')).toBe('disabled')
+  expect(rowOf('p-off').textContent).toContain('已停用')
+  expect(rowOf('p-off').textContent).not.toContain('水位过期')
+})
