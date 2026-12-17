@@ -2060,7 +2060,8 @@ class ResearchService:
         return result
 
     def _observation_source(self, dataset: str, symbol: str, source: str = "") -> tuple[str, list[str]]:
-        routes = self.config()["routes"]
+        config = self.config()
+        routes = config["routes"]
         market_route = ""
         if dataset == "daily" and symbol.endswith(".US") and routes.get("daily:US"):
             references = self.store.rows("catalog", symbol=symbol, limit=100)
@@ -2076,6 +2077,9 @@ class ResearchService:
             elif len(available) > 1:
                 references = self.store.rows("catalog", symbol=symbol, limit=100)
                 selected_source = next((row["source"] for row in reversed(references) if row.get("source") in available), "")
+                if not selected_source:
+                    # 自愈目标已声明主备源时，路由缺失按活跃源读取，避免多源歧义把页面打成空数据。
+                    selected_source = selfheal.read_fallback_source(config, dataset, symbol, available)
                 if not selected_source:
                     return "", available
         return selected_source, []
