@@ -76,7 +76,7 @@ export function DataStatusPage() {
     const coverage = planCoverage[plan.id]
     const behind = daysBehind(coverage?.last_date)
     const enabled = plan.enabled !== false
-    const stale = enabled && behind !== null && behind > planStaleWarnDays(plan.label)
+    const stale = enabled && behind !== null && behind > planStaleWarnDays(plan.label, plan.request?.source)
     const state: PlanState = !enabled ? 'disabled' : failedJob ? 'failed' : stale ? 'stale' : runningJob ? 'running' : 'normal'
     const succeeded = own.filter(job => job.status === 'succeeded').length
     return { plan, coverage, stale, state, failedJob, runningJob, succeeded, index }

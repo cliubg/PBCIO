@@ -245,6 +245,7 @@ it('周期口径：周度/月末按周期放宽容忍；停用计划不再报水
     { id: 'p-month', label: '恒生/国企指数月末估值更新', enabled: true, interval_minutes: 1440, priority: 1, request: { source: 'hsi', dataset: 'index_valuation', params: {} } },
     { id: 'p-daily', label: 'WTI 库欣现货日度更新', enabled: true, interval_minutes: 1440, priority: 1, request: { source: 'eia', dataset: 'series', params: {} } },
     { id: 'p-off', label: '恒生指数日度更新（Yahoo）', enabled: false, interval_minutes: 1440, priority: 1, request: { source: 'yahoo', dataset: 'daily', params: {} } },
+    { id: 'p-siblis', label: '境外指数估值月末更新（siblis HSI.HK）', enabled: true, interval_minutes: 1440, priority: 1, request: { source: 'siblis', dataset: 'index_valuation', params: {} } },
   ]
   mocks.sources.mockResolvedValue({
     sources: [],
@@ -255,12 +256,13 @@ it('周期口径：周度/月末按周期放宽容忍；停用计划不再报水
       'p-month': { scope: 'source_dataset', last_date: '2026-11-30' }, // 落后 14 天，月末容忍 45 天
       'p-daily': { scope: 'symbol', last_date: '2026-12-08' }, // 落后 6 天，日度阈值 3 天 → 水位过期
       'p-off': { scope: 'symbol', last_date: '2026-12-11' }, // 已停用 → 不报过期
+      'p-siblis': { scope: 'symbol', last_date: '2026-09-30' }, // siblis 免费层季末快照：落后 75 天仍在 200 天容忍内
     },
     generation: 1,
   })
   mocks.jobs.mockResolvedValue({ jobs: [job({ id: 'j-other', created_at: '2026-12-14T01:00:00Z' })] })
   await mount(<DataStatusPage />)
-  await vi.waitFor(() => expect(node.querySelectorAll('[data-element="status-row"]').length).toBe(4))
+  await vi.waitFor(() => expect(node.querySelectorAll('[data-element="status-row"]').length).toBe(5))
   const rowOf = (id: string) => [...node.querySelectorAll('[data-element="status-row"]')].find(row => row.textContent?.includes(id))!
   expect(rowOf('p-weekly').getAttribute('data-state')).toBe('normal')
   expect(rowOf('p-month').getAttribute('data-state')).toBe('normal')
@@ -269,4 +271,5 @@ it('周期口径：周度/月末按周期放宽容忍；停用计划不再报水
   expect(rowOf('p-off').getAttribute('data-state')).toBe('disabled')
   expect(rowOf('p-off').textContent).toContain('已停用')
   expect(rowOf('p-off').textContent).not.toContain('水位过期')
+  expect(rowOf('p-siblis').getAttribute('data-state')).toBe('normal')
 })
