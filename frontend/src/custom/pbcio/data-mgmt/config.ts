@@ -12,9 +12,11 @@ export const DM = {
   jobs_summary_window_h: 24
 } as const
 
-/** 计划水位的过期阈值（日历日）：按计划标签声明的周期放宽，避免周度/月末计划被按 3 天误报。
+/** 计划水位的过期阈值（日历日）：按来源/计划标签声明的周期放宽，避免周度/月末/季末快照被按 3 天误报。
+ * siblis 免费层是季度/半年快照（实测最近两次间隔 181 天，最新 2026-09-30）→ 200 天；
  * 标签含「月末」→ 45 天；含「周度」→ 10 天；其余（日度或未写周期）沿用 DM.stale_warn_days。 */
-export function planStaleWarnDays(label?: string | null): number {
+export function planStaleWarnDays(label?: string | null, source?: string | null): number {
+  if (source === 'siblis') return 200
   const text = label || ''
   if (text.includes('月末')) return 45
   if (text.includes('周度')) return 10
