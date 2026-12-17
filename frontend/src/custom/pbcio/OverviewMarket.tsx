@@ -58,8 +58,8 @@ const QUADRANT_ASSETS: AssetSpec[] = [
 
 /** 数据缺口资产：不足半年不入图、不参与计算（方案第四节）。 */
 const GAP_ASSETS: AssetSpec[] = [
-  { key: 'xau', name: '伦敦金现货', symbol: 'XAUUSD.FXCM', dataset: 'series', family: 'commodity', colorVar: 'var(--ov-c1)', href: '/research/commodities?' + new URLSearchParams({ symbol: 'XAUUSD.FXCM' }) },
-  { key: 'xag', name: '伦敦银', symbol: 'XAGUSD.FXCM', dataset: 'series', family: 'commodity', colorVar: 'var(--ov-c2)', href: '/research/commodities?' + new URLSearchParams({ symbol: 'XAGUSD.FXCM' }) },
+  { key: 'xau', name: '伦敦金现货', symbol: 'XAUUSD.FXCM', dataset: 'series', family: 'commodity', colorVar: 'var(--ov-c3)', href: '/research/commodities?' + new URLSearchParams({ symbol: 'XAUUSD.FXCM' }) },
+  { key: 'xag', name: '伦敦银', symbol: 'XAGUSD.FXCM', dataset: 'series', family: 'commodity', colorVar: 'var(--ov-c4)', href: '/research/commodities?' + new URLSearchParams({ symbol: 'XAGUSD.FXCM' }) },
 ]
 
 interface MarketCardSpec {
@@ -168,7 +168,8 @@ export function useMarketOverview(): MarketOverviewData {
     const quadrant = QUADRANT_ASSETS.map(spec => ({ key: spec.key, dataset: spec.dataset, symbol: spec.symbol, source: spec.source ?? '', withWindow: true }))
     const cards = MARKET_CARDS.filter(spec => !quadrant.some(item => item.key === spec.key))
       .map(spec => ({ key: spec.key, dataset: spec.dataset, symbol: spec.symbol, source: spec.source ?? '', withWindow: true }))
-    const gaps = GAP_ASSETS.map(spec => ({ key: spec.key, dataset: spec.dataset, symbol: spec.symbol, source: spec.source ?? '', withWindow: false }))
+    // 缺口资产也按同一窗口取数：窗口满了（>=121 个交易日）就自动入图，不够才留在缺口区。
+    const gaps = GAP_ASSETS.map(spec => ({ key: spec.key, dataset: spec.dataset, symbol: spec.symbol, source: spec.source ?? '', withWindow: true }))
     return [...quadrant, ...cards, ...gaps]
   }, [])
   const results = useQueries({
@@ -191,7 +192,7 @@ export function useMarketOverview(): MarketOverviewData {
   })
   const byKey = new Map(specs.map((spec, index) => [spec.key, results[index]]))
 
-  const assets: MarketAssetStat[] = QUADRANT_ASSETS.map(spec => {
+  const toAsset = (spec: AssetSpec): MarketAssetStat => {
     const query = byKey.get(spec.key)
     if (!query?.data && query?.isLoading) {
       return { key: spec.key, name: spec.name, symbol: spec.symbol, family: spec.family, colorVar: spec.colorVar, href: spec.href, dataset: spec.dataset, source: '', status: 'loading', pointsCount: 0, first: null, last: null, returnPct: null, volPct: null, lagDays: null }
@@ -208,7 +209,12 @@ export function useMarketOverview(): MarketOverviewData {
       status: stats.available ? 'ok' : 'gap', pointsCount: points.length,
       first: stats.first, last: stats.last, returnPct: stats.returnPct, volPct: stats.volPct, lagDays: null,
     }
-  })
+  }
+  // 原「固定缺口」资产（伦敦金现货/伦敦银）：窗口数据够 121 个交易日就视为可入图资产，并入四象限/表现条/中位数；
+  // 不够仍是缺口（gapItems）。两张图、族色与工具提示同其他资产。
+  const quadrantStats = QUADRANT_ASSETS.map(toAsset)
+  const gapStats = GAP_ASSETS.map(toAsset)
+  const assets: MarketAssetStat[] = [...quadrantStats, ...gapStats.filter(item => item.status === 'ok')]
 
   const computed = assets.filter(item => item.status === 'ok')
   const returns = computed.map(item => item.returnPct as number)
@@ -258,22 +264,12 @@ export function useMarketOverview(): MarketOverviewData {
   const bottomVols = [...withLag].sort((left, right) => (left.volPct ?? 0) - (right.volPct ?? 0)).slice(0, 2)
 
   const gapItems: GapItem[] = []
-  for (const item of assets) {
+  for (const item of [...quadrantStats, ...gapStats]) {
     if (item.status === 'gap') {
       gapItems.push({ key: item.key, name: item.name, note: `仅 ${item.pointsCount} 个交易日（${item.first ?? '—'} 至 ${item.last ?? '—'}）` })
     } else if (item.status === 'error') {
       gapItems.push({ key: item.key, name: item.name, note: '读取失败' })
     }
-  }
-  for (const spec of GAP_ASSETS) {
-    const query = byKey.get(spec.key)
-    if (query?.isError) {
-      gapItems.push({ key: spec.key, name: spec.name, note: '读取失败' })
-      continue
-    }
-    if (!query?.data) continue
-    const points = marketPoints(query.data.rows ?? [])
-    gapItems.push({ key: spec.key, name: spec.name, note: `仅 ${points.length} 个交易日（${points[0]?.date ?? '—'} 至 ${points.at(-1)?.date ?? '—'}）` })
   }
 
   const sourceNames = [...new Set(withLag.filter(item => item.source).map(item => SOURCE_NAMES[item.source] || item.source))].sort()
