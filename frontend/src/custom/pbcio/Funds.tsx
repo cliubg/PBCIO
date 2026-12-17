@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { QK } from '@/lib/queryKeys'
 import { useResearchContext } from '@/lib/researchContext'
@@ -13,6 +13,7 @@ import {
 } from './ui'
 import { L1MetricBand } from './L1MetricBand'
 import { FundPerspectiveStrip, cr10Percent, fundL1Metrics, termSpreadBp } from './FundL1Band'
+import { FundCatalogOverview } from './FundCatalogOverview'
 
 const PROFILE_FIELDS: readonly (readonly [string, string])[] = [
   ['name', '基金名称'], ['symbol', '份额代码'], ['fund_type', '投资类型'], ['invest_type', '投资风格'],
@@ -22,6 +23,13 @@ const PROFILE_FIELDS: readonly (readonly [string, string])[] = [
 ]
 
 const DATASETS: Record<string, string> = { profile: 'fund_profiles', nav: 'fund_nav', managers: 'fund_managers', dividends: 'fund_dividends', holdings: 'fund_holdings', assets: 'fund_assets', filings: 'fund_filings' }
+
+/** 目录概览带的分类展示顺序（2026-12-17 第二轮方案）；接口 categories 里的未知分类排在后面。 */
+const FUND_CATEGORY_ORDER = ['股票型', '混合型', '债券型', '货币型', 'REITs', '其他']
+const fundCategoryRank = (name: string) => {
+  const index = FUND_CATEGORY_ORDER.indexOf(name)
+  return index === -1 ? FUND_CATEGORY_ORDER.length : index
+}
 
 type FundQuestion = { id: string; title: string; prompt: string; disabledReason?: string }
 type FundQueryIssue = { title: string; error: unknown; retry: () => void }
@@ -257,6 +265,26 @@ export function Funds() {
   const offset = Number(params.get('offset') || 0)
   const query = { q, asset_type: 'fund', category, operation, investment, invest_type: investType, market: 'CN', offset, limit: 40 }
   const catalog = useQuery({ queryKey: QK.pbcioCatalog(query), queryFn: () => api.pbcioCatalog(query) })
+  // 目录概览带（第二轮）：总量与分类计数来自目录接口；失败只隐藏概览带，不影响列表。
+  const overviewBase = useQuery({
+    queryKey: QK.pbcioCatalog({ asset_type: 'fund', market: 'CN', limit: 1 }),
+    queryFn: () => api.pbcioCatalog({ asset_type: 'fund', market: 'CN', limit: 1 }),
+    staleTime: 300000, retry: false,
+  })
+  const overviewCategories = [...(overviewBase.data?.categories ?? [])].sort((a, b) => fundCategoryRank(a) - fundCategoryRank(b))
+  const overviewCounts = useQueries({
+    queries: overviewCategories.map(category => ({
+      queryKey: QK.pbcioCatalog({ asset_type: 'fund', market: 'CN', category, limit: 1 }),
+      queryFn: () => api.pbcioCatalog({ asset_type: 'fund', market: 'CN', category, limit: 1 }),
+      staleTime: 300000, retry: false, enabled: !symbol,
+    })),
+  })
+  const overviewLoading = overviewBase.isLoading || overviewCounts.some(result => result.isLoading)
+  const overviewFailed = overviewBase.isError || overviewCounts.some(result => result.isError)
+  const overviewCategoryCounts = overviewCategories.map((category, index) => ({
+    category, count: overviewCounts[index]?.data?.total ?? 0,
+  }))
+  const hasCatalogFilter = Boolean(q || category || operation || investment || investType)
   const qc = useQueryClient()
   const selectedQuery = { symbol }
   const identityQuery = { q: symbol, asset_type: 'fund', limit: 5 }
@@ -517,6 +545,16 @@ export function Funds() {
       filters: contextFilters,
     }} />
     <div className="pbcio-body space-y-5">
+      {!symbol && !overviewFailed && (
+        <FundCatalogOverview
+          total={overviewBase.data?.total ?? 0}
+          categories={overviewCategoryCounts}
+          activeCategory={category}
+          filteredTotal={hasCatalogFilter ? catalog.data?.total ?? null : null}
+          loading={overviewLoading}
+          onSelect={value => update({ category: value, offset: '', symbol: '' })}
+        />
+      )}
       <div className="pbcio-controls">
         <input aria-label="搜索公募基金或经理" className={inputClass} placeholder="基金代码、名称、经理或管理公司" value={q} onChange={event => update({ q: event.target.value, offset: '' })} />
         <label className="text-sm">分类 <select value={category} className={inputClass} onChange={event => update({ category: event.target.value, offset: '', symbol: '' })}>
