@@ -482,3 +482,18 @@ html.dark .pb-fx [role="dialog"][aria-label="AI 本页可做"] {
 .pb-fx section[aria-label="自动更新计划"] td:nth-child(2),
 .pb-fx section[aria-label="自动更新计划"] td:nth-child(3),
 .pb-fx section[aria-label="自动更新计划"] td:nth-child(4) { white-space: nowrap; }
+
+/* ---------- 20. 债券/外汇/商品 研究条件紧凑卡（第三轮首屏） ---------- */
+.pb-fx .pb-asset-cond {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid hsl(var(--border));
+  border-left: 3px solid hsl(var(--gold));
+  border-radius: 8px;
+  background: linear-gradient(135deg, hsl(var(--surface)), hsl(var(--gold) / .04));
+  animation: pb-rise .5s var(--pb-ease) backwards;
+}
+.pb-fx .pb-asset-cond > p { margin: 0; }
+.pb-fx .pb-asset-cond > div:last-child { line-height: 1.55; }

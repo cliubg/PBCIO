@@ -430,12 +430,12 @@ export function Assets() {
           <BondSearch start={start} end={end} term={term} sources={sourceStatus.data?.sources ?? []} sourceStatusLoading={sourceStatus.isLoading} sourceStatusError={sourceStatus.error} retrySourceStatus={() => { void sourceStatus.refetch() }} />
           <BondActions source="" dataset={activeDataset} symbol={params.get('bond') || ''} start={start} end={end} />
         </> : <>
-          <section aria-label="研究对象与条件" className="space-y-3 rounded-lg border border-border p-3">
+          <section aria-label="研究对象与条件" className="space-y-2 rounded-lg border border-border p-3">
             <h2 className="font-medium">研究对象与条件</h2>
-            <DateRange start={start} end={end} onChange={update} />
             {tab === 'spread' ? <>
               <Tabs value={spreadKind} choices={[['credit', '信用与政策债利差'], ['rating', '等级差'], ['term', '期限差']]} onChange={value => update({ spread_kind: value, ...(value === 'rating' ? { credit: 'CFETS_MTN_AA.CN', benchmark: 'CFETS_MTN_AAA.CN' } : value === 'term' ? { credit: 'CFETS_MTN_AAA.CN' } : { credit: 'CFETS_MTN_AAA.CN', benchmark: 'CFETS_CGB.CN' }) })} />
               <div className="pbcio-controls pbcio-spread-controls">
+                <DateRange start={start} end={end} onChange={update} />
                 <label>研究曲线 <select aria-label="研究曲线" className={inputClass} value={credit} onChange={event => {
                   const next = event.target.value
                   const source = curveCompiler(next, directory.data?.items ?? [])
@@ -452,12 +452,13 @@ export function Assets() {
               </div>
               {spreadKind !== 'term' && !benchmarkCompatible && <div className="flex flex-wrap items-center gap-3 text-sm text-secondary"><span>当前两端口径不兼容，请选择同编制方、同币种的基准。</span><Button onClick={() => update({ benchmark: spreadKind === 'rating' ? benchmarks.find(([id]) => id !== credit)?.[0] || credit : defaultBenchmark })}>使用同源基准</Button></div>}
             </> : <>
-              <div className="pbcio-controls"><label>研究序列 <select className={inputClass} value={symbol} onChange={event => update({ symbol: event.target.value, date: '' })}>
-                {curves.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-              </select></label></div>
               <div className="pbcio-controls">
+                <DateRange start={start} end={end} onChange={update} />
+                <label>研究序列 <select className={inputClass} value={symbol} onChange={event => update({ symbol: event.target.value, date: '' })}>
+                  {curves.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                </select></label>
                 <TermSelect term={term} terms={availableTerms} onChange={value => update({ term: value })} />
-                <label className="text-sm">曲线日期 <select className={inputClass} value={curveDate} onChange={event => update({ date: event.target.value })}>
+                <label>曲线日期 <select className={inputClass} value={curveDate} onChange={event => update({ date: event.target.value })}>
                   {dates.map(day => <option key={day}>{day}</option>)}
                 </select></label>
               </div>
@@ -556,12 +557,16 @@ export function Assets() {
           <BondActions source={String(observationSource || '')} dataset={activeDataset} symbol={tab === 'spread' ? credit : symbol} start={start} end={end} />
         </>
       ) : <>
-        <DateRange start={start} end={end} onChange={update} />
-        <div className="pbcio-controls"><label>研究序列 <select className={inputClass} value={symbol} onChange={event => update({ symbol: event.target.value, date: '' })}>
-          {(kind === 'fx' ? FX : COMMODITIES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select></label></div>
-        <p className="text-xs text-secondary">当前可研究序列 4 条，仅覆盖内置参考序列，不代表{kind === 'fx' ? '完整外汇市场' : '完整商品市场'}。</p>
-        {provenance}
+        <div className="pb-asset-cond">
+          <div className="pbcio-controls">
+            <DateRange start={start} end={end} onChange={update} />
+            <label>研究序列 <select className={inputClass} value={symbol} onChange={event => update({ symbol: event.target.value, date: '' })}>
+              {(kind === 'fx' ? FX : COMMODITIES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select></label>
+          </div>
+          <p className="text-xs text-secondary">当前可研究序列 4 条，仅覆盖内置参考序列，不代表{kind === 'fx' ? '完整外汇市场' : '完整商品市场'}。</p>
+          {provenance}
+        </div>
         {kind === 'fx' && (
           <L1MetricBand
             metrics={fxL1Metrics(all, fxSummary, { start, end, source: displaySourceLabel, asOf: fxLatestDate })}
@@ -603,8 +608,8 @@ export function Assets() {
             </div>
           )}
         </section>
-        <section aria-label="共同日期比较" className="space-y-3"><Button onClick={() => setCompareSymbols(previous => previous.includes(symbol) ? previous.filter(value => value !== symbol) : [...previous.slice(-6), symbol])}>{compareSymbols.includes(symbol) ? '移出比较' : '加入比较'}</Button><span className="ml-3 text-xs text-secondary">{compareSymbols.join('、')}</span><Button disabled={compareSymbols.length < 2 || comparison.isPending} onClick={() => comparison.mutate({ symbols: [...compareSymbols], start, end, generation: observations.data?.generation })}>比较共同观察区间</Button><Notice loading={comparison.isPending} error={comparison.error} empty={comparisonStale ? '比较结果已过期，区间或数据版本已变化，请重新比较。' : comparison.data?.reason} />{comparisonUsable && <ComparisonChart series={comparison.data?.series ?? []} scope={kind + '-comparison'} />}<details aria-label="口径" className="text-xs text-secondary"><summary className="cursor-pointer select-none">比较口径</summary><p className="mt-0.5">{kind === 'fx' ? '比较保留各指标原始方向和原币，仅使用共同有效观测日，不填补周频、月频空档。' : '比较保留各指标原始单位和报价身份，仅使用共同有效观察日，不填补空档，不做单位换算后的高低比较。'}</p></details></section>
         <LineChart rows={all} scope={symbol} unit={String(all.at(-1)?.unit ?? '')} />
+        <section aria-label="共同日期比较" className="space-y-3"><Button onClick={() => setCompareSymbols(previous => previous.includes(symbol) ? previous.filter(value => value !== symbol) : [...previous.slice(-6), symbol])}>{compareSymbols.includes(symbol) ? '移出比较' : '加入比较'}</Button><span className="ml-3 text-xs text-secondary">{compareSymbols.join('、')}</span><Button disabled={compareSymbols.length < 2 || comparison.isPending} onClick={() => comparison.mutate({ symbols: [...compareSymbols], start, end, generation: observations.data?.generation })}>比较共同观察区间</Button><Notice loading={comparison.isPending} error={comparison.error} empty={comparisonStale ? '比较结果已过期，区间或数据版本已变化，请重新比较。' : comparison.data?.reason} />{comparisonUsable && <ComparisonChart series={comparison.data?.series ?? []} scope={kind + '-comparison'} />}<details aria-label="口径" className="text-xs text-secondary"><summary className="cursor-pointer select-none">比较口径</summary><p className="mt-0.5">{kind === 'fx' ? '比较保留各指标原始方向和原币，仅使用共同有效观测日，不填补周频、月频空档。' : '比较保留各指标原始单位和报价身份，仅使用共同有效观察日，不填补空档，不做单位换算后的高低比较。'}</p></details></section>
         {/* 批次·长表图示化 A1：原始观测表折叠收起，整列同值的单位/频率/发布渠道收进表头脚注 */}
         <details aria-label="原始观测" className="rounded-lg border border-border p-3">
           <summary className="cursor-pointer text-sm font-medium">原始观测（{Math.min(all.length, 30)} 条）</summary>
