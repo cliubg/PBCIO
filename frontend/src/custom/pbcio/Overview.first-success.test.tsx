@@ -278,3 +278,26 @@ it('批次2 error 四要素：覆盖接口失败给哪项失败、还能用什�
   const retry = Array.from(alert.querySelectorAll('button')).find(button => button.textContent === '重试')!
   expect(retry).toBeTruthy()
 })
+
+
+it('伦敦金现货/伦敦银历史够 121 个交易日后自动进入总览四象限（资产数变 14）', async () => {
+  mockMarketObservations()
+  const base = vi.mocked(api.pbcioObservations).getMockImplementation()!
+  vi.mocked(api.pbcioObservations).mockImplementation(async (dataset, params) => {
+    const symbol = String(params?.symbol ?? '')
+    if (symbol === 'XAUUSD.FXCM' || symbol === 'XAGUSD.FXCM') {
+      return { symbol, dataset, generation: 1, source: 'tushare', summary: {}, rows: seriesRows(symbol, 'tushare', WINDOW_POINTS + 6, 0.08) }
+    }
+    return base(dataset, params)
+  })
+  await mountOverview()
+  const hero = host.querySelector('[aria-label="全市场核心结论"]')!
+  expect(hero.textContent).toContain('14 项资产近半年收益中位数')
+  const quadrant = host.querySelector('[aria-label="近半年风险收益四象限"]')!
+  expect(quadrant.querySelectorAll('svg a[href^="/research/"]')).toHaveLength(14)
+  expect(quadrant.textContent).toContain('伦敦金现货')
+  expect(quadrant.textContent).toContain('伦敦银')
+  expect(quadrant.textContent).not.toContain('数据缺口（未入图）')
+  const bars = host.querySelector('[aria-label="资产表现条"]')!
+  expect(bars.querySelectorAll('a[href^="/research/"]')).toHaveLength(14)
+})
