@@ -6,13 +6,19 @@ import re
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from .base import FetchResult, ResearchProvider, SourceError, numeric
+from .base import FetchResult, ResearchProvider, SourceError, numeric, resolve_secret
 from .macro import TableParser
 
 _EIA_SERIES = {
     "DCOILWTICO": ("RWTCD", "Cushing, OK WTI Spot Price FOB", "WTI 库欣现货"),
     "DCOILBRENTEU": ("RBRTED", "Europe Brent Spot Price FOB", "Brent 欧洲现货"),
 }
+# 周度原油库存（千桶）：商品框架的原油库存分支；来自 EIA API v2 官方接口，不在现货目录里展示。
+_EIA_STOCK_SERIES = {
+    "WCESTUS1": "美国商业原油库存（不含战略储备）",
+    "WCSSTUS1": "美国战略石油储备原油库存",
+}
+_EIA_STOCK_API = "https://api.eia.gov/v2/petroleum/stoc/wstk/data/"
 _WEEK = re.compile(r"(\d{4}) ([A-Za-z]{3})-\s*(\d{1,2}) to ([A-Za-z]{3})-\s*(\d{1,2})")
 
 
@@ -61,15 +67,56 @@ class EiaSpotProvider(ResearchProvider):
                 "frequency": "daily", "price_basis": "spot", "publication_source": "U.S. EIA",
                 "source_url": f"https://www.eia.gov/dnav/pet/hist/{code}.htm"}
 
+    @staticmethod
+    def _stock_definition(symbol: str) -> dict[str, Any]:
+        return {"symbol": symbol, "native_symbol": symbol, "name": _EIA_STOCK_SERIES[symbol], "market": "US",
+                "asset_type": "series", "currency": None, "unit": "千桶",
+                "frequency": "weekly", "publication_source": "U.S. EIA",
+                "source_url": "https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=" + symbol + "&f=W"}
+
+    def _fetch_stock(self, symbol: str, params: dict[str, Any]) -> FetchResult:
+        """EIA API v2 周度库存；与日度现货同属 series 数据集，按 symbol 分派。"""
+        key = resolve_secret(self.config, "api_key")
+        if not key:
+            raise SourceError(self.name, "credential", "请配置已有 EIA API Key")
+        payload = self.get_json(_EIA_STOCK_API, params=[
+            ("api_key", key), ("frequency", "weekly"), ("data[0]", "value"),
+            ("sort[0][column]", "period"), ("sort[0][direction]", "desc"),
+            ("length", "5000"), ("facets[series][]", symbol),
+        ])
+        records = (payload.get("response") or {}).get("data") if isinstance(payload, dict) else None
+        if not isinstance(records, list):
+            raise SourceError(self.name, "invalid_data", "EIA 原油库存返回格式无效")
+        definition = self._stock_definition(symbol)
+        end = date.fromisoformat(str(params.get("end_date") or params.get("date") or date.today()))
+        start = date.fromisoformat(str(params.get("start_date") or params.get("date") or "1900-01-01"))
+        if end < start:
+            raise SourceError(self.name, "input", "原油库存历史的起止日期无效")
+        first, last = start.isoformat(), end.isoformat()
+        rows = []
+        for item in records:
+            period = str(item.get("period") or "")
+            value = numeric(item.get("value"))
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", period) or value is None or not math.isfinite(value):
+                continue
+            if first <= period <= last:
+                rows.append({**definition, "date": period, "value": value})
+        if not rows:
+            raise SourceError(self.name, "invalid_data", "EIA 原油库存没有可用数据")
+        rows.sort(key=lambda row: row["date"])
+        return self.result(rows, source_url=definition["source_url"], publisher="U.S. EIA", series_name=definition["name"])
+
     def fetch(self, dataset: str, params: dict[str, Any] | None = None) -> FetchResult:
         params = params or {}
         if dataset == "catalog":
             return self.result([self._definition(symbol) for symbol in _EIA_SERIES])
         if dataset != "series":
-            raise SourceError(self.name, "unsupported", "美国能源信息署源提供 WTI 和 Brent 日度现货")
+            raise SourceError(self.name, "unsupported", "美国能源信息署源提供 WTI 和 Brent 日度现货及周度原油库存")
         symbol = str(params.get("symbol") or "")
+        if symbol in _EIA_STOCK_SERIES:
+            return self._fetch_stock(symbol, params)
         if symbol not in _EIA_SERIES:
-            raise SourceError(self.name, "identity", "请选择 WTI 库欣现货或 Brent 欧洲现货")
+            raise SourceError(self.name, "identity", "请选择 WTI 库欣现货、Brent 欧洲现货或 EIA 原油库存序列")
         definition = self._definition(symbol)
         if params.get("series_id") not in (None, "", symbol, definition["native_symbol"]):
             raise SourceError(self.name, "identity", "EIA 原始序列代码与所选标的不一致")

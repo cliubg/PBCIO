@@ -17,3 +17,37 @@ def test_eia_keeps_negative_spot_prices_and_does_not_fill_nonrelease_dates():
         ('2020-04-20', -37.63), ('2020-04-21', 8.14), ('2020-04-23', 16.50),
     ]
     assert all(row['unit']=='USD/barrel' and row['price_basis']=='spot' for row in result.rows)
+
+
+def test_eia_weekly_crude_stocks_from_api_v2():
+    payload = {'response': {'data': [
+        {'period': '2026-12-11', 'value': '422481'},
+        {'period': '2026-12-04', 'value': 424555},
+        {'period': '2026-11-27', 'value': None},
+        {'period': 'invalid', 'value': 1},
+    ]}}
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen['url'] = str(request.url)
+        return httpx.Response(200, json=payload)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        provider = EiaSpotProvider({'min_interval': 0, 'api_key': 'k'}, client=client)
+        result = provider.fetch('series', {'symbol': 'WCESTUS1', 'end_date': '2026-12-15'})
+    assert [(row['date'], row['value']) for row in result.rows] == [
+        ('2026-12-04', 424555.0), ('2026-12-11', 422481.0),
+    ]
+    assert all(row['unit'] == '千桶' and row['frequency'] == 'weekly' and row['symbol'] == 'WCESTUS1' for row in result.rows)
+    assert 'facets%5Bseries%5D%5B%5D=WCESTUS1' in seen['url'] or 'facets[series][]=WCESTUS1' in seen['url']
+    assert 'api_key=k' in seen['url']
+
+
+def test_eia_weekly_stocks_requires_key():
+    provider = EiaSpotProvider({'min_interval': 0})
+    try:
+        provider.fetch('series', {'symbol': 'WCESTUS1'})
+    except Exception as exc:  # SourceError
+        assert 'EIA API Key' in str(exc)
+    else:
+        raise AssertionError('缺少 EIA API Key 时应报错')
