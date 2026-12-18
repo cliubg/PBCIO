@@ -2228,6 +2228,39 @@ it('aligns the commodity branch with the four-layer structure and keeps bond-onl
   }
 })
 
+it('商品页两个页签：默认行情结论不受影响，分析框架只在切换后出现', async () => {
+  vi.mocked(api.pbcioObservations).mockResolvedValue({
+    symbol: 'XAUUSD.FXCM', dataset: 'series', source: 'tushare', generation: 6,
+    summary: { count: 2, start_date: '2026-12-01', end_date: '2026-12-08', last: 3659.79, change_ratio: 0.01 },
+    rows: [
+      { date: '2026-12-01', value: 3620, frequency: 'daily', unit: 'USD/oz', source: 'tushare' },
+      { date: '2026-12-08', value: 3659.79, frequency: 'daily', unit: 'USD/oz', source: 'tushare' },
+    ],
+  })
+  await mount(<Assets />, '/research/commodities?symbol=XAUUSD.FXCM&start=2026-12-01&end=2026-12-08')
+  expect([...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].map(tab => tab.textContent)).toEqual(['行情结论', '分析框架'])
+  expect(host.querySelector('[aria-label="当前结论"]')).not.toBeNull()
+  expect(host.querySelector('[aria-label="商品分析框架"]')).toBeNull()
+})
+
+it('商品页 view=framework 切到当前品种的分析框架并隐藏行情结论', async () => {
+  vi.mocked(api.pbcioObservations).mockResolvedValue({
+    symbol: 'XAUUSD.FXCM', dataset: 'series', source: 'tushare', generation: 6,
+    summary: { count: 2, start_date: '2026-12-01', end_date: '2026-12-08', last: 3659.79, change_ratio: 0.01 },
+    rows: [
+      { date: '2026-12-01', value: 3620, frequency: 'daily', unit: 'USD/oz', source: 'tushare' },
+      { date: '2026-12-08', value: 3659.79, frequency: 'daily', unit: 'USD/oz', source: 'tushare' },
+    ],
+  })
+  await mount(<Assets />, '/research/commodities?symbol=XAUUSD.FXCM&start=2026-12-01&end=2026-12-08&view=framework')
+  expect(host.querySelector('[aria-label="商品分析框架"]')).not.toBeNull()
+  expect(host.querySelector('[aria-label="黄金分析框架思维导图"]')).not.toBeNull()
+  expect(host.textContent).toContain('黄金分析框架')
+  expect(host.textContent).toContain('金融属性 · 保值')
+  expect(host.querySelector('[aria-label="当前结论"]')).toBeNull()
+  expect(host.querySelector('[aria-label="L1 四要素指标带"]')).toBeNull()
+})
+
 it.each([
   ['DCOILWTICO', 'WTI 库欣现货价格', false],
   ['DCOILBRENTEU', 'Brent 现货价格', false],

@@ -497,3 +497,82 @@ html.dark .pb-fx [role="dialog"][aria-label="AI 本页可做"] {
 }
 .pb-fx .pb-asset-cond > p { margin: 0; }
 .pb-fx .pb-asset-cond > div:last-child { line-height: 1.55; }
+
+/* ---------- 21. 商品分析框架（2026-12-18 方案 v3：分品种族自己的框架 + 思维导图） ---------- */
+.pb-fx .pb-fw { display: flex; flex-direction: column; gap: 14px; animation: pb-rise .5s var(--pb-ease) backwards; }
+.pb-fx .pb-fw-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px 16px; }
+.pb-fx .pb-fw-eyebrow { display: block; font-size: .72rem; letter-spacing: .14em; color: hsl(var(--gold)); font-weight: 600; }
+.pb-fx .pb-fw-head h2 { font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif; font-size: 1.55rem; font-weight: 700; letter-spacing: .03em; color: hsl(var(--fg-primary)); }
+.pb-fx .pb-fw-sub { font-size: .82rem; color: hsl(var(--fg-secondary)); font-variant-numeric: tabular-nums; }
+.pb-fx .pb-fw-map {
+  display: flex; align-items: center; overflow-x: auto;
+  padding: 14px 16px; border: 1px solid hsl(var(--border)); border-radius: 12px;
+  background: linear-gradient(135deg, hsl(var(--surface)), hsl(var(--gold) / .04));
+}
+.pb-fx .pb-fw-root {
+  flex: none; width: 176px; text-align: center; padding: 18px 14px; border-radius: 12px;
+  color: #f4eee2; background: linear-gradient(135deg, #0e1f35, #16304f 60%, #0c1a2d);
+  border: 1px solid hsl(var(--gold) / .55); box-shadow: 0 14px 34px -22px rgba(10, 22, 40, .7);
+}
+.pb-fx .pb-fw-root b { display: block; font-family: "Songti SC", "STSong", Georgia, serif; font-size: 1.35rem; letter-spacing: .05em; }
+.pb-fx .pb-fw-root small { display: block; margin-top: 5px; font-size: .68rem; line-height: 1.55; color: rgba(240, 234, 222, .65); font-variant-numeric: tabular-nums; }
+.pb-fx .pb-fw-branches {
+  display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0;
+  border-left: 2px solid hsl(var(--gold) / .55); padding-left: 22px; position: relative;
+}
+.pb-fx .pb-fw-branches::before { content: ""; position: absolute; left: -26px; top: 50%; width: 24px; height: 2px; background: hsl(var(--gold) / .55); }
+.pb-fx .pb-fw-branch { position: relative; padding: 8px 12px; border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--surface)); }
+.pb-fx .pb-fw-branch::before { content: ""; position: absolute; left: -23px; top: 50%; width: 22px; height: 1.5px; background: hsl(var(--gold) / .55); }
+.pb-fx .pb-fw-bt { font-family: "Songti SC", "STSong", Georgia, serif; font-weight: 700; font-size: .88rem; padding-bottom: 3px; margin-bottom: 4px; border-bottom: 1px solid hsl(var(--border) / .7); color: hsl(var(--fg-primary)); }
+.pb-fx .pb-fw-branch ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.pb-fx .pb-fw-branch li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; font-size: .78rem; color: hsl(var(--fg-secondary)); }
+.pb-fx .pb-fw-branch li em { font-style: normal; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .72rem; color: hsl(var(--fg-primary)); background: hsl(var(--gold) / .09); border-radius: 4px; padding: 0 5px; font-variant-numeric: tabular-nums; }
+.pb-fx .pb-fw-branch li.is-pending em { color: hsl(var(--fg-muted)); background: transparent; border: 1px dashed hsl(var(--border)); }
+@media (max-width: 760px) {
+  .pb-fx .pb-fw-map { flex-direction: column; align-items: stretch; }
+  .pb-fx .pb-fw-root { width: 100%; }
+  .pb-fx .pb-fw-branches { border-left: 0; padding-left: 0; margin-top: 10px; }
+  .pb-fx .pb-fw-branches::before, .pb-fx .pb-fw-branch::before { display: none; }
+}
+.pb-fx .pb-fw-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 820px) { .pb-fx .pb-fw-cards { grid-template-columns: 1fr; } }
+.pb-fx .pb-fw-card { background: hsl(var(--surface)); border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 14px 16px; transition: transform .3s var(--pb-ease), border-color .3s ease, box-shadow .3s ease; }
+.pb-fx .pb-fw-card:hover { transform: translateY(-2px); border-color: hsl(var(--gold) / .45); box-shadow: 0 14px 30px -20px rgba(20, 26, 36, .35); }
+.pb-fx .pb-fw-card.is-pending { border-style: dashed; background: repeating-linear-gradient(135deg, hsl(var(--surface)), hsl(var(--surface)) 10px, hsl(var(--elevated) / .6) 10px, hsl(var(--elevated) / .6) 20px); }
+.pb-fx .pb-fw-card.is-pending:hover { transform: none; box-shadow: none; border-color: hsl(var(--border)); }
+.pb-fx .pb-fw-ch { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.pb-fx .pb-fw-no { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .7rem; color: hsl(var(--gold)); letter-spacing: .08em; }
+.pb-fx .pb-fw-ch h3 { font-size: .95rem; font-weight: 600; color: hsl(var(--fg-primary)); margin: 0; }
+.pb-fx .pb-fw-tag { margin-left: auto; font-size: .68rem; color: hsl(var(--fg-muted)); border: 1px solid hsl(var(--border)); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+.pb-fx .pb-fw-card.is-pending .pb-fw-tag { border-style: dashed; }
+.pb-fx .pb-fw-hint { font-size: .78rem; color: hsl(var(--fg-secondary)); line-height: 1.7; margin: 0; }
+.pb-fx .pb-fw-slots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.pb-fx .pb-fw-slots span { font-size: .7rem; color: hsl(var(--fg-muted)); border: 1px dashed hsl(var(--border)); border-radius: 6px; padding: 2px 8px; background: hsl(var(--surface)); }
+.pb-fx .pb-fw-meter { margin-bottom: 8px; }
+.pb-fx .pb-fw-ml { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: .78rem; color: hsl(var(--fg-secondary)); }
+.pb-fx .pb-fw-ml b { font-family: "Songti SC", Georgia, serif; font-size: 1.05rem; color: hsl(var(--fg-primary)); font-variant-numeric: tabular-nums; }
+.pb-fx .pb-fw-bar { height: 8px; border-radius: 999px; background: hsl(var(--elevated)); overflow: hidden; margin-top: 4px; }
+.pb-fx .pb-fw-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, hsl(var(--gold)), hsl(var(--gold) / .55)); transform-origin: left center; animation: pb-bar-grow .9s var(--pb-ease) backwards; }
+.pb-fx .pb-fw-meter small { display: block; font-size: .68rem; color: hsl(var(--fg-muted)); margin-top: 3px; }
+.pb-fx .pb-fw-rows { display: flex; flex-direction: column; }
+.pb-fx .pb-fw-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 3px 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid hsl(var(--border) / .55); }
+.pb-fx .pb-fw-row:last-child { border-bottom: 0; }
+.pb-fx .pb-fw-nm { font-size: .82rem; color: hsl(var(--fg-secondary)); }
+.pb-fx .pb-fw-nm small { margin-left: 5px; font-size: .68rem; color: hsl(var(--fg-muted)); }
+.pb-fx .pb-fw-val { font-family: "Songti SC", "STSong", Georgia, serif; font-size: 1.08rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; color: hsl(var(--fg-primary)); }
+.pb-fx .pb-fw-val.is-up { color: hsl(var(--bull)); }
+.pb-fx .pb-fw-val.is-down { color: hsl(var(--bear)); }
+.pb-fx .pb-fw-val.is-pending { font-family: inherit; font-size: .78rem; font-weight: 500; color: hsl(var(--fg-muted)); border: 1px dashed hsl(var(--border)); border-radius: 6px; padding: 0 7px; }
+.pb-fx .pb-fw-detail { font-size: .7rem; color: hsl(var(--fg-muted)); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) {
+  .pb-fx .pb-fw-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .pb-fx .pb-fw-detail { grid-column: 1 / -1; text-align: left; white-space: normal; }
+}
+.pb-fx .pb-fw-summary { padding: 16px 18px; border-radius: 12px; border: 1px solid hsl(var(--gold) / .45); background: linear-gradient(135deg, #0e1f35, #16304f 55%, #0c1a2d); color: #f4eee2; }
+.pb-fx .pb-fw-summary .pb-fw-eyebrow { color: #d2b06a; }
+.pb-fx .pb-fw-summary p { margin: 6px 0 0; font-size: .82rem; line-height: 1.8; color: rgba(240, 234, 222, .84); }
+.pb-fx .pb-fw-summary .pb-fw-disc { font-size: .7rem; color: rgba(240, 234, 222, .55); }
+.pb-fx .pb-fw-source { font-size: .74rem; color: hsl(var(--fg-muted)); }
+.pb-fx .pb-fw-source summary { cursor: pointer; color: hsl(var(--gold)); }
+.pb-fx .pb-fw-source p { margin: 4px 0 0; }
+@media (prefers-reduced-motion: reduce) { .pb-fx .pb-fw, .pb-fx .pb-fw-bar i { animation: none; } }

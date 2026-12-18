@@ -15,6 +15,7 @@ import { L1MetricBand } from './L1MetricBand'
 import { fxL1Metrics } from './FxL1Band'
 import { commoditiesL1Metrics } from './CommoditiesL1Band'
 import { BondPerspectiveStrip, bondConclusion, bondL1Metrics, spreadChip } from './BondL1Band'
+import { CommodityFramework } from './CommodityFramework'
 
 const CURVES = [
   ['CFETS_CGB.CN', '中国国债（CFETS，含历史）'], ['CFETS_CDB.CN', '国开债（CFETS，含历史）'], ['CFETS_MTN_AAA.CN', 'AAA 中短期票据（CFETS，含历史）'],
@@ -178,6 +179,7 @@ export function Assets() {
   const end = params.get('end') || defaults.end
   const symbol = canonicalCurve(params.get('symbol') || (kind === 'bonds' ? 'CFETS_CGB.CN' : kind === 'fx' ? 'DEXCHUS' : 'DCOILWTICO'))
   const tab = params.get('tab') || 'curve'
+  const commodityView = kind === 'commodities' && params.get('view') === 'framework' ? 'framework' : 'market'
   const requestedTerm = Number(params.get('term') || 3)
   const term = Number.isFinite(requestedTerm) && requestedTerm > 0 && requestedTerm <= 100 ? requestedTerm : 3
   const benchmark = params.get('benchmark') || 'CFETS_CGB.CN'
@@ -423,6 +425,7 @@ export function Assets() {
       generation: tab === 'spread' ? spread.data?.generation : observations.data?.generation,
     }} />
     <div className="pbcio-body space-y-5">
+      {kind === 'commodities' && <Tabs value={commodityView} choices={[['market', '行情结论'], ['framework', '分析框架']]} onChange={value => update({ view: value === 'framework' ? 'framework' : '' })} />}
       {kind === 'bonds' && <Tabs value={tab} choices={[['curve', '利率曲线'], ['spread', '信用利差'], ['bond', '个券查询']]} onChange={value => update({ tab: value })} />}
       {kind === 'bonds' ? (
         tab === 'bond' ? <>
@@ -565,6 +568,9 @@ export function Assets() {
           </div>
         </div>
         {issues.map(issue => <Notice key={String(issue.id || issue.symbol)} error={String(issue.message || '该来源存在已登记数据问题，请查看数据源管理。')} />)}
+        {kind === 'commodities' && commodityView === 'framework' ? (
+          <CommodityFramework symbol={symbol} />
+        ) : <>
         {kind === 'fx' && (
           <L1MetricBand
             metrics={fxL1Metrics(all, fxSummary, { start, end, source: displaySourceLabel, asOf: fxLatestDate })}
@@ -652,6 +658,7 @@ export function Assets() {
           loading={observations.isLoading || sourceStatus.isLoading}
           error={observations.error ?? sourceStatus.error}
         />
+        </>}
       </>}
     </div>
   </>

@@ -1,0 +1,650 @@
+import { useQueries } from '@tanstack/react-query'
+import { api } from '@/lib/api'
+import { QK } from '@/lib/queryKeys'
+import type { ResearchRow } from '@/lib/pbcioTypes'
+import { Notice } from './ui'
+
+/**
+ * 商品分析框架（2026-12-18，方案 v3）：每个品种族一套自己的框架——
+ * 黄金（金融属性 · 保值/避险 + 商品属性 + 比价量化）、白银（货币属性 + 工业属性 + 供给 + 比价量化）、
+ * 原油（供给 + 需求 + EIA 库存 + 价差结构 + 宏观与估值风险）。只复述真实数据的读数，不出买卖建议；
+ * 没有数据的维度用虚线「待接入」卡写明来源，不编数字。
+ * 数据：PBCIO 本地序列（XAU/XAG/WTI/Brent/DXY/CFETS 中间价）、FRED（DFII10/DGS10/DGS2/T10YIE/VIXCLS）、
+ * EIA API v2（WCESTUS1/WCSSTUS1 周度原油库存）。
+ */
+
+export type FrameworkFamily = 'gold' | 'silver' | 'oil'
+type Tone = 'up' | 'down'
+
+export interface FrameworkMetric {
+  label: string
+  sub?: string
+  value: string
+  detail?: string
+  tone?: Tone
+  pending?: boolean
+}
+
+export interface FrameworkMeter { label: string; value: number; detail?: string }
+
+export interface FrameworkBranchItem { text: string; value?: string; pending?: boolean }
+
+export interface FrameworkBranch { title: string; items: FrameworkBranchItem[] }
+
+export interface FrameworkCard {
+  key: string
+  no: string
+  title: string
+  tag: string
+  kind: 'metrics' | 'pending'
+  metrics?: FrameworkMetric[]
+  meter?: FrameworkMeter
+  hint?: string
+  slots?: string[]
+}
+
+export interface FrameworkModel {
+  family: FrameworkFamily
+  title: string
+  root: { name: string; note: string }
+  branches: FrameworkBranch[]
+  cards: FrameworkCard[]
+  summary: string
+  sourceNote: string
+}
+
+type DataMap = Record<string, ResearchRow[] | undefined>
+type Pt = { date: string; value: number }
+
+export function frameworkFamily(symbol: string): FrameworkFamily {
+  if (symbol === 'XAUUSD.FXCM') return 'gold'
+  if (symbol === 'XAGUSD.FXCM') return 'silver'
+  return 'oil'
+}
+
+/** 每个族只取该框架真正用到的序列；limit 取最近 N 条（接口按升序返回最近 N 条）。 */
+export function frameworkRequests(symbol: string): { symbol: string; limit: number }[] {
+  const family = frameworkFamily(symbol)
+  const requests: { symbol: string; limit: number }[] = [{ symbol, limit: 2600 }]
+  if (family === 'gold') requests.push({ symbol: 'XAGUSD.FXCM', limit: 2600 }, { symbol: 'DCOILWTICO', limit: 2600 })
+  if (family === 'silver') requests.push({ symbol: 'XAUUSD.FXCM', limit: 2600 })
+  if (family === 'oil') requests.push({ symbol: symbol === 'DCOILBRENTEU' ? 'DCOILWTICO' : 'DCOILBRENTEU', limit: 2600 })
+  requests.push({ symbol: 'DXY', limit: 2600 }, { symbol: 'CFETS_USDCNY.CN', limit: 2600 })
+  for (const code of ['DFII10', 'DGS10', 'DGS2', 'T10YIE', 'VIXCLS']) requests.push({ symbol: code, limit: 60 })
+  if (family === 'oil') requests.push({ symbol: 'WCESTUS1', limit: 320 }, { symbol: 'WCSSTUS1', limit: 320 })
+  return requests
+}
+
+export function seriesPoints(rows: ResearchRow[] | undefined): Pt[] {
+  return (rows ?? [])
+    .map(row => ({ date: String(row.date ?? ''), value: Number(row.value) }))
+    .filter((point): point is Pt => /^\d{4}-\d{2}-\d{2}$/.test(point.date) && Number.isFinite(point.value))
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
+function yearsAgo(date: string, years: number): string {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(Date.UTC(y - years, m - 1, d)).toISOString().slice(0, 10)
+}
+
+function valueBack(points: Pt[], steps: number): Pt | undefined {
+  return points.length > steps ? points[points.length - 1 - steps] : undefined
+}
+
+function changePct(points: Pt[], steps: number): number | null {
+  const last = points.at(-1)
+  const previous = valueBack(points, steps)
+  if (!last || !previous || previous.value === 0) return null
+  return (last.value / previous.value - 1) * 100
+}
+
+/** 5 年（含当前）日度价格分位：华泰口径 A1 p.12 / p.29。 */
+export function percentile5y(points: Pt[]): number | null {
+  const last = points.at(-1)
+  if (!last) return null
+  const cutoff = yearsAgo(last.date, 5)
+  const window = points.filter(point => point.date >= cutoff)
+  if (window.length < 2) return null
+  return window.filter(point => point.value <= last.value).length / window.length * 100
+}
+
+function maDeviation(points: Pt[], length = 200): number | null {
+  if (points.length < length) return null
+  const window = points.slice(-length)
+  const mean = window.reduce((sum, point) => sum + point.value, 0) / length
+  return mean === 0 ? null : (points[points.length - 1].value / mean - 1) * 100
+}
+
+function annualizedVol(points: Pt[], length: number): number | null {
+  if (points.length < length + 1) return null
+  const window = points.slice(-(length + 1))
+  const returns: number[] = []
+  for (let i = 1; i < window.length; i += 1) {
+    if (window[i - 1].value !== 0) returns.push(window[i].value / window[i - 1].value - 1)
+  }
+  if (returns.length < 2) return null
+  const mean = returns.reduce((sum, item) => sum + item, 0) / returns.length
+  const variance = returns.reduce((sum, item) => sum + (item - mean) ** 2, 0) / (returns.length - 1)
+  return Math.sqrt(variance) * Math.sqrt(252) * 100
+}
+
+function maxDrawdown1y(points: Pt[]): number | null {
+  const last = points.at(-1)
+  if (!last) return null
+  const cutoff = yearsAgo(last.date, 1)
+  const window = points.filter(point => point.date >= cutoff)
+  if (window.length < 2) return null
+  let peak = window[0].value
+  let worst = 0
+  for (const point of window) {
+    peak = Math.max(peak, point.value)
+    if (peak !== 0) worst = Math.min(worst, point.value / peak - 1)
+  }
+  return worst * 100
+}
+
+interface RatioStats { value: number | null; date: string; pct5y: number | null; median: number | null }
+
+function ratioStats(a: Pt[], b: Pt[], spread = false): RatioStats {
+  const mapB = new Map(b.map(point => [point.date, point.value]))
+  const points: Pt[] = []
+  for (const point of a) {
+    const other = mapB.get(point.date)
+    if (other === undefined || other === 0) continue
+    points.push({ date: point.date, value: spread ? point.value - other : point.value / other })
+  }
+  const last = points.at(-1)
+  if (!last) return { value: null, date: '', pct5y: null, median: null }
+  const cutoff = yearsAgo(last.date, 5)
+  const window = points.filter(point => point.date >= cutoff).map(point => point.value).sort((x, y) => x - y)
+  const median = window.length ? window[Math.floor(window.length / 2)] : null
+  return { value: last.value, date: last.date, pct5y: percentile5y(points), median }
+}
+
+function fmt(value: number | null | undefined, digits = 2, suffix = ''): string {
+  return value == null || !Number.isFinite(value) ? '—' : `${value.toFixed(digits)}${suffix}`
+}
+
+function fmtSigned(value: number | null | undefined, digits = 1, suffix = '%'): string {
+  if (value == null || !Number.isFinite(value)) return '—'
+  return `${value > 0 ? '+' : ''}${value.toFixed(digits)}${suffix}`
+}
+
+function fmtInt(value: number | null | undefined): string {
+  return value == null || !Number.isFinite(value) ? '—' : Math.round(value).toLocaleString('en-US')
+}
+
+function fmtIntSigned(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return '—'
+  const rounded = Math.round(value)
+  return `${rounded > 0 ? '+' : ''}${rounded.toLocaleString('en-US')}`
+}
+
+function signedBp(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return '—'
+  return `${value > 0 ? '+' : ''}${value.toFixed(0)}bp`
+}
+
+function mmdd(date: string): string {
+  return date ? date.slice(5) : '—'
+}
+
+function toneOf(value: number | null | undefined): Tone | undefined {
+  if (value == null || !Number.isFinite(value) || value === 0) return undefined
+  return value > 0 ? 'up' : 'down'
+}
+
+interface MacroBlock {
+  metrics: {
+    realRate: FrameworkMetric
+    dxy: FrameworkMetric
+    curve: FrameworkMetric
+    breakeven: FrameworkMetric
+    vix: FrameworkMetric
+    cny: FrameworkMetric
+  }
+  raw: {
+    realRatePct: number | null
+    realRateBp: number | null
+    realRateDate: string
+    dxyValue: number | null
+    dxyPct5y: number | null
+    dxyDate: string
+    curveSpread: number | null
+    tenYear: number | null
+    twoYear: number | null
+    curveDate: string
+    breakevenPct: number | null
+    breakevenDate: string
+    vixValue: number | null
+    vixDelta: number | null
+    vixDate: string
+    cnyValue: number | null
+    cnyPct5y: number | null
+    cnyDate: string
+  }
+}
+
+function buildMacro(data: DataMap): MacroBlock {
+  const real = seriesPoints(data.DFII10)
+  const realLast = real.at(-1)
+  const realPrev = valueBack(real, 20)
+  const realRatePct = realLast?.value ?? null
+  const realRateBp = realLast && realPrev ? (realLast.value - realPrev.value) * 100 : null
+  const realRate: FrameworkMetric = {
+    label: '美国 10 年期实际利率', sub: '10Y TIPS · DFII10',
+    value: fmt(realRatePct, 2, '%'),
+    detail: realLast ? `${realRateBp == null ? '' : `20日 ${signedBp(realRateBp)} · `}${mmdd(realLast.date)}` : '未取到',
+  }
+
+  const dxy = seriesPoints(data.DXY)
+  const dxyLast = dxy.at(-1)
+  const dxyPct5 = percentile5y(dxy)
+  const dxyMetric: FrameworkMetric = {
+    label: '美元指数', sub: 'DXY',
+    value: fmt(dxyLast?.value, 2),
+    detail: dxyLast ? `5年 ${fmt(dxyPct5, 1, '%')} 分位 · ${mmdd(dxyLast.date)}` : '未取到',
+  }
+
+  const ten = seriesPoints(data.DGS10).at(-1)
+  const two = seriesPoints(data.DGS2).at(-1)
+  const curveSpread = ten && two ? ten.value - two.value : null
+  const curveMetric: FrameworkMetric = {
+    label: '美债 10Y−2Y 利差', sub: ten && two ? `10Y ${ten.value.toFixed(2)}% / 2Y ${two.value.toFixed(2)}%` : 'DGS10 − DGS2',
+    value: curveSpread == null ? '—' : `${curveSpread > 0 ? '+' : ''}${curveSpread.toFixed(2)}`,
+    detail: ten ? `百分点 · ${mmdd(ten.date)}` : '未取到',
+  }
+
+  const breakeven = seriesPoints(data.T10YIE).at(-1)
+  const breakevenMetric: FrameworkMetric = {
+    label: '10 年期盈亏平衡通胀', sub: 'T10YIE',
+    value: fmt(breakeven?.value, 2, '%'),
+    detail: breakeven ? mmdd(breakeven.date) : '未取到',
+  }
+
+  const vix = seriesPoints(data.VIXCLS)
+  const vixLast = vix.at(-1)
+  const vixPrev = valueBack(vix, 20)
+  const vixDelta = vixLast && vixPrev ? vixLast.value - vixPrev.value : null
+  const vixMetric: FrameworkMetric = {
+    label: 'VIX 恐慌指数', sub: 'VIXCLS',
+    value: fmt(vixLast?.value, 2),
+    detail: vixLast ? `${vixDelta == null ? '' : `20日 ${fmtSigned(vixDelta, 2, '')} · `}${mmdd(vixLast.date)}` : '未取到',
+  }
+
+  const cny = seriesPoints(data['CFETS_USDCNY.CN'])
+  const cnyLast = cny.at(-1)
+  const cnyPct5 = percentile5y(cny)
+  const cnyMetric: FrameworkMetric = {
+    label: '美元兑人民币中间价', sub: 'CFETS',
+    value: fmt(cnyLast?.value, 4),
+    detail: cnyLast ? `5年 ${fmt(cnyPct5, 1, '%')} 分位 · ${mmdd(cnyLast.date)}` : '未取到',
+  }
+
+  return {
+    metrics: { realRate, dxy: dxyMetric, curve: curveMetric, breakeven: breakevenMetric, vix: vixMetric, cny: cnyMetric },
+    raw: {
+      realRatePct, realRateBp, realRateDate: realLast?.date ?? '',
+      dxyValue: dxyLast?.value ?? null, dxyPct5y: dxyPct5, dxyDate: dxyLast?.date ?? '',
+      curveSpread, tenYear: ten?.value ?? null, twoYear: two?.value ?? null, curveDate: ten?.date ?? '',
+      breakevenPct: breakeven?.value ?? null, breakevenDate: breakeven?.date ?? '',
+      vixValue: vixLast?.value ?? null, vixDelta, vixDate: vixLast?.date ?? '',
+      cnyValue: cnyLast?.value ?? null, cnyPct5y: cnyPct5, cnyDate: cnyLast?.date ?? '',
+    },
+  }
+}
+
+interface PriceStats {
+  last: Pt | undefined
+  pct5y: number | null
+  ma200Dev: number | null
+  chg20: number | null
+  chg60: number | null
+  vol20: number | null
+  vol60: number | null
+  mdd1y: number | null
+}
+
+function priceStats(points: Pt[]): PriceStats {
+  return {
+    last: points.at(-1),
+    pct5y: percentile5y(points),
+    ma200Dev: maDeviation(points),
+    chg20: changePct(points, 20),
+    chg60: changePct(points, 60),
+    vol20: annualizedVol(points, 20),
+    vol60: annualizedVol(points, 60),
+    mdd1y: maxDrawdown1y(points),
+  }
+}
+
+function percentMetric(label: string, value: number | null | undefined, detail: string, signed = false, digits = 1): FrameworkMetric {
+  return { label, value: signed ? fmtSigned(value, digits) : fmt(value, digits, '%'), detail, tone: toneOf(value) }
+}
+
+function ratioMetric(label: string, stats: RatioStats, digits: number, suffix = ''): FrameworkMetric {
+  return {
+    label,
+    value: stats.value == null ? '—' : `${stats.value.toFixed(digits)}${suffix}`,
+    detail: stats.value == null ? '未取到' : `5年 ${fmt(stats.pct5y, 1, '%')} 分位 · ${mmdd(stats.date)}`,
+  }
+}
+
+function quantCards(st: PriceStats, extraMetrics: FrameworkMetric[], scope: string, withMeter = true): FrameworkCard[] {
+  const date = st.last?.date ?? ''
+  const meter = withMeter && st.pct5y != null
+    ? { label: '5 年价格分位（华泰口径）', value: st.pct5y, detail: `近 5 年日度样本 · ${mmdd(date)}` }
+    : undefined
+  return [
+    {
+      key: `${scope}-quant`, no: '04', title: '比价与量化', tag: '估值 · 趋势 · 比价', kind: 'metrics',
+      meter,
+      metrics: [
+        { label: '偏离 200 日均线', value: fmtSigned(st.ma200Dev, 1), detail: mmdd(date) },
+        percentMetric('20 日变化', st.chg20, mmdd(date), true),
+        percentMetric('60 日变化', st.chg60, mmdd(date), true),
+        ...extraMetrics,
+      ],
+    },
+    {
+      key: `${scope}-risk`, no: '05', title: '波动与风险', tag: '波动 · 回撤', kind: 'metrics',
+      metrics: [
+        { label: '20 日年化波动率', value: fmt(st.vol20, 1, '%'), detail: '日收益×√252' },
+        { label: '60 日年化波动率', value: fmt(st.vol60, 1, '%'), detail: mmdd(date) },
+        percentMetric('近 1 年最大回撤', st.mdd1y, date ? `${date} 起` : '未取到'),
+      ],
+    },
+  ]
+}
+
+function macroBranchSummary(block: MacroBlock): FrameworkBranch {
+  const raw = block.raw
+  return {
+    title: '金融属性 · 保值',
+    items: [
+      { text: '10Y 实际利率', value: `${fmt(raw.realRatePct, 2, '%')}${raw.realRateBp == null ? '' : `（20日 ${signedBp(raw.realRateBp)}）`}` },
+      { text: '美元指数', value: fmt(raw.dxyValue, 2) },
+      { text: '10Y−2Y 利差', value: raw.curveSpread == null ? '—' : `${raw.curveSpread > 0 ? '+' : ''}${raw.curveSpread.toFixed(2)}` },
+      { text: '盈亏平衡通胀', value: fmt(raw.breakevenPct, 2, '%') },
+    ],
+  }
+}
+
+function goldModel(symbol: string, data: DataMap): FrameworkModel {
+  const own = seriesPoints(data[symbol])
+  const st = priceStats(own)
+  const macro = buildMacro(data)
+  const silver = seriesPoints(data['XAGUSD.FXCM'])
+  const goldSilver = ratioStats(own, silver)
+  const wti = seriesPoints(data['DCOILWTICO'])
+  const goldOil = ratioStats(own, wti)
+  const date = st.last?.date ?? ''
+  const raw = macro.raw
+
+  const goodsPending: FrameworkCard = {
+    key: 'gold-goods', no: '03', title: '商品属性 · 需求', tag: '待接入数据源', kind: 'pending',
+    hint: '央行购金、ETF 持仓、金饰与工业需求暂无接入数据源（World Gold Council 免费季度数据，待接入）。A3 p.1 给出的需求结构：金饰 50.9%、投资 26.48%、央行 14.9%、工业 7.61%。',
+    slots: ['央行购金', 'ETF 持仓', '金饰需求', '工业用金', '矿产/再生'],
+  }
+  const quant = quantCards(st, [
+    ratioMetric('金银比', goldSilver, 2),
+    ratioMetric('金油比', goldOil, 1),
+  ], 'gold')
+  const cards: FrameworkCard[] = [
+    { key: 'gold-macro', no: '01', title: '金融属性 · 保值', tag: '实际利率 · 美元', kind: 'metrics',
+      metrics: [macro.metrics.realRate, macro.metrics.dxy, macro.metrics.curve, macro.metrics.breakeven] },
+    { key: 'gold-haven', no: '02', title: '金融属性 · 避险', tag: 'VIX · 人民币', kind: 'metrics',
+      metrics: [macro.metrics.vix, macro.metrics.cny] },
+    goodsPending,
+    ...quant,
+  ]
+  const branches: FrameworkBranch[] = [
+    macroBranchSummary(macro),
+    { title: '金融属性 · 避险', items: [
+      { text: 'VIX', value: fmt(raw.vixValue, 2) },
+      { text: '美元兑人民币', value: fmt(raw.cnyValue, 4) },
+    ] },
+    { title: '商品属性', items: [{ text: '央行购金 · 金饰 · ETF · 工业需求', value: '待接入', pending: true }] },
+    { title: '比价与量化', items: [
+      { text: '金银比', value: `${fmt(goldSilver.value, 2)}（5年 ${fmt(goldSilver.pct5y, 1, '%')} 分位）` },
+      { text: '金油比', value: fmt(goldOil.value, 1) },
+      { text: '5 年分位', value: fmt(st.pct5y, 1, '%') },
+      { text: '20 日年化波动', value: fmt(st.vol20, 1, '%') },
+    ] },
+  ]
+  const summary = `截至 ${date || '最新观察日'}：实际利率 ${fmt(raw.realRatePct, 2, '%')}${raw.realRateBp == null ? '' : `（20日 ${signedBp(raw.realRateBp)}）`}，美元指数 ${fmt(raw.dxyValue, 2)}；金价处于 5 年 ${fmt(st.pct5y, 1, '%')} 分位，偏离 200 日均线 ${fmtSigned(st.ma200Dev, 1)}，60 日 ${fmtSigned(st.chg60, 1)}；20 日年化波动 ${fmt(st.vol20, 1, '%')}，近 1 年最大回撤 ${fmtSigned(st.mdd1y, 1)}；金银比 ${fmt(goldSilver.value, 2)}（5 年 ${fmt(goldSilver.pct5y, 1, '%')} 分位）。商品属性数据（央行购金、金饰、ETF）待接入。`
+  return {
+    family: 'gold', title: '黄金分析框架',
+    root: { name: '黄金', note: `伦敦金现货 · ${fmt(st.last?.value, 2)} · ${date || '—'}` },
+    branches, cards, summary,
+    sourceNote: '方法出处：华泰期货《黄金框架》A3 p.1 双属性分析框架、A3 p.5 金银比价；5 年日度价格分位口径 A1 p.12 / p.29。数据：PBCIO 本地序列、FRED；逐项带截至日，缺失显示「—」。',
+  }
+}
+
+function silverModel(symbol: string, data: DataMap): FrameworkModel {
+  const own = seriesPoints(data[symbol])
+  const st = priceStats(own)
+  const macro = buildMacro(data)
+  const gold = seriesPoints(data['XAUUSD.FXCM'])
+  const goldSilver = ratioStats(gold, own)
+  const date = st.last?.date ?? ''
+  const raw = macro.raw
+
+  const cards: FrameworkCard[] = [
+    { key: 'silver-money', no: '01', title: '货币属性', tag: '实际利率 · 美元', kind: 'metrics',
+      metrics: [macro.metrics.realRate, macro.metrics.dxy, macro.metrics.vix] },
+    { key: 'silver-industry', no: '02', title: '工业属性', tag: '待接入数据源', kind: 'pending',
+      hint: '光伏、电子与工业用银需求、全球制造业景气暂无接入数据源（World Gold Council / 行业机构，待接入）。A3 p.5：白银在货币属性之外叠加工业与光伏周期。',
+      slots: ['工业用银', '光伏用银', '制造业景气'] },
+    { key: 'silver-supply', no: '03', title: '供给', tag: '待接入数据源', kind: 'pending',
+      hint: '矿产银、再生银与主产国数据待接入。',
+      slots: ['矿产银', '再生银', '主产国'] },
+    ...quantCards(st, [ratioMetric('金银比', goldSilver, 2)], 'silver'),
+  ]
+  const branches: FrameworkBranch[] = [
+    { title: '货币属性', items: [
+      { text: '10Y 实际利率', value: fmt(raw.realRatePct, 2, '%') },
+      { text: '美元指数', value: fmt(raw.dxyValue, 2) },
+      { text: 'VIX', value: fmt(raw.vixValue, 2) },
+    ] },
+    { title: '工业属性', items: [{ text: '光伏 · 电子 · 工业用银需求', value: '待接入', pending: true }] },
+    { title: '供给', items: [{ text: '矿产银 · 再生银', value: '待接入', pending: true }] },
+    { title: '比价与量化', items: [
+      { text: '金银比', value: `${fmt(goldSilver.value, 2)}（5年 ${fmt(goldSilver.pct5y, 1, '%')} 分位）` },
+      { text: '5 年分位', value: fmt(st.pct5y, 1, '%') },
+      { text: '偏离 200 日均线', value: fmtSigned(st.ma200Dev, 1) },
+      { text: '20 日年化波动', value: fmt(st.vol20, 1, '%') },
+    ] },
+  ]
+  const summary = `截至 ${date || '最新观察日'}：实际利率 ${fmt(raw.realRatePct, 2, '%')}，美元指数 ${fmt(raw.dxyValue, 2)}，VIX ${fmt(raw.vixValue, 2)}；银价处于 5 年 ${fmt(st.pct5y, 1, '%')} 分位，偏离 200 日均线 ${fmtSigned(st.ma200Dev, 1)}，60 日 ${fmtSigned(st.chg60, 1)}；20 日年化波动 ${fmt(st.vol20, 1, '%')}，近 1 年最大回撤 ${fmtSigned(st.mdd1y, 1)}；金银比 ${fmt(goldSilver.value, 2)}（5 年 ${fmt(goldSilver.pct5y, 1, '%')} 分位）。工业用银与供给数据待接入。`
+  return {
+    family: 'silver', title: '白银分析框架',
+    root: { name: '白银', note: `伦敦银现货 · ${fmt(st.last?.value, 3)} · ${date || '—'}` },
+    branches, cards, summary,
+    sourceNote: '方法出处：华泰期货《黄金框架》A3 p.1（双属性）、A3 p.5（白银叠加工业与光伏周期）；5 年分位口径 A1 p.12 / p.29。数据：PBCIO 本地序列、FRED；逐项带截至日，缺失显示「—」。',
+  }
+}
+
+function stockMetric(label: string, sub: string, points: Pt[]): FrameworkMetric {
+  const last = points.at(-1)
+  const previous = valueBack(points, 1)
+  if (!last) return { label, sub, value: '—', detail: '未取到（EIA）' }
+  const delta = previous ? last.value - previous.value : null
+  return {
+    label, sub,
+    value: fmtInt(last.value),
+    detail: `千桶 · ${mmdd(last.date)}${delta == null ? '' : ` · 周 ${fmtIntSigned(delta)}`}`,
+  }
+}
+
+function oilModel(symbol: string, data: DataMap): FrameworkModel {
+  const own = seriesPoints(data[symbol])
+  const st = priceStats(own)
+  const macro = buildMacro(data)
+  const isBrent = symbol === 'DCOILBRENTEU'
+  const ownLabel = isBrent ? 'Brent 欧洲现货' : 'WTI 库欣现货'
+  const brent = isBrent ? own : seriesPoints(data['DCOILBRENTEU'])
+  const wti = isBrent ? seriesPoints(data['DCOILWTICO']) : own
+  const spread = ratioStats(brent, wti, true)
+  const stocks = seriesPoints(data.WCESTUS1)
+  const spr = seriesPoints(data.WCSSTUS1)
+  const stockLast = stocks.at(-1)
+  const stockPrev = valueBack(stocks, 1)
+  const stockDelta = stockLast && stockPrev ? stockLast.value - stockPrev.value : null
+  const date = st.last?.date ?? ''
+  const raw = macro.raw
+
+  const cards: FrameworkCard[] = [
+    { key: 'oil-supply', no: '01', title: '供给', tag: '待接入数据源', kind: 'pending',
+      hint: 'OPEC+ 产量、剩余产能、美国原油产量与地缘事件暂无接入数据源（EIA API 可续接；地缘事件只做定性，不量化）。',
+      slots: ['OPEC+ 产量', '美国产量', '剩余产能', '地缘事件'] },
+    { key: 'oil-demand', no: '02', title: '需求', tag: '待接入数据源', kind: 'pending',
+      hint: '炼厂开工、汽油与航煤需求、全球增长待接入（EIA 周度 / 月度 series 可续接）。',
+      slots: ['炼厂开工', '成品油需求', '全球增长'] },
+    { key: 'oil-inventory', no: '03', title: '库存', tag: 'EIA · 周度', kind: 'metrics',
+      metrics: [
+        stockMetric('EIA 商业原油库存', 'WCESTUS1', stocks),
+        stockMetric('战略石油储备', 'WCSSTUS1', spr),
+      ] },
+    { key: 'oil-curve', no: '04', title: '价差与结构', tag: '价差 · 期限', kind: 'metrics',
+      metrics: [
+        ratioMetric('Brent−WTI 价差', spread, 2, ' 美元/桶'),
+        { label: '期限结构', sub: 'WTI / Brent 期货曲线', value: '待接入', detail: '期货曲线 · 展期收益', pending: true },
+      ] },
+    { key: 'oil-macro', no: '05', title: '宏观金融条件', tag: '美元 · 实际利率', kind: 'metrics',
+      metrics: [macro.metrics.dxy, macro.metrics.realRate, macro.metrics.vix] },
+    { key: 'oil-quant', no: '06', title: '估值与风险', tag: '估值 · 趋势 · 波动', kind: 'metrics',
+      meter: st.pct5y != null ? { label: '5 年价格分位（华泰口径）', value: st.pct5y, detail: `近 5 年日度样本 · ${mmdd(date)}` } : undefined,
+      metrics: [
+        { label: '偏离 200 日均线', value: fmtSigned(st.ma200Dev, 1), detail: mmdd(date) },
+        percentMetric('20 日变化', st.chg20, mmdd(date), true),
+        percentMetric('60 日变化', st.chg60, mmdd(date), true),
+        { label: '20 日年化波动率', value: fmt(st.vol20, 1, '%'), detail: '日收益×√252' },
+        { label: '60 日年化波动率', value: fmt(st.vol60, 1, '%'), detail: mmdd(date) },
+        percentMetric('近 1 年最大回撤', st.mdd1y, date ? `${date} 起` : '未取到'),
+      ] },
+  ]
+  const branches: FrameworkBranch[] = [
+    { title: '供给', items: [{ text: 'OPEC+ 产量 · 美国产量 · 地缘事件', value: '待接入', pending: true }] },
+    { title: '需求', items: [{ text: '炼厂开工 · 成品油需求', value: '待接入', pending: true }] },
+    { title: '库存', items: [
+      { text: 'EIA 商业原油库存', value: stockLast ? `${fmtInt(stockLast.value)} 千桶${stockDelta == null ? '' : `（${mmdd(stockLast.date)}，周 ${fmtIntSigned(stockDelta)}）`}` : '未取到' },
+      { text: '战略石油储备', value: spr.at(-1) ? `${fmtInt(spr.at(-1)!.value)} 千桶` : '未取到' },
+    ] },
+    { title: '价差与结构', items: [
+      { text: 'Brent−WTI 价差', value: spread.value == null ? '—' : `${spread.value.toFixed(2)} 美元/桶（5年 ${fmt(spread.pct5y, 1, '%')} 分位）` },
+      { text: '期限结构', value: '待接入', pending: true },
+    ] },
+    { title: '宏观与量化', items: [
+      { text: '美元指数', value: fmt(raw.dxyValue, 2) },
+      { text: '实际利率', value: fmt(raw.realRatePct, 2, '%') },
+      { text: '5 年分位', value: fmt(st.pct5y, 1, '%') },
+      { text: '20 日年化波动', value: fmt(st.vol20, 1, '%') },
+    ] },
+  ]
+  const summary = `截至 ${date || '最新观察日'}：${ownLabel} 处于 5 年 ${fmt(st.pct5y, 1, '%')} 分位，20 日 ${fmtSigned(st.chg20, 1)}，60 日 ${fmtSigned(st.chg60, 1)}；Brent−WTI 价差 ${fmt(spread.value, 2)} 美元/桶（5 年 ${fmt(spread.pct5y, 1, '%')} 分位）；EIA 商业原油库存 ${stockLast ? `${fmtInt(stockLast.value)} 千桶${stockDelta == null ? '' : `（周 ${fmtIntSigned(stockDelta)}）`}` : '未取到'}；美元指数 ${fmt(raw.dxyValue, 2)}，实际利率 ${fmt(raw.realRatePct, 2, '%')}；20 日年化波动 ${fmt(st.vol20, 1, '%')}，近 1 年最大回撤 ${fmtSigned(st.mdd1y, 1)}。供给、需求与期限结构数据待接入。`
+  return {
+    family: 'oil', title: '原油分析框架',
+    root: { name: '原油', note: `${ownLabel} · ${fmt(st.last?.value, 2)} · ${date || '—'}` },
+    branches, cards, summary,
+    sourceNote: '方法出处：华泰期货附件 1 p.12 / p.29（5 年日度价格分位）、p.27（商业原油库存与浮仓跟踪）、p.31（六步框架）。数据：PBCIO 本地序列、FRED、EIA API v2；逐项带截至日，缺失显示「—」。',
+  }
+}
+
+export function buildFramework(symbol: string, data: DataMap): FrameworkModel {
+  const family = frameworkFamily(symbol)
+  if (family === 'gold') return goldModel(symbol, data)
+  if (family === 'silver') return silverModel(symbol, data)
+  return oilModel(symbol, data)
+}
+
+function metricToneClass(tone?: Tone): string {
+  return tone === 'up' ? ' is-up' : tone === 'down' ? ' is-down' : ''
+}
+
+export function CommodityFramework({ symbol }: { symbol: string }) {
+  const requests = frameworkRequests(symbol)
+  const queries = useQueries({
+    queries: requests.map(request => ({
+      queryKey: QK.pbcioObservations('series', { ...request }),
+      queryFn: () => api.pbcioObservations('series', { ...request }),
+      staleTime: 60_000,
+      refetchInterval: 300_000,
+    })),
+  })
+  const data: DataMap = {}
+  requests.forEach((request, index) => { data[request.symbol] = queries[index].data?.rows })
+  const loading = queries.some(query => query.isLoading)
+  const error = queries.find(query => query.error)?.error
+  const model = buildFramework(symbol, data)
+
+  return <section aria-label="商品分析框架" className="pb-fw">
+    <header className="pb-fw-head">
+      <div>
+        <span className="pb-fw-eyebrow">分析框架</span>
+        <h2>{model.title}</h2>
+      </div>
+      <p className="pb-fw-sub">{model.root.note}</p>
+    </header>
+    {(loading || error) && <Notice loading={loading} error={error} />}
+
+    <div className="pb-fw-map" role="img" aria-label={`${model.title}思维导图`}>
+      <div className="pb-fw-root">
+        <b>{model.root.name}</b>
+        <small>{model.root.note}</small>
+      </div>
+      <div className="pb-fw-branches">
+        {model.branches.map(branch => <div className="pb-fw-branch" key={branch.title}>
+          <div className="pb-fw-bt">{branch.title}</div>
+          <ul>
+            {branch.items.map(item => <li key={item.text} className={item.pending ? 'is-pending' : ''}>
+              <span>{item.text}</span>
+              {item.value && <em>{item.value}</em>}
+            </li>)}
+          </ul>
+        </div>)}
+      </div>
+    </div>
+
+    <div className="pb-fw-cards">
+      {model.cards.map(card => card.kind === 'pending' ? <article key={card.key} className="pb-fw-card is-pending">
+        <div className="pb-fw-ch">
+          <span className="pb-fw-no">{card.no}</span>
+          <h3>{card.title}</h3>
+          <span className="pb-fw-tag">{card.tag}</span>
+        </div>
+        <p className="pb-fw-hint">{card.hint}</p>
+        <div className="pb-fw-slots">{card.slots?.map(slot => <span key={slot}>{slot}</span>)}</div>
+      </article> : <article key={card.key} className="pb-fw-card">
+        <div className="pb-fw-ch">
+          <span className="pb-fw-no">{card.no}</span>
+          <h3>{card.title}</h3>
+          <span className="pb-fw-tag">{card.tag}</span>
+        </div>
+        {card.meter && <div className="pb-fw-meter">
+          <div className="pb-fw-ml"><span>{card.meter.label}</span><b>{card.meter.value.toFixed(1)}%</b></div>
+          <div className="pb-fw-bar"><i style={{ width: `${Math.max(0, Math.min(100, card.meter.value))}%` }} /></div>
+          {card.meter.detail && <small>{card.meter.detail}</small>}
+        </div>}
+        <div className="pb-fw-rows">
+          {card.metrics?.map(metric => <div className="pb-fw-row" key={metric.label}>
+            <span className="pb-fw-nm">{metric.label}{metric.sub && <small>{metric.sub}</small>}</span>
+            <b className={`pb-fw-val${metric.pending ? ' is-pending' : ''}${metricToneClass(metric.tone)}`}>{metric.value}</b>
+            <span className="pb-fw-detail">{metric.detail}</span>
+          </div>)}
+        </div>
+      </article>)}
+    </div>
+
+    <div className="pb-fw-summary">
+      <span className="pb-fw-eyebrow">策略提炼 · 框架小结</span>
+      <p>{model.summary}</p>
+      <p className="pb-fw-disc">只复述页面已有数据的读数，不构成投资建议；轮动顺序（华泰 A1 p.9）为典型路径，不作为信号。</p>
+    </div>
+
+    <details className="pb-fw-source">
+      <summary>框架口径与出处</summary>
+      <p>{model.sourceNote}</p>
+    </details>
+  </section>
+}
