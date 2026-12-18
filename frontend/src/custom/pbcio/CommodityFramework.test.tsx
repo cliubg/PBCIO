@@ -53,6 +53,18 @@ function oilData(): Record<string, ResearchRow[]> {
       { date: '2026-12-04', value: 267072 },
       { date: '2026-12-11', value: 263108 },
     ],
+    WCRFPUS2: [
+      { date: '2026-12-04', value: 14215 },
+      { date: '2026-12-11', value: 14202 },
+    ],
+    WCRRIUS2: [
+      { date: '2026-12-04', value: 17442 },
+      { date: '2026-12-11', value: 17170 },
+    ],
+    WPULEUS3: [
+      { date: '2026-12-04', value: 97.7 },
+      { date: '2026-12-11', value: 96.9 },
+    ],
   }
 }
 
@@ -69,7 +81,7 @@ it('按品种族分派请求：黄金/白银/原油各取各的序列', () => {
   expect(silver).toContain('XAUUSD.FXCM')
   expect(silver).not.toContain('WCESTUS1')
   const oil = frameworkRequests('DCOILWTICO').map(item => item.symbol)
-  expect(oil).toEqual(expect.arrayContaining(['WCESTUS1', 'WCSSTUS1', 'DCOILBRENTEU']))
+  expect(oil).toEqual(expect.arrayContaining(['WCESTUS1', 'WCSSTUS1', 'WCRFPUS2', 'WCRRIUS2', 'WPULEUS3', 'DCOILBRENTEU']))
   expect(oil).not.toContain('XAGUSD.FXCM')
 })
 
@@ -136,8 +148,15 @@ it('原油框架：库存接 EIA 周度、Brent−WTI 价差、期限结构待�
   expect(model.title).toBe('原油分析框架')
   expect(model.branches.map(branch => branch.title)).toEqual(['供给', '需求', '库存', '价差与结构', '宏观与量化'])
   expect(model.cards.map(card => card.key)).toEqual(['oil-supply', 'oil-demand', 'oil-inventory', 'oil-curve', 'oil-macro', 'oil-quant'])
-  expect(model.cards[0].kind).toBe('pending')
-  expect(model.cards[1].kind).toBe('pending')
+  const supply = model.cards[0].metrics!
+  expect(supply.find(item => item.label === '美国原油产量')!.value).toBe('14,202')
+  expect(supply.find(item => item.label === '美国原油产量')!.detail).toBe('千桶/日 · 12-11 · 周 -13')
+  expect(supply.find(item => item.label.startsWith('OPEC+'))!.pending).toBe(true)
+  const demand = model.cards[1].metrics!
+  expect(demand.find(item => item.label === '炼厂产能利用率')!.value).toBe('96.9%')
+  expect(demand.find(item => item.label === '炼厂产能利用率')!.detail).toBe('% · 12-11 · 周 -0.8')
+  expect(demand.find(item => item.label === '炼厂原油净投入')!.value).toBe('17,170')
+  expect(demand.find(item => item.label === '炼厂原油净投入')!.detail).toBe('千桶/日 · 12-11 · 周 -272')
   const inventory = model.cards[2].metrics!
   expect(inventory[0].value).toBe('422,481')
   expect(inventory[0].detail).toBe('千桶 · 12-11 · 周 -2,074')
@@ -152,6 +171,8 @@ it('原油框架：库存接 EIA 周度、Brent−WTI 价差、期限结构待�
   expect(term.value).toBe('待接入')
   expect(model.summary).toContain('EIA 商业原油库存 422,481 千桶（周 -2,074）')
   expect(model.summary).toContain('Brent−WTI 价差 5.60 美元/桶')
+  expect(model.summary).toContain('美国原油产量 14,202 千桶/日（周 -13）')
+  expect(model.summary).toContain('炼厂产能利用率 96.9%（周 -0.8）')
 })
 
 it('没有数据时不编数字：读数显示「—」/「未取到」，待接入照常保留', () => {

@@ -51,3 +51,27 @@ def test_eia_weekly_stocks_requires_key():
         assert 'EIA API Key' in str(exc)
     else:
         raise AssertionError('缺少 EIA API Key 时应报错')
+
+
+def test_eia_weekly_production_and_refinery_use_their_own_endpoints():
+    cases = [
+        ('WCRFPUS2', 'petroleum/sum/sndw/data/', '14202', '千桶/日'),
+        ('WPULEUS3', 'petroleum/pnp/wiup/data/', '96.9', '%'),
+        ('WCRRIUS2', 'petroleum/pnp/wiup/data/', '17170', '千桶/日'),
+    ]
+    for symbol, endpoint, raw, unit in cases:
+        seen = {}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen['url'] = str(request.url)
+            return httpx.Response(200, json={'response': {'data': [{'period': '2026-12-11', 'value': raw}]}})
+
+        with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+            provider = EiaSpotProvider({'min_interval': 0, 'api_key': 'k'}, client=client)
+            result = provider.fetch('series', {'symbol': symbol})
+        assert endpoint in seen['url']
+        assert 'frequency=weekly' in seen['url']
+        assert result.rows[0]['value'] == float(raw)
+        assert result.rows[0]['unit'] == unit
+        assert result.rows[0]['frequency'] == 'weekly'
+

@@ -71,7 +71,9 @@ export function frameworkRequests(symbol: string): { symbol: string; limit: numb
   if (family === 'oil') requests.push({ symbol: symbol === 'DCOILBRENTEU' ? 'DCOILWTICO' : 'DCOILBRENTEU', limit: 2600 })
   requests.push({ symbol: 'DXY', limit: 2600 }, { symbol: 'CFETS_USDCNY.CN', limit: 2600 })
   for (const code of ['DFII10', 'DGS10', 'DGS2', 'T10YIE', 'VIXCLS']) requests.push({ symbol: code, limit: 60 })
-  if (family === 'oil') requests.push({ symbol: 'WCESTUS1', limit: 320 }, { symbol: 'WCSSTUS1', limit: 320 })
+  if (family === 'oil') {
+    for (const code of ['WCESTUS1', 'WCSSTUS1', 'WCRFPUS2', 'WCRRIUS2', 'WPULEUS3']) requests.push({ symbol: code, limit: 320 })
+  }
   return requests
 }
 
@@ -465,16 +467,32 @@ function silverModel(symbol: string, data: DataMap): FrameworkModel {
   }
 }
 
-function stockMetric(label: string, sub: string, points: Pt[]): FrameworkMetric {
+/** EIA API v2 周度序列：整数型（库存千桶、产量千桶/日）与一位小数型（炼厂产能利用率 %）。 */
+function weeklyMetric(label: string, sub: string, points: Pt[], unit: string, digits = 0): FrameworkMetric {
   const last = points.at(-1)
   const previous = valueBack(points, 1)
   if (!last) return { label, sub, value: '—', detail: '未取到（EIA）' }
   const delta = previous ? last.value - previous.value : null
+  if (digits > 0) {
+    return {
+      label, sub,
+      value: `${last.value.toFixed(digits)}${unit === '%' ? '%' : ''}`,
+      detail: `${unit} · ${mmdd(last.date)}${delta == null ? '' : ` · 周 ${delta > 0 ? '+' : ''}${delta.toFixed(digits)}`}`,
+    }
+  }
   return {
     label, sub,
     value: fmtInt(last.value),
-    detail: `千桶 · ${mmdd(last.date)}${delta == null ? '' : ` · 周 ${fmtIntSigned(delta)}`}`,
+    detail: `${unit} · ${mmdd(last.date)}${delta == null ? '' : ` · 周 ${fmtIntSigned(delta)}`}`,
   }
+}
+
+function weeklyChange(points: Pt[], digits = 0): string {
+  const last = points.at(-1)
+  const previous = valueBack(points, 1)
+  if (!last || !previous) return ''
+  const delta = last.value - previous.value
+  return digits > 0 ? `${delta > 0 ? '+' : ''}${delta.toFixed(digits)}` : fmtIntSigned(delta)
 }
 
 function oilModel(symbol: string, data: DataMap): FrameworkModel {
@@ -491,20 +509,33 @@ function oilModel(symbol: string, data: DataMap): FrameworkModel {
   const stockLast = stocks.at(-1)
   const stockPrev = valueBack(stocks, 1)
   const stockDelta = stockLast && stockPrev ? stockLast.value - stockPrev.value : null
+  const production = seriesPoints(data.WCRFPUS2)
+  const util = seriesPoints(data.WPULEUS3)
+  const refinery = seriesPoints(data.WCRRIUS2)
+  const prodLast = production.at(-1)
+  const utilLast = util.at(-1)
+  const refineryLast = refinery.at(-1)
   const date = st.last?.date ?? ''
   const raw = macro.raw
 
   const cards: FrameworkCard[] = [
-    { key: 'oil-supply', no: '01', title: '供给', tag: '待接入数据源', kind: 'pending',
-      hint: 'OPEC+ 产量、剩余产能、美国原油产量与地缘事件暂无接入数据源（EIA API 可续接；地缘事件只做定性，不量化）。',
-      slots: ['OPEC+ 产量', '美国产量', '剩余产能', '地缘事件'] },
-    { key: 'oil-demand', no: '02', title: '需求', tag: '待接入数据源', kind: 'pending',
-      hint: '炼厂开工、汽油与航煤需求、全球增长待接入（EIA 周度 / 月度 series 可续接）。',
-      slots: ['炼厂开工', '成品油需求', '全球增长'] },
+    { key: 'oil-supply', no: '01', title: '供给', tag: 'EIA · 周度', kind: 'metrics',
+      metrics: [
+        weeklyMetric('美国原油产量', 'WCRFPUS2', production, '千桶/日'),
+        { label: 'OPEC+ 产量 · 剩余产能', sub: 'OPEC / EIA', value: '待接入', detail: '产量 · 剩余产能', pending: true },
+        { label: '地缘事件', sub: '定性', value: '待接入', detail: '不量化', pending: true },
+      ] },
+    { key: 'oil-demand', no: '02', title: '需求', tag: 'EIA · 周度', kind: 'metrics',
+      metrics: [
+        weeklyMetric('炼厂产能利用率', 'WPULEUS3', util, '%', 1),
+        weeklyMetric('炼厂原油净投入', 'WCRRIUS2', refinery, '千桶/日'),
+        { label: '汽油 / 航煤需求', sub: 'EIA', value: '待接入', detail: '成品油需求', pending: true },
+        { label: '全球增长', value: '待接入', detail: '宏观', pending: true },
+      ] },
     { key: 'oil-inventory', no: '03', title: '库存', tag: 'EIA · 周度', kind: 'metrics',
       metrics: [
-        stockMetric('EIA 商业原油库存', 'WCESTUS1', stocks),
-        stockMetric('战略石油储备', 'WCSSTUS1', spr),
+        weeklyMetric('EIA 商业原油库存', 'WCESTUS1', stocks, '千桶'),
+        weeklyMetric('战略石油储备', 'WCSSTUS1', spr, '千桶'),
       ] },
     { key: 'oil-curve', no: '04', title: '价差与结构', tag: '价差 · 期限', kind: 'metrics',
       metrics: [
@@ -525,8 +556,15 @@ function oilModel(symbol: string, data: DataMap): FrameworkModel {
       ] },
   ]
   const branches: FrameworkBranch[] = [
-    { title: '供给', items: [{ text: 'OPEC+ 产量 · 美国产量 · 地缘事件', value: '待接入', pending: true }] },
-    { title: '需求', items: [{ text: '炼厂开工 · 成品油需求', value: '待接入', pending: true }] },
+    { title: '供给', items: [
+      prodLast ? { text: '美国原油产量', value: `${fmtInt(prodLast.value)} 千桶/日（${mmdd(prodLast.date)}${weeklyChange(production) ? `，周 ${weeklyChange(production)}` : ''}）` } : { text: '美国原油产量', value: '未取到' },
+      { text: 'OPEC+ 产量 · 剩余产能 · 地缘事件', value: '待接入', pending: true },
+    ] },
+    { title: '需求', items: [
+      utilLast ? { text: '炼厂产能利用率', value: `${utilLast.value.toFixed(1)}%（${mmdd(utilLast.date)}${weeklyChange(util, 1) ? `，周 ${weeklyChange(util, 1)}` : ''}）` } : { text: '炼厂产能利用率', value: '未取到' },
+      refineryLast ? { text: '炼厂原油净投入', value: `${fmtInt(refineryLast.value)} 千桶/日` } : { text: '炼厂原油净投入', value: '未取到' },
+      { text: '汽油/航煤需求 · 全球增长', value: '待接入', pending: true },
+    ] },
     { title: '库存', items: [
       { text: 'EIA 商业原油库存', value: stockLast ? `${fmtInt(stockLast.value)} 千桶${stockDelta == null ? '' : `（${mmdd(stockLast.date)}，周 ${fmtIntSigned(stockDelta)}）`}` : '未取到' },
       { text: '战略石油储备', value: spr.at(-1) ? `${fmtInt(spr.at(-1)!.value)} 千桶` : '未取到' },
@@ -542,12 +580,12 @@ function oilModel(symbol: string, data: DataMap): FrameworkModel {
       { text: '20 日年化波动', value: fmt(st.vol20, 1, '%') },
     ] },
   ]
-  const summary = `截至 ${date || '最新观察日'}：${ownLabel} 处于 5 年 ${fmt(st.pct5y, 1, '%')} 分位，20 日 ${fmtSigned(st.chg20, 1)}，60 日 ${fmtSigned(st.chg60, 1)}；Brent−WTI 价差 ${fmt(spread.value, 2)} 美元/桶（5 年 ${fmt(spread.pct5y, 1, '%')} 分位）；EIA 商业原油库存 ${stockLast ? `${fmtInt(stockLast.value)} 千桶${stockDelta == null ? '' : `（周 ${fmtIntSigned(stockDelta)}）`}` : '未取到'}；美元指数 ${fmt(raw.dxyValue, 2)}，实际利率 ${fmt(raw.realRatePct, 2, '%')}；20 日年化波动 ${fmt(st.vol20, 1, '%')}，近 1 年最大回撤 ${fmtSigned(st.mdd1y, 1)}。供给、需求与期限结构数据待接入。`
+  const summary = `截至 ${date || '最新观察日'}：${ownLabel} 处于 5 年 ${fmt(st.pct5y, 1, '%')} 分位，20 日 ${fmtSigned(st.chg20, 1)}，60 日 ${fmtSigned(st.chg60, 1)}；Brent−WTI 价差 ${fmt(spread.value, 2)} 美元/桶（5 年 ${fmt(spread.pct5y, 1, '%')} 分位）；EIA 商业原油库存 ${stockLast ? `${fmtInt(stockLast.value)} 千桶${stockDelta == null ? '' : `（周 ${fmtIntSigned(stockDelta)}）`}` : '未取到'}；美国原油产量 ${prodLast ? `${fmtInt(prodLast.value)} 千桶/日（周 ${weeklyChange(production)}）` : '未取到'}，炼厂产能利用率 ${utilLast ? `${utilLast.value.toFixed(1)}%（周 ${weeklyChange(util, 1)}）` : '未取到'}；美元指数 ${fmt(raw.dxyValue, 2)}，实际利率 ${fmt(raw.realRatePct, 2, '%')}；20 日年化波动 ${fmt(st.vol20, 1, '%')}，近 1 年最大回撤 ${fmtSigned(st.mdd1y, 1)}。OPEC+ 产量、成品油需求与期限结构数据待接入。`
   return {
     family: 'oil', title: '原油分析框架',
     root: { name: '原油', note: `${ownLabel} · ${fmt(st.last?.value, 2)} · ${date || '—'}` },
     branches, cards, summary,
-    sourceNote: '方法出处：华泰期货附件 1 p.12 / p.29（5 年日度价格分位）、p.27（商业原油库存与浮仓跟踪）、p.31（六步框架）。数据：PBCIO 本地序列、FRED、EIA API v2；逐项带截至日，缺失显示「—」。',
+    sourceNote: '方法出处：华泰期货附件 1 p.12 / p.29（5 年日度价格分位）、p.27（商业原油库存与浮仓跟踪）、p.31（六步框架）。数据：PBCIO 本地序列、FRED、EIA API v2（库存 / 产量 / 炼厂开工）；逐项带截至日，缺失显示「—」。',
   }
 }
 
