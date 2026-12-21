@@ -77,3 +77,36 @@ def test_eia_weekly_production_and_refinery_use_their_own_endpoints():
         assert result.rows[0]['unit'] == unit
         assert result.rows[0]['frequency'] == 'weekly'
 
+
+
+def test_eia_steo_monthly_period_and_opec_aggregate():
+    seen = {}
+
+    def steo_handler(request: httpx.Request) -> httpx.Response:
+        seen['url'] = str(request.url)
+        return httpx.Response(200, json={'response': {'data': [
+            {'period': '2026-12', 'value': '0.01'}, {'period': '2027-12', 'value': '2.35'},
+        ]}})
+
+    with httpx.Client(transport=httpx.MockTransport(steo_handler)) as client:
+        provider = EiaSpotProvider({'min_interval': 0, 'api_key': 'k'}, client=client)
+        result = provider.fetch('series', {'symbol': 'STEO_COPS_OPEC', 'end_date': '2026-12-21'})
+    assert [(row['date'], row['value']) for row in result.rows] == [('2026-12-01', 0.01)]
+    assert result.rows[0]['frequency'] == 'monthly' and result.rows[0]['unit'] == '百万桶/日'
+    assert 'facets%5BseriesId%5D%5B%5D=STEO_COPS_OPEC' in seen['url'] or 'facets[seriesId][]=STEO_COPS_OPEC' in seen['url']
+
+    members = ['DZA', 'COG', 'GNQ', 'GAB', 'IRN', 'IRQ', 'KWT', 'LBY', 'NGA', 'SAU', 'ARE', 'VEN']
+
+    def opec_handler(request: httpx.Request) -> httpx.Response:
+        host = request.url.host or ''
+        if 'international' in str(request.url):
+            data = [{'period': '2026-08', 'countryRegionId': code, 'value': '1000'} for code in members]
+            data += [{'period': '2026-07', 'countryRegionId': code, 'value': '900'} for code in members[:11]]
+            return httpx.Response(200, json={'response': {'data': data}})
+        return httpx.Response(200, text='ok')
+
+    with httpx.Client(transport=httpx.MockTransport(opec_handler)) as client:
+        provider = EiaSpotProvider({'min_interval': 0, 'api_key': 'k'}, client=client)
+        result = provider.fetch('series', {'symbol': 'EIA_OPEC_CRUDE'})
+    assert [(row['date'], row['value']) for row in result.rows] == [('2026-08-01', 12000.0)]
+    assert result.rows[0]['unit'] == '千桶/日'

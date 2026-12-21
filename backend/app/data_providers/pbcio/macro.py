@@ -21,6 +21,7 @@ FRED_SERIES = {
     "DFII10": ("美国10年期通胀指数国债收益率（实际利率）", "percent", "daily", "USD"),
     "T10YIE": ("美国10年期盈亏平衡通胀率", "percent", "daily", "USD"),
     "VIXCLS": ("VIX 波动率指数", "index_points", "daily", None),
+    "INDPRO": ("美国工业产出指数", "index_points", "monthly", "US"),
     "DEXCHUS": ("美元兑人民币纽约中午买入价", "CNY/USD", "daily", "CNY"),
     "DCOILWTICO": ("EIA WTI库欣现货", "USD/barrel", "daily", "USD"),
     "DCOILBRENTEU": ("EIA Brent欧洲现货", "USD/barrel", "daily", "USD"),

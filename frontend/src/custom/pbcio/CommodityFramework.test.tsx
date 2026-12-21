@@ -38,6 +38,8 @@ function goldData(): Record<string, ResearchRow[]> {
     DCOILWTICO: daily('2024-01-01', 300, index => 40 + index * (37.73 / 299)),
     'AU2702.SHF': [{ date: '2026-12-18', value: 794.08 }],
     'AU2706.SHF': [{ date: '2026-12-18', value: 797.98 }],
+    'GCZ26.CMX': [{ date: '2026-12-18', value: 3659.1 }],
+    'GCJ27.CMX': [{ date: '2026-12-18', value: 3719.0 }],
     CFTC_GOLD: [{ date: '2026-12-16', value: 168557, net_change: 844, open_interest: 365321 }],
   }
 }
@@ -82,6 +84,11 @@ function oilData(): Record<string, ResearchRow[]> {
     ],
     'SC2702.INE': [{ date: '2026-12-18', value: 582.4 }],
     'SC2712.INE': [{ date: '2026-12-18', value: 519.3 }],
+    'CLF27.NYM': [{ date: '2026-12-18', value: 81.6 }],
+    'CLX27.NYM': [{ date: '2026-12-18', value: 71.62 }],
+    EIA_OPEC_CRUDE: [{ date: '2026-08-01', value: 25065.9 }],
+    STEO_COPS_OPEC: [{ date: '2026-12-01', value: 0.01 }],
+    INDPRO: [{ date: '2026-10-01', value: 102.4152 }, { date: '2026-11-01', value: 102.2902 }],
   }
 }
 
@@ -94,7 +101,7 @@ it('按品种族分派请求：黄金/白银/原油各取各的序列', () => {
   expect(gold).toContain('XAGUSD.FXCM')
   expect(gold).toContain('DCOILWTICO')
   expect(gold).not.toContain('WCESTUS1')
-  expect(gold).toEqual(expect.arrayContaining(['DFII10', 'DGS10', 'DGS2', 'T10YIE', 'VIXCLS', 'DXY', 'CFETS_USDCNY.CN', 'CFTC_GOLD', 'AU2702.SHF', 'AU2706.SHF']))
+  expect(gold).toEqual(expect.arrayContaining(['DFII10', 'DGS10', 'DGS2', 'T10YIE', 'VIXCLS', 'DXY', 'CFETS_USDCNY.CN', 'CFTC_GOLD', 'AU2702.SHF', 'AU2706.SHF', 'GCZ26.CMX', 'GCJ27.CMX']))
   expect(goldRequests.filter(item => item.dataset === 'futures_daily').map(item => item.symbol)).toEqual(['AU2702.SHF', 'AU2706.SHF'])
   const silver = frameworkRequests('XAGUSD.FXCM').map(item => item.symbol)
   expect(silver).toContain('XAUUSD.FXCM')
@@ -102,7 +109,7 @@ it('按品种族分派请求：黄金/白银/原油各取各的序列', () => {
   expect(silver).not.toContain('WCESTUS1')
   const oilRequests = frameworkRequests('DCOILWTICO')
   const oil = oilRequests.map(item => item.symbol)
-  expect(oil).toEqual(expect.arrayContaining(['WCESTUS1', 'WCSSTUS1', 'WCRFPUS2', 'WCRRIUS2', 'WPULEUS3', 'WGFUPUS2', 'WKJUPUS2', 'WDIUPUS2', 'DCOILBRENTEU', 'SC2702.INE', 'SC2712.INE']))
+  expect(oil).toEqual(expect.arrayContaining(['WCESTUS1', 'WCSSTUS1', 'WCRFPUS2', 'WCRRIUS2', 'WPULEUS3', 'WGFUPUS2', 'WKJUPUS2', 'WDIUPUS2', 'DCOILBRENTEU', 'SC2702.INE', 'SC2712.INE', 'CLF27.NYM', 'CLX27.NYM', 'EIA_OPEC_CRUDE', 'STEO_COPS_OPEC', 'INDPRO']))
   expect(oilRequests.filter(item => item.dataset === 'futures_daily').map(item => item.symbol)).toEqual(['SC2702.INE', 'SC2712.INE'])
   expect(oil).not.toContain('XAGUSD.FXCM')
 })
@@ -145,9 +152,10 @@ it('黄金框架：双属性分支、真实读数、商品属性待接入', () =
   expect(quant.meter!.value).toBe(100)
   expect(quant.metrics!.find(item => item.label === '金银比')!.value).toBe('86.44')
   expect(quant.metrics!.find(item => item.label === '金油比')!.value).toBe('47.1')
-  const term = quant.metrics!.find(item => item.label === '期限结构 · 沪金 AU')!
-  expect(term.value).toBe('升水 0.49%')
-  expect(term.sub).toBe('近月 AU2702 794.08 / 远月 AU2706 797.98 元/克')
+  const term = quant.metrics!.find(item => item.label === '期限结构 · COMEX 黄金')!
+  expect(term.value).toBe('升水 1.64%')
+  expect(term.sub).toBe('近月 GCZ26 3659.1 / 远月 GCJ27 3719.0 美元/盎司')
+  expect(term.detail).toBe('12-18 · 原生曲线')
   const flows = model.cards[4].metrics!
   expect(flows[0].label).toBe('COMEX 黄金非商业净多头')
   expect(flows[0].value).toBe('+168,557')
@@ -156,7 +164,7 @@ it('黄金框架：双属性分支、真实读数、商品属性待接入', () =
   expect(risk.map(item => item.label)).toEqual(['20 日年化波动率', '60 日年化波动率', '近 1 年最大回撤'])
   expect(model.summary).toContain('实际利率 2.81%')
   expect(model.summary).toContain('金银比 86.44')
-  expect(model.summary).toContain('沪金期限结构升水 0.49%')
+  expect(model.summary).toContain('COMEX 黄金期限结构升水 1.64%')
   expect(model.summary).toContain('COMEX 黄金非商业净多头 +168,557 张（周 +844）')
   expect(model.summary).toContain('待接入')
 })
@@ -189,7 +197,13 @@ it('原油框架：库存接 EIA 周度、Brent−WTI 价差、期限结构待�
   const supply = model.cards[0].metrics!
   expect(supply.find(item => item.label === '美国原油产量')!.value).toBe('14,202')
   expect(supply.find(item => item.label === '美国原油产量')!.detail).toBe('千桶/日 · 12-11 · 周 -13')
-  expect(supply.find(item => item.label.startsWith('OPEC+'))!.pending).toBe(true)
+  const opecMetric = supply.find(item => item.label === 'OPEC 原油产量（12 国合计）')!
+  expect(opecMetric.value).toBe('25,066')
+  expect(opecMetric.detail).toBe('千桶/日 · 2026-08 · 12 国合计')
+  const spareMetric = supply.find(item => item.label === 'OPEC 剩余产能')!
+  expect(spareMetric.value).toBe('0.01')
+  expect(spareMetric.detail).toBe('百万桶/日 · 2026-12 · STEO 预估')
+  expect(supply.find(item => item.label === '地缘事件')!.pending).toBe(true)
   const demand = model.cards[1].metrics!
   expect(demand.find(item => item.label === '炼厂产能利用率')!.value).toBe('96.9%')
   expect(demand.find(item => item.label === '炼厂产能利用率')!.detail).toBe('% · 12-11 · 周 -0.8')
@@ -201,6 +215,9 @@ it('原油框架：库存接 EIA 周度、Brent−WTI 价差、期限结构待�
   expect(demand.find(item => item.label === '航煤产品供应')!.detail).toBe('千桶/日 · 12-11 · 周 -418')
   expect(demand.find(item => item.label === '馏分油产品供应')!.value).toBe('3,809')
   expect(demand.find(item => item.label === '馏分油产品供应')!.detail).toBe('千桶/日 · 12-11 · 周 +657')
+  const growth = demand.find(item => item.label === '全球增长 · 美国工业产出')!
+  expect(growth.value).toBe('102.29')
+  expect(growth.detail).toBe('2026-11 · 月 -0.1%')
   const inventory = model.cards[2].metrics!
   expect(inventory[0].value).toBe('422,481')
   expect(inventory[0].detail).toBe('千桶 · 12-11 · 周 -2,074')
@@ -210,17 +227,18 @@ it('原油框架：库存接 EIA 周度、Brent−WTI 价差、期限结构待�
   const spread = curve.find(item => item.label === 'Brent−WTI 价差')!
   expect(spread.value).toBe('5.60 美元/桶')
   expect(spread.detail).toContain('5年')
-  const term = curve.find(item => item.label === '期限结构 · 上海原油 SC')!
-  expect(term.value).toBe('远月贴水 10.8%')
-  expect(term.sub).toBe('近月 SC2702 582.4 / 远月 SC2712 519.3 元/桶')
-  expect(term.detail).toBe('12-18 · 国内期货代理')
+  const term = curve.find(item => item.label === '期限结构 · NYMEX WTI')!
+  expect(term.value).toBe('远月贴水 12.2%')
+  expect(term.sub).toBe('近月 CLF27 81.60 / 远月 CLX27 71.62 美元/桶')
+  expect(term.detail).toBe('12-18 · 原生曲线')
   expect(model.summary).toContain('EIA 商业原油库存 422,481 千桶（周 -2,074）')
   expect(model.summary).toContain('Brent−WTI 价差 5.60 美元/桶')
   expect(model.summary).toContain('美国原油产量 14,202 千桶/日（周 -13）')
   expect(model.summary).toContain('炼厂产能利用率 96.9%（周 -0.8）')
   expect(model.summary).toContain('汽油产品供应 8,457 千桶/日')
-  expect(model.summary).toContain('SC 期限结构远月贴水 10.8%')
-  expect(model.summary).toContain('OPEC+ 产量与全球增长数据待接入')
+  expect(model.summary).toContain('OPEC 原油产量 25,066 千桶/日')
+  expect(model.summary).toContain('WTI 期限结构远月贴水 12.2%')
+  expect(model.summary).toContain('地缘事件只做定性，OPEC 以外成员国产量待接入')
 })
 
 it('没有数据时不编数字：读数显示「—」/「未取到」，待接入照常保留', () => {

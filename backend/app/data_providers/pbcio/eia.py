@@ -23,7 +23,11 @@ _EIA_API_SERIES = {
     "WGFUPUS2": {"endpoint": "petroleum/sum/sndw/data/", "name": "美国汽油产品供应", "unit": "千桶/日"},
     "WKJUPUS2": {"endpoint": "petroleum/sum/sndw/data/", "name": "美国航煤产品供应", "unit": "千桶/日"},
     "WDIUPUS2": {"endpoint": "petroleum/sum/sndw/data/", "name": "美国馏分油产品供应", "unit": "千桶/日"},
+    "STEO_COPS_OPEC": {"endpoint": "steo/data/", "name": "OPEC 剩余产能（EIA STEO）", "unit": "百万桶/日",
+                       "frequency": "monthly", "facet": "seriesId"},
 }
+_OPEC_MEMBERS = ("DZA", "COG", "GNQ", "GAB", "IRN", "IRQ", "KWT", "LBY", "NGA", "SAU", "ARE", "VEN")
+_OPEC_URL = "https://api.eia.gov/v2/international/data/"
 _EIA_API_ROOT = "https://api.eia.gov/v2/"
 _WEEK = re.compile(r"(\d{4}) ([A-Za-z]{3})-\s*(\d{1,2}) to ([A-Za-z]{3})-\s*(\d{1,2})")
 
@@ -76,43 +80,89 @@ class EiaSpotProvider(ResearchProvider):
     @staticmethod
     def _api_definition(symbol: str) -> dict[str, Any]:
         spec = _EIA_API_SERIES[symbol]
+        steo = spec["endpoint"].startswith("steo")
         return {"symbol": symbol, "native_symbol": symbol, "name": spec["name"], "market": "US",
                 "asset_type": "series", "currency": None, "unit": spec["unit"],
-                "frequency": "weekly", "publication_source": "U.S. EIA",
-                "source_url": "https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=" + symbol + "&f=W"}
+                "frequency": spec.get("frequency", "weekly"), "publication_source": "U.S. EIA",
+                "source_url": "https://www.eia.gov/outlooks/steo/" if steo
+                else "https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=" + symbol + "&f=W"}
 
     def _fetch_api_series(self, symbol: str, params: dict[str, Any]) -> FetchResult:
-        """EIA API v2 周度序列（库存/产量/炼厂开工）；与日度现货同属 series 数据集，按 symbol 分派。"""
+        """EIA API v2 周度/月度序列（库存/产量/炼厂/成品油/STEO）；与日度现货同属 series 数据集，按 symbol 分派。"""
         key = resolve_secret(self.config, "api_key")
         if not key:
             raise SourceError(self.name, "credential", "请配置已有 EIA API Key")
         spec = _EIA_API_SERIES[symbol]
         payload = self.get_json(_EIA_API_ROOT + spec["endpoint"], params=[
-            ("api_key", key), ("frequency", "weekly"), ("data[0]", "value"),
+            ("api_key", key), ("frequency", spec.get("frequency", "weekly")), ("data[0]", "value"),
             ("sort[0][column]", "period"), ("sort[0][direction]", "desc"),
-            ("length", "5000"), ("facets[series][]", symbol),
+            ("length", "5000"), (f"facets[{spec.get('facet', 'series')}][]", symbol),
         ])
         records = (payload.get("response") or {}).get("data") if isinstance(payload, dict) else None
         if not isinstance(records, list):
-            raise SourceError(self.name, "invalid_data", "EIA 周度序列返回格式无效")
+            raise SourceError(self.name, "invalid_data", "EIA 序列返回格式无效")
         definition = self._api_definition(symbol)
         end = date.fromisoformat(str(params.get("end_date") or params.get("date") or date.today()))
         start = date.fromisoformat(str(params.get("start_date") or params.get("date") or "1900-01-01"))
         if end < start:
-            raise SourceError(self.name, "input", "EIA 周度序列历史的起止日期无效")
+            raise SourceError(self.name, "input", "EIA 序列历史的起止日期无效")
         first, last = start.isoformat(), end.isoformat()
         rows = []
         for item in records:
             period = str(item.get("period") or "")
             value = numeric(item.get("value"))
-            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", period) or value is None or not math.isfinite(value):
+            stamp = f"{period}-01" if re.fullmatch(r"\d{4}-\d{2}", period) else period
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", stamp) or value is None or not math.isfinite(value):
                 continue
-            if first <= period <= last:
-                rows.append({**definition, "date": period, "value": value})
+            if first <= stamp <= last:
+                rows.append({**definition, "date": stamp, "value": value})
         if not rows:
-            raise SourceError(self.name, "invalid_data", "EIA 周度序列没有可用数据")
+            raise SourceError(self.name, "invalid_data", "EIA 序列没有可用数据")
         rows.sort(key=lambda row: row["date"])
         return self.result(rows, source_url=definition["source_url"], publisher="U.S. EIA", series_name=definition["name"])
+
+    def _fetch_opec_crude(self, params: dict[str, Any]) -> FetchResult:
+        """OPEC 12 个成员国原油产量合计（EIA 国际能源月度实际值，千桶/日）。"""
+        key = resolve_secret(self.config, "api_key")
+        if not key:
+            raise SourceError(self.name, "credential", "请配置已有 EIA API Key")
+        query = [("api_key", key), ("frequency", "monthly"), ("data[0]", "value"),
+                 ("sort[0][column]", "period"), ("sort[0][direction]", "desc"), ("length", "5000"),
+                 ("facets[productId][]", "57"), ("facets[activityId][]", "1")]
+        query += [("facets[countryRegionId][]", code) for code in _OPEC_MEMBERS]
+        payload = self.get_json(_OPEC_URL, params=query)
+        records = (payload.get("response") or {}).get("data") if isinstance(payload, dict) else None
+        if not isinstance(records, list):
+            raise SourceError(self.name, "invalid_data", "EIA OPEC 产量返回格式无效")
+        totals: dict[str, float] = {}
+        counts: dict[str, int] = {}
+        for item in records:
+            period = str(item.get("period") or "")
+            value = numeric(item.get("value"))
+            if not re.fullmatch(r"\d{4}-\d{2}", period) or value is None or not math.isfinite(value):
+                continue
+            totals[period] = totals.get(period, 0.0) + value
+            counts[period] = counts.get(period, 0) + 1
+        end = date.fromisoformat(str(params.get("end_date") or params.get("date") or date.today()))
+        start = date.fromisoformat(str(params.get("start_date") or params.get("date") or "1900-01-01"))
+        if end < start:
+            raise SourceError(self.name, "input", "EIA OPEC 产量历史的起止日期无效")
+        first, last = start.isoformat(), end.isoformat()
+        rows = []
+        for period in sorted(totals):
+            stamp = f"{period}-01"
+            if counts[period] != len(_OPEC_MEMBERS) or not (first <= stamp <= last):
+                continue
+            rows.append({
+                "symbol": "EIA_OPEC_CRUDE", "native_symbol": "OPEC_12_CRUDE", "name": "OPEC 12 国原油产量合计",
+                "market": "GLOBAL", "asset_type": "series", "currency": None, "unit": "千桶/日",
+                "frequency": "monthly", "publication_source": "U.S. EIA",
+                "source_url": "https://www.eia.gov/international/data/world", "date": stamp, "value": totals[period],
+            })
+        if not rows:
+            raise SourceError(self.name, "invalid_data", "EIA OPEC 产量没有可用数据")
+        return self.result(rows, source_url="https://www.eia.gov/international/data/world", publisher="U.S. EIA",
+                           series_name="OPEC 12 国原油产量合计")
 
     def fetch(self, dataset: str, params: dict[str, Any] | None = None) -> FetchResult:
         params = params or {}
@@ -133,6 +183,8 @@ class EiaSpotProvider(ResearchProvider):
         if dataset != "series":
             raise SourceError(self.name, "unsupported", "美国能源信息署源提供 WTI 和 Brent 日度现货及周度库存、产量与炼厂开工")
         symbol = str(params.get("symbol") or "")
+        if symbol == "EIA_OPEC_CRUDE":
+            return self._fetch_opec_crude(params)
         if symbol in _EIA_API_SERIES:
             return self._fetch_api_series(symbol, params)
         if symbol not in _EIA_SERIES:
