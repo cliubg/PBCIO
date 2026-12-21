@@ -130,7 +130,7 @@ def test_pbcio_sources_are_registered_in_the_host_catalog(tmp_path):
     assert set(cards) == {
         'nasdaq', 'sec', 'tushare', 'alpaca', 'yahoo', 'fred', 'treasury', 'chinabond',
         'chinamoney', 'choice', 'eastmoney', 'shenwan', 'hsi', 'tickflow_free', 'ifind',
-        'csi', 'shiller', 'sina', 'fed_h10', 'eia', 'wind', 'fuyao', 'cffex', 'csrc_eid',
+        'csi', 'shiller', 'sina', 'fed_h10', 'eia', 'cftc', 'wind', 'fuyao', 'cffex', 'csrc_eid',
         'local-funddb', 'siblis',
     }
     assert set(cards['local-funddb']['datasets']) == {
