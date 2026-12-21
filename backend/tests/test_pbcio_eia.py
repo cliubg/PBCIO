@@ -58,6 +58,8 @@ def test_eia_weekly_production_and_refinery_use_their_own_endpoints():
         ('WCRFPUS2', 'petroleum/sum/sndw/data/', '14202', '千桶/日'),
         ('WPULEUS3', 'petroleum/pnp/wiup/data/', '96.9', '%'),
         ('WCRRIUS2', 'petroleum/pnp/wiup/data/', '17170', '千桶/日'),
+        ('WGFUPUS2', 'petroleum/sum/sndw/data/', '8457', '千桶/日'),
+        ('WKJUPUS2', 'petroleum/sum/sndw/data/', '1575', '千桶/日'),
     ]
     for symbol, endpoint, raw, unit in cases:
         seen = {}

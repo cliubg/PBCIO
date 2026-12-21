@@ -13,6 +13,7 @@ import httpx
 from .base import FetchResult, ResearchProvider, SourceError
 from .cffex import CffexProvider
 from .chinamoney import ChinamoneyProvider
+from .cftc import CftcProvider
 from .choice import ChoiceProvider
 from .csi import CsiProvider
 from .csrc_eid import CsrcEidProvider
@@ -60,6 +61,7 @@ def probe_request(name: str, config: dict | None = None) -> dict[str, Any]:
         'fred': ('series', {'symbol': 'DGS10', **window}),
         'fed_h10': ('series', {'symbol': 'DEXCHUS', **window}),
         'eia': ('series', {'symbol': 'DCOILWTICO', **window}),
+        'cftc': ('series', {'symbol': 'CFTC_GOLD'}),
         'treasury': ('yield_curve', {'symbol': TREASURY_CURVE_SYMBOL, **window}),
         'chinabond': ('yield_curve', {'symbol': 'CGB.CN', **window}),
         'chinamoney': ('yield_curve', {'symbol': 'CFETS_CGB.CN', **window}),
@@ -94,7 +96,7 @@ _PROVIDERS: dict[str, type[ResearchProvider]] = {
     provider.name: provider for provider in (
         NasdaqProvider, SecProvider, TushareProvider, CsrcEidProvider, AlpacaProvider,
         YahooProvider, FredProvider, FederalReserveH10Provider, TreasuryProvider, ChinabondProvider,
-        EiaSpotProvider,
+        EiaSpotProvider, CftcProvider,
         ChinamoneyProvider, ChoiceProvider, EastmoneyProvider, ShenwanProvider, HsiProvider,
         TickflowFreeProvider,
         IfindProvider,
@@ -199,6 +201,10 @@ def provider_specs() -> list[dict[str, Any]]:
         ),
         "eia": (
             "美国能源信息署", "EIA 原始发布的 WTI 库欣和 Brent 欧洲日度现货，无需 API Key",
+            [],
+        ),
+        "cftc": (
+            "美国商品期货交易委员会 CFTC", "CFTC 持仓周报（legacy futures-only）：COMEX 黄金/白银非商业净多头、总持仓与周变化，公开页面",
             [],
         ),
         "treasury": (

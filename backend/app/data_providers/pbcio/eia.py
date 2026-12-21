@@ -20,6 +20,9 @@ _EIA_API_SERIES = {
     "WCRFPUS2": {"endpoint": "petroleum/sum/sndw/data/", "name": "美国原油产量", "unit": "千桶/日"},
     "WCRRIUS2": {"endpoint": "petroleum/pnp/wiup/data/", "name": "美国炼厂原油净投入", "unit": "千桶/日"},
     "WPULEUS3": {"endpoint": "petroleum/pnp/wiup/data/", "name": "美国炼厂产能利用率", "unit": "%"},
+    "WGFUPUS2": {"endpoint": "petroleum/sum/sndw/data/", "name": "美国汽油产品供应", "unit": "千桶/日"},
+    "WKJUPUS2": {"endpoint": "petroleum/sum/sndw/data/", "name": "美国航煤产品供应", "unit": "千桶/日"},
+    "WDIUPUS2": {"endpoint": "petroleum/sum/sndw/data/", "name": "美国馏分油产品供应", "unit": "千桶/日"},
 }
 _EIA_API_ROOT = "https://api.eia.gov/v2/"
 _WEEK = re.compile(r"(\d{4}) ([A-Za-z]{3})-\s*(\d{1,2}) to ([A-Za-z]{3})-\s*(\d{1,2})")
@@ -113,6 +116,18 @@ class EiaSpotProvider(ResearchProvider):
 
     def fetch(self, dataset: str, params: dict[str, Any] | None = None) -> FetchResult:
         params = params or {}
+        if dataset == "series" and params.get("symbols"):
+            symbols = params.pop("symbols")
+            if not isinstance(symbols, list) or len(symbols) > 25:
+                raise SourceError(self.name, "input", "EIA 周度序列每批最多二十五个代码")
+            rows, failures = [], []
+            for symbol in dict.fromkeys(str(value) for value in symbols):
+                try:
+                    rows.extend(self.fetch(dataset, {**params, "symbol": symbol}).rows)
+                except SourceError as error:
+                    failures.append({"symbol": symbol, "category": error.category})
+            return self.result(rows, failed_symbols=failures, partial=bool(failures),
+                               batch_mode="bounded_single_security_requests")
         if dataset == "catalog":
             return self.result([self._definition(symbol) for symbol in _EIA_SERIES])
         if dataset != "series":
