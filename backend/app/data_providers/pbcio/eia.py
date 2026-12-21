@@ -23,7 +23,7 @@ _EIA_API_SERIES = {
     "WGFUPUS2": {"endpoint": "petroleum/sum/sndw/data/", "name": "美国汽油产品供应", "unit": "千桶/日"},
     "WKJUPUS2": {"endpoint": "petroleum/sum/sndw/data/", "name": "美国航煤产品供应", "unit": "千桶/日"},
     "WDIUPUS2": {"endpoint": "petroleum/sum/sndw/data/", "name": "美国馏分油产品供应", "unit": "千桶/日"},
-    "STEO_COPS_OPEC": {"endpoint": "steo/data/", "name": "OPEC 剩余产能（EIA STEO）", "unit": "百万桶/日",
+    "COPS_OPEC": {"endpoint": "steo/data/", "name": "OPEC 剩余产能（EIA STEO）", "unit": "百万桶/日",
                        "frequency": "monthly", "facet": "seriesId"},
 }
 _OPEC_MEMBERS = ("DZA", "COG", "GNQ", "GAB", "IRN", "IRQ", "KWT", "LBY", "NGA", "SAU", "ARE", "VEN")

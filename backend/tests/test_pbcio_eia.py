@@ -90,10 +90,10 @@ def test_eia_steo_monthly_period_and_opec_aggregate():
 
     with httpx.Client(transport=httpx.MockTransport(steo_handler)) as client:
         provider = EiaSpotProvider({'min_interval': 0, 'api_key': 'k'}, client=client)
-        result = provider.fetch('series', {'symbol': 'STEO_COPS_OPEC', 'end_date': '2026-12-21'})
+        result = provider.fetch('series', {'symbol': 'COPS_OPEC', 'end_date': '2026-12-21'})
     assert [(row['date'], row['value']) for row in result.rows] == [('2026-12-01', 0.01)]
     assert result.rows[0]['frequency'] == 'monthly' and result.rows[0]['unit'] == '百万桶/日'
-    assert 'facets%5BseriesId%5D%5B%5D=STEO_COPS_OPEC' in seen['url'] or 'facets[seriesId][]=STEO_COPS_OPEC' in seen['url']
+    assert 'facets%5BseriesId%5D%5B%5D=COPS_OPEC' in seen['url'] or 'facets[seriesId][]=COPS_OPEC' in seen['url']
 
     members = ['DZA', 'COG', 'GNQ', 'GAB', 'IRN', 'IRQ', 'KWT', 'LBY', 'NGA', 'SAU', 'ARE', 'VEN']
 

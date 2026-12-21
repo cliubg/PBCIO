@@ -90,7 +90,7 @@ export function frameworkRequests(symbol: string): FrameworkRequest[] {
   for (const code of ['DFII10', 'DGS10', 'DGS2', 'T10YIE', 'VIXCLS']) requests.push({ symbol: code, limit: 60 })
   if (family === 'oil') {
     for (const code of ['WCESTUS1', 'WCSSTUS1', 'WCRFPUS2', 'WCRRIUS2', 'WPULEUS3', 'WGFUPUS2', 'WKJUPUS2', 'WDIUPUS2',
-      'EIA_OPEC_CRUDE', 'STEO_COPS_OPEC', 'INDPRO']) {
+      'EIA_OPEC_CRUDE', 'COPS_OPEC', 'INDPRO']) {
       requests.push({ symbol: code, limit: code === 'INDPRO' ? 60 : 320 })
     }
   }
@@ -623,7 +623,7 @@ function oilModel(symbol: string, data: DataMap): FrameworkModel {
   const utilLast = util.at(-1)
   const refineryLast = refinery.at(-1)
   const opec = seriesPoints(data.EIA_OPEC_CRUDE)
-  const spare = seriesPoints(data.STEO_COPS_OPEC)
+  const spare = seriesPoints(data.COPS_OPEC)
   const indpro = seriesPoints(data.INDPRO)
   const opecLast = opec.at(-1)
   const spareLast = spare.at(-1)

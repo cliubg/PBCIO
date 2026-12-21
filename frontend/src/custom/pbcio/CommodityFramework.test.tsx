@@ -87,7 +87,7 @@ function oilData(): Record<string, ResearchRow[]> {
     'CLF27.NYM': [{ date: '2026-12-18', value: 81.6 }],
     'CLX27.NYM': [{ date: '2026-12-18', value: 71.62 }],
     EIA_OPEC_CRUDE: [{ date: '2026-08-01', value: 25065.9 }],
-    STEO_COPS_OPEC: [{ date: '2026-12-01', value: 0.01 }],
+    COPS_OPEC: [{ date: '2026-12-01', value: 0.01 }],
     INDPRO: [{ date: '2026-10-01', value: 102.4152 }, { date: '2026-11-01', value: 102.2902 }],
   }
 }
@@ -109,7 +109,7 @@ it('按品种族分派请求：黄金/白银/原油各取各的序列', () => {
   expect(silver).not.toContain('WCESTUS1')
   const oilRequests = frameworkRequests('DCOILWTICO')
   const oil = oilRequests.map(item => item.symbol)
-  expect(oil).toEqual(expect.arrayContaining(['WCESTUS1', 'WCSSTUS1', 'WCRFPUS2', 'WCRRIUS2', 'WPULEUS3', 'WGFUPUS2', 'WKJUPUS2', 'WDIUPUS2', 'DCOILBRENTEU', 'SC2702.INE', 'SC2712.INE', 'CLF27.NYM', 'CLX27.NYM', 'EIA_OPEC_CRUDE', 'STEO_COPS_OPEC', 'INDPRO']))
+  expect(oil).toEqual(expect.arrayContaining(['WCESTUS1', 'WCSSTUS1', 'WCRFPUS2', 'WCRRIUS2', 'WPULEUS3', 'WGFUPUS2', 'WKJUPUS2', 'WDIUPUS2', 'DCOILBRENTEU', 'SC2702.INE', 'SC2712.INE', 'CLF27.NYM', 'CLX27.NYM', 'EIA_OPEC_CRUDE', 'COPS_OPEC', 'INDPRO']))
   expect(oilRequests.filter(item => item.dataset === 'futures_daily').map(item => item.symbol)).toEqual(['SC2702.INE', 'SC2712.INE'])
   expect(oil).not.toContain('XAGUSD.FXCM')
 })
