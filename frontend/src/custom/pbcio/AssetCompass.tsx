@@ -30,9 +30,11 @@ const ASSET_NOTE: Record<string, string> = {
   标普500: '标普 500 指数，按美元兑人民币中间价换算为人民币。',
   '沪深300': '沪深 300 指数，人民币计价。',
 }
-const QUAD_NAME: Record<string, string> = { M1: 'M1 高胜率、高赔率', M2: 'M2 高胜率、低赔率', M3: 'M3 低胜率、高赔率', M4: 'M4 低胜率、低赔率' }
+const QUAD_NAME: Record<string, string> = { M1: '高胜率高赔率', M2: '高胜率低赔率', M3: '低胜率高赔率', M4: '低胜率低赔率' }
 const QUAD_ACTION: Record<string, string> = { M1: '重点持有、超配', M2: '趋势跟随、持有', M3: '左侧布局、建仓', M4: '风险规避、减仓' }
 const QUAD_ORDER: Record<string, number> = { M1: 0, M2: 1, M3: 2, M4: 3 }
+/** 四组卡片按左图方位排布：上排为高胜率（左低赔率、右高赔率），下排为低胜率（左低赔率、右高赔率）。 */
+const GRID_ORDER = ['M2', 'M1', 'M4', 'M3']
 const displayName = (name: string) => name === '核心美债' ? '美债' : name
 
 const fmt2 = (v: number | null | undefined) => v == null ? '—' : v.toFixed(2)
@@ -102,7 +104,7 @@ function Scatter({ snapshot }: { snapshot: Snapshot }) {
     return out
   })()
   return <div className="pb-cp-scatter-wrap">
-    <svg viewBox={`0 0 ${W} ${H}`} className="pb-cp-scatter" role="img" aria-label="胜率赔率四象限散点图">
+    <svg viewBox={`0 0 ${W} ${H}`} className="pb-cp-scatter" role="img" aria-label="胜率与赔率分布散点图">
       <rect x={L} y={T} width={xc - L} height={yc - T} fill="rgba(31,60,107,.06)" />
       <rect x={xc} y={T} width={R - xc} height={yc - T} fill="rgba(158,47,42,.07)" />
       <rect x={xc} y={yc} width={R - xc} height={B - yc} fill="rgba(163,132,51,.09)" />
@@ -117,10 +119,10 @@ function Scatter({ snapshot }: { snapshot: Snapshot }) {
       </g>)}
       <line x1={xc} y1={T} x2={xc} y2={B} stroke="#a38433" strokeDasharray="6 5" strokeWidth="1.4" opacity=".8" />
       <line x1={L} y1={yc} x2={R} y2={yc} stroke="#a38433" strokeDasharray="6 5" strokeWidth="1.4" opacity=".8" />
-      <text x={L + 8} y={T + 21} className="pb-cp-qty" fill="#1f3c6b">M2 高胜率、低赔率</text><text x={L + 8} y={T + 39} className="pb-cp-qsub">趋势跟随、持有</text>
-      <text x={R - 8} y={T + 21} textAnchor="end" className="pb-cp-qty" fill="#9e2f2a">M1 高胜率、高赔率</text><text x={R - 8} y={T + 39} textAnchor="end" className="pb-cp-qsub">重点持有、超配</text>
-      <text x={R - 8} y={B - 20} textAnchor="end" className="pb-cp-qty" fill="#8a6a1e">M3 低胜率、高赔率</text><text x={R - 8} y={B - 4} textAnchor="end" className="pb-cp-qsub">左侧布局、建仓</text>
-      <text x={L + 8} y={B - 20} className="pb-cp-qty" fill="#6b7078">M4 低胜率、低赔率</text><text x={L + 8} y={B - 4} className="pb-cp-qsub">风险规避、减仓</text>
+      <text x={L + 8} y={T + 21} className="pb-cp-qty" fill="#1f3c6b">高胜率、低赔率</text><text x={L + 8} y={T + 39} className="pb-cp-qsub">趋势跟随、持有</text>
+      <text x={R - 8} y={T + 21} textAnchor="end" className="pb-cp-qty" fill="#9e2f2a">高胜率、高赔率</text><text x={R - 8} y={T + 39} textAnchor="end" className="pb-cp-qsub">重点持有、超配</text>
+      <text x={R - 8} y={B - 20} textAnchor="end" className="pb-cp-qty" fill="#8a6a1e">低胜率、高赔率</text><text x={R - 8} y={B - 4} textAnchor="end" className="pb-cp-qsub">左侧布局、建仓</text>
+      <text x={L + 8} y={B - 20} className="pb-cp-qty" fill="#6b7078">低胜率、低赔率</text><text x={L + 8} y={B - 4} className="pb-cp-qsub">风险规避、减仓</text>
       <text x={(L + R) / 2} y={H - 18} textAnchor="middle" className="pb-cp-axis">赔率得分（反转 90%，便宜 10%）</text>
       <text x={21} y={(T + B) / 2} transform={`rotate(-90 21 ${(T + B) / 2})`} textAnchor="middle" className="pb-cp-axis">胜率得分（动量 80%，基本面 10%，流动性 10%）</text>
       <text x={xc + 5} y={T + 16} className="pb-cp-cut">赔率分界 {x.toFixed(2)}</text>
@@ -143,7 +145,7 @@ function Scatter({ snapshot }: { snapshot: Snapshot }) {
       return <div className={`pb-cp-tip${leftSide ? ' is-left' : ''}`} role="tooltip" style={{ left: `${(cx / W) * 100}%`, top: `${(cy / H) * 100}%` }}>
         <div className="pb-cp-tip-h">
           <b>{displayName(hovered.asset.name)}</b>
-          <span className={`pb-cp-qtag q-${s.quad || 'x'}`}>{s.quad} {s.quad ? QUAD_ACTION[s.quad] : ''}</span>
+          <span className={`pb-cp-qtag q-${s.quad || 'x'}`}>{s.quad ? QUAD_NAME[s.quad] : ''} {s.quad ? QUAD_ACTION[s.quad] : ''}</span>
         </div>
         <div className="pb-cp-tip-code">{hovered.asset.code}；{FAMILY_NAME[hovered.asset.family] || hovered.asset.family}{hovered.asset.name !== displayName(hovered.asset.name) ? '；核心美债（AGG 代理）' : ''}</div>
         <div className="pb-cp-tip-main"><span>胜率 <b>{s.胜率.toFixed(2)}</b></span><span>赔率 <b>{s.赔率.toFixed(2)}</b></span></div>
@@ -159,15 +161,15 @@ function MigrationTable({ snapshot, previous }: { snapshot: Snapshot; previous?:
   const rows = DATA.assets.map(asset => {
     const now = snapshot.scores[asset.name]?.quad || '—'
     const before = previous?.scores[asset.name]?.quad || '—'
-    const change = before === '—' ? '' : now === before ? '维持不变' : `由 ${before} 转为 ${now}`
+    const change = before === '—' ? '' : now === before ? '维持不变' : '发生变化'
     return { name: asset.name, before, now, change }
   }).sort((a, b) => (QUAD_ORDER[a.now] ?? 9) - (QUAD_ORDER[b.now] ?? 9))
   return <table className="pb-cp-mig">
     <thead><tr><th>资产</th><th>上期</th><th>本期</th><th>变化</th></tr></thead>
     <tbody>{rows.map(row => <tr key={row.name}>
-      <td>{row.name}</td>
-      <td>{row.before}</td><td>{row.now}</td>
-      <td className={row.change && row.change !== '不变' ? 'is-changed' : ''}>{row.change || '—'}</td>
+      <td>{displayName(row.name)}</td>
+      <td>{row.before === '—' ? '—' : QUAD_NAME[row.before]}</td><td>{row.now === '—' ? '—' : QUAD_NAME[row.now]}</td>
+      <td className={row.change === '发生变化' ? 'is-changed' : ''}>{row.change || '—'}</td>
     </tr>)}</tbody>
   </table>
 }
@@ -176,10 +178,10 @@ function ScoreTable({ snapshot }: { snapshot: Snapshot }) {
   const rows = DATA.assets.map(asset => ({ name: asset.name, family: asset.family, score: snapshot.scores[asset.name] }))
     .sort((a, b) => (QUAD_ORDER[a.score.quad || 'M9'] ?? 9) - (QUAD_ORDER[b.score.quad || 'M9'] ?? 9) || b.score.胜率 - a.score.胜率)
   return <table className="pb-cp-table">
-    <thead><tr><th>资产</th><th>象限</th><th className="num">胜率</th><th className="num">赔率</th>{DIMS.map(dim => <th key={dim} className="num">{dim}</th>)}</tr></thead>
+    <thead><tr><th>资产</th><th>分组</th><th className="num">胜率</th><th className="num">赔率</th>{DIMS.map(dim => <th key={dim} className="num">{dim}</th>)}</tr></thead>
     <tbody>{rows.map(row => <tr key={row.name}>
       <td><span className="pb-cp-dot" style={{ background: FAMILY_COLOR[row.family] }} />{displayName(row.name)}</td>
-      <td><span className={`pb-cp-qtag q-${row.score.quad || 'x'}`}>{row.score.quad || '—'} {row.score.quad ? QUAD_ACTION[row.score.quad] : ''}</span></td>
+      <td><span className={`pb-cp-qtag q-${row.score.quad || 'x'}`}>{row.score.quad ? QUAD_NAME[row.score.quad] : '—'} {row.score.quad ? QUAD_ACTION[row.score.quad] : ''}</span></td>
       <td className="num strong">{fmt2(row.score.胜率)}</td>
       <td className="num strong">{fmt2(row.score.赔率)}</td>
       {DIMS.map(dim => <td key={dim} className="num">{fmt2(row.score[dim] as number)}</td>)}
@@ -213,7 +215,7 @@ export function AssetCompass() {
   return <section aria-label="资产罗盘" className="pb-cp">
     <header className="pb-cp-head">
       <div>
-        <span className="pb-cp-eyebrow">资产罗盘：胜率与赔率四象限</span>
+        <span className="pb-cp-eyebrow">资产罗盘：胜率与赔率</span>
         <h2>胜率与赔率资产罗盘</h2>
         <p className="pb-cp-sub">覆盖 11 个资产、5 个维度：动量、基本面（CLI 环比）、流动性、长期收益-风险反转与估值便宜；行情按人民币汇率换算，口径与招商银行私人银行部报告保持一致。</p>
       </div>
@@ -236,18 +238,18 @@ export function AssetCompass() {
         </div>
       </div>
       <aside className="pb-cp-panel pb-cp-side">
-        <h3>象限分布</h3>
+        <h3>分组分布（方位与左侧散点图一致）</h3>
         <div className="pb-cp-quads">
-          {qs.map(q => <div key={q} className={`pb-cp-ql q-${q}`}>
+          {GRID_ORDER.map(q => <div key={q} className={`pb-cp-ql q-${q}`}>
             <b>{QUAD_NAME[q]}</b><small>{QUAD_ACTION[q]}</small>
             <div>{byQuad[q].length ? byQuad[q].map(n => <span key={n} className="pb-cp-chip">{displayName(n)}</span>) : <em>暂无</em>}</div>
           </div>)}
         </div>
         <h3>A 股市场温度（{date}）</h3>
         <div className="pb-cp-temp">
-          {aShare.map(name => <span key={name} className={`pb-cp-tchip q-${snapshot.scores[name]?.quad || 'x'}`}>{displayName(name)} <b>{snapshot.scores[name]?.quad || '—'}</b></span>)}
+          {aShare.map(name => <span key={name} className={`pb-cp-tchip q-${snapshot.scores[name]?.quad || 'x'}`}>{displayName(name)} <b>{snapshot.scores[name]?.quad ? QUAD_NAME[snapshot.scores[name]!.quad!] : '—'}</b></span>)}
         </div>
-        <h3>象限迁移（相对上期{previous ? ` ${previous.date}` : '：无上期'}）</h3>
+        <h3>分组变化（相对上期{previous ? ` ${previous.date}` : '：无上期'}）</h3>
         <MigrationTable snapshot={snapshot} previous={previous} />
       </aside>
     </div>
@@ -281,9 +283,9 @@ export function AssetCompass() {
             </tr>)}</tbody>
           </table>
         </details>
-        <h4>象限收益梯度（{DATA.backtest.sample}）</h4>
+        <h4>分组收益梯度（{DATA.backtest.sample}）</h4>
         <table className="pb-cp-table pb-cp-mini">
-          <thead><tr><th>未来持有</th><th className="num">M1</th><th className="num">M2</th><th className="num">M3</th><th className="num">M4</th></tr></thead>
+          <thead><tr><th>未来持有</th>{qs.map(q => <th key={q} className="num">{QUAD_NAME[q]}</th>)}</tr></thead>
           <tbody>{['60', '120', '240'].map(h => <tr key={h}>
             <td>{h} 日（平均年化）</td>
             {qs.map(q => {
@@ -305,10 +307,10 @@ export function AssetCompass() {
             <td className="num">{row.excess_group >= 0 ? '+' : ''}{row.excess_group.toFixed(2)}%</td>
           </tr>)}</tbody>
         </table>
-        <h4>象限 1 个月迁移概率（%）</h4>
+        <h4>分组 1 个月迁移概率（%）</h4>
         <table className="pb-cp-table pb-cp-mini">
-          <thead><tr><th>期初至期末</th>{qs.map(q => <th key={q} className="num">{q}</th>)}</tr></thead>
-          <tbody>{qs.map(q0 => <tr key={q0}><td>{q0}</td>{qs.map(q1 => <td key={q1} className="num">{transition1[q0]?.[q1] == null ? '—' : (transition1[q0][q1] * 100).toFixed(1)}</td>)}</tr>)}</tbody>
+          <thead><tr><th>期初至期末</th>{qs.map(q => <th key={q} className="num">{QUAD_NAME[q]}</th>)}</tr></thead>
+          <tbody>{qs.map(q0 => <tr key={q0}><td>{QUAD_NAME[q0]}</td>{qs.map(q1 => <td key={q1} className="num">{transition1[q0]?.[q1] == null ? '—' : (transition1[q0][q1] * 100).toFixed(1)}</td>)}</tr>)}</tbody>
         </table>
         <p className="pb-cp-note">策略与迁移为 {snapshots[0].date} 起月度快照的有限样本复核，仅用于框架自检，不构成投资建议。</p>
       </div>

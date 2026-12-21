@@ -31,14 +31,16 @@ it('渲染完整版资产罗盘：标题、11 资产、四象限与五维表', a
   for (const name of ['中债综合', '中证转债', '沪深300', '中证500', '中证1000', '中证红利', '恒生指数', '核心美债', '标普500', '纳斯达克', '黄金']) {
     expect(host.textContent).toContain(name)
   }
-  for (const q of ['M1 高胜率、高赔率', 'M2 高胜率、低赔率', 'M3 低胜率、高赔率', 'M4 低胜率、低赔率']) expect(host.textContent).toContain(q)
+  for (const q of ['高胜率高赔率', '高胜率低赔率', '低胜率高赔率', '低胜率低赔率']) expect(host.textContent).toContain(q)
+  expect(host.textContent).not.toMatch(/\bM[1-4]\b/)
+  expect(host.textContent).not.toContain('象限')
   const table = host.querySelector('table.pb-cp-table')!
   expect(table.querySelectorAll('tbody tr').length).toBe(11)
   expect(table.querySelectorAll('thead th').length).toBe(9)
   const select = host.querySelector('select[aria-label="快照日期"]') as HTMLSelectElement
   expect(select.value).toBe(compassData.cutoff)
   expect(select.options.length).toBe(compassData.snapshots.length)
-  expect(host.querySelector('[aria-label="胜率赔率四象限散点图"]')).not.toBeNull()
+  expect(host.querySelector('[aria-label="胜率与赔率分布散点图"]')).not.toBeNull()
 })
 
 it('切换快照日期：表格与象限随之更新（2025-12-31）', async () => {
@@ -48,7 +50,7 @@ it('切换快照日期：表格与象限随之更新（2025-12-31）', async () 
   expect(host.textContent).toContain('五维得分明细（2025-12-31）')
   // 2025-12-31 四象限分布：黄金在 M2（报告 p9 同日）
   const goldRow = [...host.querySelectorAll('table.pb-cp-table tbody tr')].find(row => row.textContent?.includes('黄金'))!
-  expect(goldRow.textContent).toContain('M2')
+  expect(goldRow.textContent).toContain('高胜率低赔率')
 })
 
 it('口径折叠里有复刻校验与回测数字', async () => {
@@ -57,8 +59,8 @@ it('口径折叠里有复刻校验与回测数字', async () => {
   expect(text).toContain('报告复刻校验')
   expect(text).toContain('0.0327')
   expect(text).toContain('策略调仓回测')
-  expect(text).toContain('象限收益梯度')
-  expect(text).toContain('象限 1 个月迁移概率')
+  expect(text).toContain('分组收益梯度')
+  expect(text).toContain('分组 1 个月迁移概率')
   expect(host.querySelector('details.pb-cp-details')).not.toBeNull()
 })
 
