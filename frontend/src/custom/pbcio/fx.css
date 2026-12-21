@@ -555,8 +555,15 @@ html.dark .pb-fx [role="dialog"][aria-label="AI 本页可做"] {
 .pb-fx .pb-fw-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, hsl(var(--gold)), hsl(var(--gold) / .55)); transform-origin: left center; animation: pb-bar-grow .9s var(--pb-ease) backwards; }
 .pb-fx .pb-fw-meter small { display: block; font-size: .68rem; color: hsl(var(--fg-muted)); margin-top: 3px; }
 .pb-fx .pb-fw-rows { display: flex; flex-direction: column; }
-.pb-fx .pb-fw-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 3px 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid hsl(var(--border) / .55); }
-.pb-fx .pb-fw-row:last-child { border-bottom: 0; }
+.pb-fx .pb-fw-item { padding: 6px 0; border-bottom: 1px solid hsl(var(--border) / .55); }
+.pb-fx .pb-fw-item:last-child { border-bottom: 0; }
+.pb-fx .pb-fw-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 3px 8px; align-items: baseline; padding: 0; border-bottom: 0; }
+.pb-fx .pb-fw-sig { display: inline-block; font-size: .66rem; line-height: 1.5; padding: 0 6px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; font-weight: 600; }
+.pb-fx .pb-fw-sig.is-bull { color: hsl(var(--bull)); border-color: hsl(var(--bull) / .45); background: hsl(var(--bull) / .08); }
+.pb-fx .pb-fw-sig.is-bear { color: hsl(var(--bear)); border-color: hsl(var(--bear) / .45); background: hsl(var(--bear) / .08); }
+.pb-fx .pb-fw-sig.is-neutral { color: hsl(var(--fg-muted)); border-color: hsl(var(--border)); }
+.pb-fx .pb-fw-why { margin: 3px 0 0; font-size: .72rem; line-height: 1.55; color: hsl(var(--fg-secondary)); }
+.pb-fx .pb-fw-ml-right { display: inline-flex; align-items: baseline; gap: 6px; }
 .pb-fx .pb-fw-nm { font-size: .82rem; color: hsl(var(--fg-secondary)); }
 .pb-fx .pb-fw-nm small { margin-left: 5px; font-size: .68rem; color: hsl(var(--fg-muted)); }
 .pb-fx .pb-fw-val { font-family: "Songti SC", "STSong", Georgia, serif; font-size: 1.08rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; color: hsl(var(--fg-primary)); }
@@ -565,7 +572,7 @@ html.dark .pb-fx [role="dialog"][aria-label="AI 本页可做"] {
 .pb-fx .pb-fw-val.is-pending { font-family: inherit; font-size: .78rem; font-weight: 500; color: hsl(var(--fg-muted)); border: 1px dashed hsl(var(--border)); border-radius: 6px; padding: 0 7px; }
 .pb-fx .pb-fw-detail { font-size: .7rem; color: hsl(var(--fg-muted)); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (max-width: 520px) {
-  .pb-fx .pb-fw-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .pb-fx .pb-fw-row { grid-template-columns: minmax(0, 1fr) auto auto; }
   .pb-fx .pb-fw-detail { grid-column: 1 / -1; text-align: left; white-space: normal; }
 }
 .pb-fx .pb-fw-summary { padding: 16px 18px; border-radius: 12px; border: 1px solid hsl(var(--gold) / .45); background: linear-gradient(135deg, #0e1f35, #16304f 55%, #0c1a2d); color: #f4eee2; }
