@@ -583,3 +583,66 @@ html.dark .pb-fx [role="dialog"][aria-label="AI 本页可做"] {
 .pb-fx .pb-fw-source summary { cursor: pointer; color: hsl(var(--gold)); }
 .pb-fx .pb-fw-source p { margin: 4px 0 0; }
 @media (prefers-reduced-motion: reduce) { .pb-fx .pb-fw, .pb-fx .pb-fw-bar i { animation: none; } }
+
+/* ---------- 22. 胜率-赔率四象限资产罗盘（总览第三页签，2026-12-21） ---------- */
+.pb-fx .pb-cp { display: flex; flex-direction: column; gap: 14px; }
+.pb-fx .pb-cp-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 10px 18px; }
+.pb-fx .pb-cp-eyebrow { display: block; font-size: .72rem; letter-spacing: .14em; color: hsl(var(--gold)); font-weight: 600; }
+.pb-fx .pb-cp h2 { font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif; font-size: 1.55rem; font-weight: 700; letter-spacing: .03em; color: hsl(var(--fg-primary)); }
+.pb-fx .pb-cp-sub { font-size: .78rem; color: hsl(var(--fg-secondary)); margin-top: 2px; }
+.pb-fx .pb-cp-ctrl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .78rem; color: hsl(var(--fg-secondary)); }
+.pb-fx .pb-cp-badge { display: inline-flex; align-items: center; padding: 2px 10px; border: 1px solid hsl(var(--gold) / .55); border-radius: 999px; color: hsl(var(--gold)); font-size: .72rem; font-weight: 600; background: hsl(var(--gold) / .06); }
+.pb-fx .pb-cp-select { margin-left: 6px; height: 30px; padding: 0 8px; border: 1px solid hsl(var(--border)); border-radius: 6px; background: hsl(var(--surface)); color: hsl(var(--fg-primary)); font-size: .78rem; }
+.pb-fx .pb-cp-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; }
+@media (max-width: 980px) { .pb-fx .pb-cp-grid { grid-template-columns: 1fr; } }
+.pb-fx .pb-cp-panel { background: hsl(var(--surface)); border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 12px 14px; }
+.pb-fx .pb-cp-scatter { width: 100%; height: auto; display: block; }
+.pb-fx .pb-cp-tick { font-size: 10px; fill: hsl(var(--fg-muted)); }
+.pb-fx .pb-cp-qty { font-family: "Songti SC", "STSong", Georgia, serif; font-size: 13px; font-weight: 700; }
+.pb-fx .pb-cp-qsub { font-size: 10.5px; fill: hsl(var(--fg-secondary)); }
+.pb-fx .pb-cp-axis { font-size: 11px; fill: hsl(var(--fg-secondary)); }
+.pb-fx .pb-cp-cut { font-size: 9.5px; fill: hsl(var(--gold)); }
+.pb-fx .pb-cp-label { font-size: 11.5px; fill: hsl(var(--fg-primary)); paint-order: stroke; stroke: hsl(var(--surface)); stroke-width: 3px; }
+.pb-fx .pb-cp-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: .72rem; color: hsl(var(--fg-secondary)); }
+.pb-fx .pb-cp-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+.pb-fx .pb-cp-side h3 { font-size: .85rem; font-weight: 600; margin: 8px 0 6px; color: hsl(var(--fg-primary)); }
+.pb-fx .pb-cp-quads { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pb-fx .pb-cp-ql { border: 1px solid hsl(var(--border)); border-radius: 8px; padding: 7px 9px; font-size: .74rem; }
+.pb-fx .pb-cp-ql b { display: block; font-family: "Songti SC", Georgia, serif; font-size: .82rem; }
+.pb-fx .pb-cp-ql small { display: block; color: hsl(var(--fg-muted)); font-size: .68rem; margin-bottom: 4px; }
+.pb-fx .pb-cp-ql.q-M1 { background: hsl(var(--bull) / .05); } .pb-fx .pb-cp-ql.q-M2 { background: hsl(var(--accent) / .05); }
+.pb-fx .pb-cp-ql.q-M3 { background: hsl(var(--gold) / .08); } .pb-fx .pb-cp-ql.q-M4 { background: hsl(var(--elevated) / .6); }
+.pb-fx .pb-cp-chip { display: inline-block; margin: 2px 3px 0 0; padding: 1px 6px; border-radius: 4px; background: hsl(var(--elevated)); font-size: .7rem; }
+.pb-fx .pb-cp-ql em { color: hsl(var(--fg-muted)); font-style: normal; font-size: .7rem; }
+.pb-fx .pb-cp-temp { display: flex; flex-wrap: wrap; gap: 6px; }
+.pb-fx .pb-cp-tchip { font-size: .72rem; padding: 2px 7px; border-radius: 999px; border: 1px solid hsl(var(--border)); }
+.pb-fx .pb-cp-tchip.q-M1 { border-color: hsl(var(--bull) / .5); color: hsl(var(--bull)); }
+.pb-fx .pb-cp-tchip.q-M2 { border-color: hsl(var(--accent) / .5); color: hsl(var(--accent)); }
+.pb-fx .pb-cp-tchip.q-M3 { border-color: hsl(var(--gold) / .6); color: hsl(var(--gold)); }
+.pb-fx .pb-cp-mig { width: 100%; border-collapse: collapse; font-size: .72rem; margin-top: 4px; }
+.pb-fx .pb-cp-mig th, .pb-fx .pb-cp-mig td { padding: 3px 5px; border-bottom: 1px solid hsl(var(--border) / .6); text-align: left; }
+.pb-fx .pb-cp-mig td.is-changed { color: hsl(var(--gold)); font-weight: 600; }
+.pb-fx .pb-cp-ph { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.pb-fx .pb-cp-ph h3 { font-size: .95rem; font-weight: 600; }
+.pb-fx .pb-cp-ph span { font-size: .72rem; color: hsl(var(--fg-muted)); }
+.pb-fx .pb-cp-table { width: 100%; border-collapse: collapse; font-size: .78rem; margin-top: 8px; }
+.pb-fx .pb-cp-table th, .pb-fx .pb-cp-table td { padding: 5px 6px; border-bottom: 1px solid hsl(var(--border) / .65); text-align: left; white-space: nowrap; }
+.pb-fx .pb-cp-table th { color: hsl(var(--fg-secondary)); font-weight: 600; font-size: .72rem; }
+.pb-fx .pb-cp-table td.num, .pb-fx .pb-cp-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pb-fx .pb-cp-table td.strong { font-weight: 700; font-family: "Songti SC", Georgia, serif; font-size: .86rem; }
+.pb-fx .pb-cp-table td small { color: hsl(var(--fg-muted)); font-size: .68rem; }
+.pb-fx .pb-cp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+.pb-fx .pb-cp-qtag { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: .68rem; font-weight: 600; white-space: nowrap; }
+.pb-fx .pb-cp-qtag.q-M1 { background: hsl(var(--bull) / .12); color: hsl(var(--bull)); }
+.pb-fx .pb-cp-qtag.q-M2 { background: hsl(var(--accent) / .1); color: hsl(var(--accent)); }
+.pb-fx .pb-cp-qtag.q-M3 { background: hsl(var(--gold) / .16); color: hsl(var(--gold)); }
+.pb-fx .pb-cp-qtag.q-M4 { background: hsl(var(--elevated)); color: hsl(var(--fg-muted)); }
+.pb-fx .pb-cp-details summary { cursor: pointer; font-size: .82rem; font-weight: 600; color: hsl(var(--gold)); }
+.pb-fx .pb-cp-detail-body { margin-top: 8px; font-size: .78rem; color: hsl(var(--fg-secondary)); line-height: 1.75; }
+.pb-fx .pb-cp-detail-body h4 { margin: 12px 0 4px; font-size: .82rem; color: hsl(var(--fg-primary)); }
+.pb-fx .pb-cp-detail-body ul { margin-left: 18px; }
+.pb-fx .pb-cp-subdetails { margin-top: 4px; }
+.pb-fx .pb-cp-subdetails summary { font-size: .76rem; font-weight: 500; color: hsl(var(--accent)); }
+.pb-fx .pb-cp-mini { max-width: 760px; }
+.pb-fx .pb-cp-note { font-size: .7rem; color: hsl(var(--fg-muted)); margin-top: 4px; }
+@media (max-width: 640px) { .pb-fx .pb-cp-quads { grid-template-columns: 1fr; } .pb-fx .pb-cp-table { display: block; overflow-x: auto; } }

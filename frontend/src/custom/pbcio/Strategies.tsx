@@ -7,6 +7,7 @@ import type { ResearchRow } from '@/lib/pbcioTypes'
 import { DailyReminders } from './Reminders'
 import { StrategyDashboard } from './StrategyDashboard'
 import { MarketOverview, MarketSourceFooter, useMarketOverview } from './OverviewMarket'
+import { AssetCompass } from './AssetCompass'
 import { FxPage } from './FxPage'
 import { Button, inputClass, LineChart, Metrics, Notice, PagedRecords, Records, ResearchHeader, Tabs, actionError, formatNumber, statusLabel, usePageContext, useSelection } from './ui'
 import { researchLink } from './researchLinks'
@@ -316,8 +317,8 @@ export function Overview() {
       sourceFoldHref="#page-sources"
     />
     <div className="pbcio-body space-y-5">
-      <Tabs value={tab} choices={[['work', '工作总览'], ['watch', '我的关注']]} onChange={value => update({ tab: value })} />
-      <Notice
+      <Tabs value={tab} choices={[['work', '工作总览'], ['watch', '我的关注'], ['compass', '资产罗盘']]} onChange={value => update({ tab: value })} />
+      {tab !== 'compass' && <Notice
         error={coverage.error ?? jobs.error ?? quant.error}
         loading={coverage.isLoading}
         subject={failedSources.join('、') || undefined}
@@ -325,8 +326,8 @@ export function Overview() {
         lastSuccess={lastSuccess}
         recovery={<>点重试重新读取；仍失败可<Link className="text-accent underline" to="/research/coverage">核对数据覆盖</Link></>}
         onRetry={() => { void coverage.refetch(); void jobs.refetch(); void quant.refetch() }}
-      />
-      {tab === 'watch' ? <>
+      />}
+      {tab === 'compass' ? <AssetCompass /> : tab === 'watch' ? <>
         <h2 className="font-medium">跨市场关注</h2>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{favorites.data?.symbols.map(symbol => <FavoriteResearchLink key={symbol} symbol={symbol} />)}</div>
         {!favorites.isLoading && !favorites.data?.symbols.length && <Notice empty="尚无跨市场关注。可在股票和指数研究页加入关注，再从这里返回同一研究对象。" />}
