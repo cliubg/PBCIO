@@ -311,7 +311,7 @@ export function Overview() {
   return <FxPage><>
     <ResearchHeader
       title="总览"
-      path="总览 / 工作总览"
+      path={tab === 'compass' ? '总览 / 资产罗盘' : '总览 / 工作总览'}
       context={{ page_id: 'overview.home', action_ids: [], domain: '总览', dataset: 'overview' }}
       titleExtra={<span className="inline-flex items-center rounded-full border border-border bg-elevated px-2 py-0.5 text-[10px] leading-4 text-secondary">已发布数据</span>}
       sourceFoldHref="#page-sources"
