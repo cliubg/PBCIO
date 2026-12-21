@@ -33,98 +33,125 @@ const ASSET_NOTE: Record<string, string> = {
 const QUAD_NAME: Record<string, string> = { M1: 'M1 高胜率、高赔率', M2: 'M2 高胜率、低赔率', M3: 'M3 低胜率、高赔率', M4: 'M4 低胜率、低赔率' }
 const QUAD_ACTION: Record<string, string> = { M1: '重点持有、超配', M2: '趋势跟随、持有', M3: '左侧布局、建仓', M4: '风险规避、减仓' }
 const QUAD_ORDER: Record<string, number> = { M1: 0, M2: 1, M3: 2, M4: 3 }
+const displayName = (name: string) => name === '核心美债' ? '美债' : name
 
 const fmt2 = (v: number | null | undefined) => v == null ? '—' : v.toFixed(2)
 
 function Scatter({ snapshot }: { snapshot: Snapshot }) {
-  const W = 760, H = 500, L = 62, R = 742, T = 28, B = 440
+  const W = 680, H = 512, L = 66, R = 660, T = 30, B = 420
   const assets = DATA.assets
   const values = assets.map(asset => ({ asset, score: snapshot.scores[asset.name] })).filter(x => x.score && x.score.quad)
-  const yMax = Math.max(0.55, Math.min(1, Math.ceil((Math.max(...values.map(v => v.score.胜率)) + 0.08) * 20) / 20))
+  const maxWin = Math.max(...values.map(v => v.score.胜率))
+  const yMax = Math.max(0.55, Math.min(1, Math.ceil((maxWin + 0.10) * 20) / 20))
   const [hover, setHover] = useState<string | null>(null)
   const hovered = hover ? values.find(item => item.asset.name === hover) : null
   const X = (o: number) => L + (Math.max(0, Math.min(1, o))) * (R - L)
   const Y = (w: number) => B - (Math.max(0, Math.min(1, w)) / yMax) * (B - T)
-  const xc = X(snapshot.cuts.odds_cut)
-  const yc = Y(snapshot.cuts.win_cut)
   const x = snapshot.cuts.odds_cut
-  const xs = Array.from({ length: 6 }, (_, i) => i / 5)
-  const yTicks = Array.from({ length: 6 }, (_, i) => +(i / 5 * yMax).toFixed(2))
+  const xc = X(x)
+  const yc = Y(snapshot.cuts.win_cut)
+  const xs = [0, 0.2, 0.4, 0.6, 0.8, 1]
+  const yTicks = [0, 0.2, 0.4, 0.6, 0.8, 1].map(t => +(t * yMax).toFixed(2))
+  interface Box { x1: number; y1: number; x2: number; y2: number }
+  const hit = (a: Box, b: Box) => !(a.x2 < b.x1 || a.x1 > b.x2 || a.y2 < b.y1 || a.y1 > b.y2)
   const labels = (() => {
-    const placed: { x1: number; y1: number; x2: number; y2: number }[] = []
+    const reserved: Box[] = [
+      { x1: L + 2, y1: T + 2, x2: L + 205, y2: T + 54 },
+      { x1: R - 215, y1: T + 2, x2: R - 2, y2: T + 54 },
+      { x1: R - 205, y1: B - 54, x2: R - 2, y2: B - 2 },
+      { x1: L + 2, y1: B - 54, x2: L + 205, y2: B - 2 },
+      { x1: xc + 2, y1: T + 2, x2: xc + 96, y2: T + 20 },
+      { x1: R - 100, y1: yc - 20, x2: R - 2, y2: yc - 2 },
+    ]
+    const placed: Box[] = []
     const out: Record<string, { x: number; y: number; anchor: string }> = {}
-    const cands: [number, number, string][] = [[11, -8, 'start'], [11, 16, 'start'], [-11, -8, 'end'], [-11, 16, 'end'], [0, -16, 'middle'], [0, 20, 'middle'], [0, 34, 'middle']]
+    const cands: [number, number, string][] = [
+      [16, -11, 'start'], [16, 22, 'start'], [-16, -11, 'end'], [-16, 22, 'end'],
+      [0, -24, 'middle'], [0, 28, 'middle'], [16, 50, 'start'], [-16, 50, 'end'],
+      [0, -42, 'middle'], [0, 46, 'middle'], [16, -42, 'start'], [-16, -42, 'end'],
+      [0, 66, 'middle'], [0, -62, 'middle'], [-16, 50, 'end'],
+    ]
+    const fontW = (name: string) => [...name].reduce((sum, ch) => sum + (/[\u4e00-\u9fff]/.test(ch) ? 15.5 : 9.5), 0) + 4
     const sorted = [...values].sort((a, b) => a.score.赔率 - b.score.赔率)
     for (const { asset, score } of sorted) {
+      const label = displayName(asset.name)
       const cx = X(score.赔率); const cy = Y(score.胜率)
-      const w = [...asset.name].reduce((sum, ch) => sum + (/[\u4e00-\u9fff]/.test(ch) ? 12.5 : 7), 0)
-      let chosen: [number, number, string] | null = null
+      const w = fontW(label)
+      const pointBoxes: Box[] = values.map(v => {
+        const px = X(v.score.赔率); const py = Y(v.score.胜率)
+        return { x1: px - 16, y1: py - 16, x2: px + 16, y2: py + 16 }
+      })
+      let best: { cand: [number, number, string]; box: Box } | null = null
+      let bestScore = 1e9
       for (const cand of cands) {
         const [dx, dy, anc] = cand
         const lx = anc === 'start' ? cx + dx : anc === 'end' ? cx + dx - w : cx + dx - w / 2
-        const box = { x1: lx - 2, y1: cy + dy - 11, x2: lx + w + 2, y2: cy + dy + 3 }
-        const boxHit = placed.some(b => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2))
-        const pointHit = values.some(v => {
-          const px = X(v.score.赔率); const py = Y(v.score.胜率)
-          return !(px === cx && py === cy) && px > box.x1 - 5 && px < box.x2 + 5 && py > box.y1 - 3 && py < box.y2 + 3
-        })
-        if (!boxHit && !pointHit) { chosen = cand; placed.push(box); break }
+        const box: Box = { x1: lx - 4, y1: cy + dy - 16, x2: lx + w + 4, y2: cy + dy + 7 }
+        let bad = 0
+        if (box.x1 < L + 2 || box.x2 > R - 2 || box.y1 < T + 2 || box.y2 > B - 2) bad += 100
+        for (const r of reserved) if (hit(box, r)) bad += 1
+        for (const p of placed) if (hit(box, p)) bad += 1
+        for (const p of pointBoxes) if (hit(box, p)) bad += 1
+        if (bad < bestScore) { bestScore = bad; best = { cand, box } }
+        if (bad === 0) break
       }
-      if (!chosen) { chosen = cands[0]; placed.push({ x1: cx + chosen[0] - 2, y1: cy + chosen[1] - 11, x2: cx + chosen[0] + w + 2, y2: cy + chosen[1] + 3 }) }
+      const chosen = best!.cand
+      placed.push(best!.box)
       out[asset.name] = { x: cx + chosen[0], y: cy + chosen[1], anchor: chosen[2] }
     }
     return out
   })()
   return <div className="pb-cp-scatter-wrap">
-  <svg viewBox={`0 0 ${W} ${H}`} className="pb-cp-scatter" role="img" aria-label="胜率赔率四象限散点图">
-    <rect x={L} y={T} width={xc - L} height={yc - T} fill="rgba(31,60,107,.06)" />
-    <rect x={xc} y={T} width={R - xc} height={yc - T} fill="rgba(158,47,42,.07)" />
-    <rect x={xc} y={yc} width={R - xc} height={B - yc} fill="rgba(163,132,51,.09)" />
-    <rect x={L} y={yc} width={xc - L} height={B - yc} fill="rgba(120,126,135,.06)" />
-    {xs.map(t => <g key={`x${t}`}>
-      <line x1={X(t)} y1={T} x2={X(t)} y2={B} stroke="#e7dfd0" strokeWidth="1" />
-      <text x={X(t)} y={B + 18} textAnchor="middle" className="pb-cp-tick">{t.toFixed(1)}</text>
-    </g>)}
-    {yTicks.map(t => <g key={`y${t}`}>
-      <line x1={L} y1={Y(t)} x2={R} y2={Y(t)} stroke="#e7dfd0" strokeWidth="1" />
-      <text x={L - 8} y={Y(t) + 4} textAnchor="end" className="pb-cp-tick">{t.toFixed(2)}</text>
-    </g>)}
-    <line x1={xc} y1={T} x2={xc} y2={B} stroke="#a38433" strokeDasharray="5 5" strokeWidth="1.3" opacity=".75" />
-    <line x1={L} y1={yc} x2={R} y2={yc} stroke="#a38433" strokeDasharray="5 5" strokeWidth="1.3" opacity=".75" />
-    <text x={L + 8} y={T + 18} className="pb-cp-qty" fill="#1f3c6b">M2 高胜率、低赔率</text><text x={L + 8} y={T + 32} className="pb-cp-qsub">趋势跟随、持有</text>
-    <text x={R - 8} y={T + 18} textAnchor="end" className="pb-cp-qty" fill="#9e2f2a">M1 高胜率、高赔率</text><text x={R - 8} y={T + 32} textAnchor="end" className="pb-cp-qsub">重点持有、超配</text>
-    <text x={R - 8} y={B - 16} textAnchor="end" className="pb-cp-qty" fill="#8a6a1e">M3 低胜率、高赔率</text><text x={R - 8} y={B - 3} textAnchor="end" className="pb-cp-qsub">左侧布局、建仓</text>
-    <text x={L + 8} y={B - 16} className="pb-cp-qty" fill="#6b7078">M4 低胜率、低赔率</text><text x={L + 8} y={B - 3} className="pb-cp-qsub">风险规避、减仓</text>
-    <text x={(L + R) / 2} y={H - 34} textAnchor="middle" className="pb-cp-axis">赔率得分（反转 90%，便宜 10%）</text>
-    <text x={16} y={(T + B) / 2} transform={`rotate(-90 16 ${(T + B) / 2})`} textAnchor="middle" className="pb-cp-axis">胜率得分（动量 80%，基本面 10%，流动性 10%）</text>
-    <text x={xc + 4} y={T + 12} className="pb-cp-cut">赔率分界 {x.toFixed(2)}</text>
-    <text x={R - 4} y={yc - 4} textAnchor="end" className="pb-cp-cut">胜率分界 {snapshot.cuts.win_cut.toFixed(2)}</text>
-    {values.map(({ asset, score }) => {
-      const cx = X(score.赔率); const cy = Y(score.胜率)
-      const lab = labels[asset.name] || { x: cx + 11, y: cy - 8, anchor: 'start' }
-      return <g key={asset.name} className="pb-cp-pt" onMouseEnter={() => setHover(asset.name)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(asset.name)} onBlur={() => setHover(null)}>
-        <circle cx={cx} cy={cy} r={hover === asset.name ? 11 : 9} fill={FAMILY_COLOR[asset.family] || '#5b6170'} fillOpacity=".9" stroke="#fff" strokeWidth="1.6" />
-        <circle cx={cx} cy={cy} r="14" fill="transparent" />
-        <text x={lab.x} y={lab.y} textAnchor={lab.anchor as 'start' | 'middle' | 'end'} className="pb-cp-label">{asset.name}</text>
-      </g>
-    })}
-  </svg>
-  {hovered && (() => {
-    const s = hovered.score
-    const cx = X(s.赔率); const cy = Y(s.胜率)
-    const leftSide = cx > W * 0.62
-    return <div className={`pb-cp-tip${leftSide ? ' is-left' : ''}`} role="tooltip" style={{ left: `${(cx / W) * 100}%`, top: `${(cy / H) * 100}%` }}>
-      <div className="pb-cp-tip-h">
-        <b>{hovered.asset.name}</b>
-        <span className={`pb-cp-qtag q-${s.quad || 'x'}`}>{s.quad} {s.quad ? QUAD_ACTION[s.quad] : ''}</span>
+    <svg viewBox={`0 0 ${W} ${H}`} className="pb-cp-scatter" role="img" aria-label="胜率赔率四象限散点图">
+      <rect x={L} y={T} width={xc - L} height={yc - T} fill="rgba(31,60,107,.06)" />
+      <rect x={xc} y={T} width={R - xc} height={yc - T} fill="rgba(158,47,42,.07)" />
+      <rect x={xc} y={yc} width={R - xc} height={B - yc} fill="rgba(163,132,51,.09)" />
+      <rect x={L} y={yc} width={xc - L} height={B - yc} fill="rgba(120,126,135,.06)" />
+      {xs.map(t => <g key={`x${t}`}>
+        <line x1={X(t)} y1={T} x2={X(t)} y2={B} stroke="#e7dfd0" strokeWidth="1" />
+        <text x={X(t)} y={B + 25} textAnchor="middle" className="pb-cp-tick">{t.toFixed(1)}</text>
+      </g>)}
+      {yTicks.map(t => <g key={`y${t}`}>
+        <line x1={L} y1={Y(t)} x2={R} y2={Y(t)} stroke="#e7dfd0" strokeWidth="1" />
+        <text x={L - 10} y={Y(t) + 4.5} textAnchor="end" className="pb-cp-tick">{t.toFixed(2)}</text>
+      </g>)}
+      <line x1={xc} y1={T} x2={xc} y2={B} stroke="#a38433" strokeDasharray="6 5" strokeWidth="1.4" opacity=".8" />
+      <line x1={L} y1={yc} x2={R} y2={yc} stroke="#a38433" strokeDasharray="6 5" strokeWidth="1.4" opacity=".8" />
+      <text x={L + 8} y={T + 21} className="pb-cp-qty" fill="#1f3c6b">M2 高胜率、低赔率</text><text x={L + 8} y={T + 39} className="pb-cp-qsub">趋势跟随、持有</text>
+      <text x={R - 8} y={T + 21} textAnchor="end" className="pb-cp-qty" fill="#9e2f2a">M1 高胜率、高赔率</text><text x={R - 8} y={T + 39} textAnchor="end" className="pb-cp-qsub">重点持有、超配</text>
+      <text x={R - 8} y={B - 20} textAnchor="end" className="pb-cp-qty" fill="#8a6a1e">M3 低胜率、高赔率</text><text x={R - 8} y={B - 4} textAnchor="end" className="pb-cp-qsub">左侧布局、建仓</text>
+      <text x={L + 8} y={B - 20} className="pb-cp-qty" fill="#6b7078">M4 低胜率、低赔率</text><text x={L + 8} y={B - 4} className="pb-cp-qsub">风险规避、减仓</text>
+      <text x={(L + R) / 2} y={H - 18} textAnchor="middle" className="pb-cp-axis">赔率得分（反转 90%，便宜 10%）</text>
+      <text x={21} y={(T + B) / 2} transform={`rotate(-90 21 ${(T + B) / 2})`} textAnchor="middle" className="pb-cp-axis">胜率得分（动量 80%，基本面 10%，流动性 10%）</text>
+      <text x={xc + 5} y={T + 16} className="pb-cp-cut">赔率分界 {x.toFixed(2)}</text>
+      <text x={R - 4} y={yc - 5} textAnchor="end" className="pb-cp-cut">胜率分界 {snapshot.cuts.win_cut.toFixed(2)}</text>
+      {values.map(({ asset, score }) => {
+        const cx = X(score.赔率); const cy = Y(score.胜率)
+        const lab = labels[asset.name] || { x: cx + 15, y: cy - 10, anchor: 'start' }
+        const name = displayName(asset.name)
+        return <g key={asset.name} className="pb-cp-pt" onMouseEnter={() => setHover(asset.name)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(asset.name)} onBlur={() => setHover(null)}>
+          <circle cx={cx} cy={cy} r={hover === asset.name ? 11 : 9} fill={FAMILY_COLOR[asset.family] || '#5b6170'} fillOpacity=".9" stroke="#fff" strokeWidth="1.8" />
+          <circle cx={cx} cy={cy} r="15" fill="transparent" />
+          <text x={lab.x} y={lab.y} textAnchor={lab.anchor as 'start' | 'middle' | 'end'} className="pb-cp-label">{name}</text>
+        </g>
+      })}
+    </svg>
+    {hovered && (() => {
+      const s = hovered.score
+      const cx = X(s.赔率); const cy = Y(s.胜率)
+      const leftSide = cx > W * 0.6
+      return <div className={`pb-cp-tip${leftSide ? ' is-left' : ''}`} role="tooltip" style={{ left: `${(cx / W) * 100}%`, top: `${(cy / H) * 100}%` }}>
+        <div className="pb-cp-tip-h">
+          <b>{displayName(hovered.asset.name)}</b>
+          <span className={`pb-cp-qtag q-${s.quad || 'x'}`}>{s.quad} {s.quad ? QUAD_ACTION[s.quad] : ''}</span>
+        </div>
+        <div className="pb-cp-tip-code">{hovered.asset.code}；{FAMILY_NAME[hovered.asset.family] || hovered.asset.family}{hovered.asset.name !== displayName(hovered.asset.name) ? '；核心美债（AGG 代理）' : ''}</div>
+        <div className="pb-cp-tip-main"><span>胜率 <b>{s.胜率.toFixed(2)}</b></span><span>赔率 <b>{s.赔率.toFixed(2)}</b></span></div>
+        <div className="pb-cp-tip-grid">{DIMS.map(dim => <span key={dim}>{dim} <b>{((s[dim] as number) ?? 0).toFixed(2)}</b></span>)}</div>
+        <p className="pb-cp-tip-note">数据截至 {snapshot.date}。胜率为 0.8 倍动量加 0.1 倍基本面加 0.1 倍流动性；赔率为 0.9 倍反转加 0.1 倍便宜。</p>
+        {ASSET_NOTE[hovered.asset.name] && <p className="pb-cp-tip-note">{ASSET_NOTE[hovered.asset.name]}</p>}
       </div>
-      <div className="pb-cp-tip-code">{hovered.asset.code}；{FAMILY_NAME[hovered.asset.family] || hovered.asset.family}</div>
-      <div className="pb-cp-tip-main"><span>胜率 <b>{s.胜率.toFixed(2)}</b></span><span>赔率 <b>{s.赔率.toFixed(2)}</b></span></div>
-      <div className="pb-cp-tip-grid">{DIMS.map(dim => <span key={dim}>{dim} <b>{((s[dim] as number) ?? 0).toFixed(2)}</b></span>)}</div>
-      <p className="pb-cp-tip-note">数据截至 {snapshot.date}。胜率为 0.8 倍动量加 0.1 倍基本面加 0.1 倍流动性；赔率为 0.9 倍反转加 0.1 倍便宜。</p>
-      {ASSET_NOTE[hovered.asset.name] && <p className="pb-cp-tip-note">{ASSET_NOTE[hovered.asset.name]}</p>}
-    </div>
-  })()}
+    })()}
   </div>
 }
 
@@ -151,7 +178,7 @@ function ScoreTable({ snapshot }: { snapshot: Snapshot }) {
   return <table className="pb-cp-table">
     <thead><tr><th>资产</th><th>象限</th><th className="num">胜率</th><th className="num">赔率</th>{DIMS.map(dim => <th key={dim} className="num">{dim}</th>)}</tr></thead>
     <tbody>{rows.map(row => <tr key={row.name}>
-      <td><span className="pb-cp-dot" style={{ background: FAMILY_COLOR[row.family] }} />{row.name}</td>
+      <td><span className="pb-cp-dot" style={{ background: FAMILY_COLOR[row.family] }} />{displayName(row.name)}</td>
       <td><span className={`pb-cp-qtag q-${row.score.quad || 'x'}`}>{row.score.quad || '—'} {row.score.quad ? QUAD_ACTION[row.score.quad] : ''}</span></td>
       <td className="num strong">{fmt2(row.score.胜率)}</td>
       <td className="num strong">{fmt2(row.score.赔率)}</td>
@@ -213,12 +240,12 @@ export function AssetCompass() {
         <div className="pb-cp-quads">
           {qs.map(q => <div key={q} className={`pb-cp-ql q-${q}`}>
             <b>{QUAD_NAME[q]}</b><small>{QUAD_ACTION[q]}</small>
-            <div>{byQuad[q].length ? byQuad[q].map(n => <span key={n} className="pb-cp-chip">{n}</span>) : <em>暂无</em>}</div>
+            <div>{byQuad[q].length ? byQuad[q].map(n => <span key={n} className="pb-cp-chip">{displayName(n)}</span>) : <em>暂无</em>}</div>
           </div>)}
         </div>
         <h3>A 股市场温度（{date}）</h3>
         <div className="pb-cp-temp">
-          {aShare.map(name => <span key={name} className={`pb-cp-tchip q-${snapshot.scores[name]?.quad || 'x'}`}>{name} <b>{snapshot.scores[name]?.quad || '—'}</b></span>)}
+          {aShare.map(name => <span key={name} className={`pb-cp-tchip q-${snapshot.scores[name]?.quad || 'x'}`}>{displayName(name)} <b>{snapshot.scores[name]?.quad || '—'}</b></span>)}
         </div>
         <h3>象限迁移（相对上期{previous ? ` ${previous.date}` : '：无上期'}）</h3>
         <MigrationTable snapshot={snapshot} previous={previous} />
