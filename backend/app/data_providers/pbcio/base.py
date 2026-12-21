@@ -202,6 +202,8 @@ class ResearchProvider:
                     client_kwargs: dict[str, Any] = {"timeout": timeout, "follow_redirects": True}
                     if proxy_url:
                         client_kwargs["proxy"] = proxy_url
+                        # 进程环境可能带 NO_PROXY=*（本机直连）；显式代理时不读环境变量，否则代理会被绕过。
+                        client_kwargs["trust_env"] = False
                     with httpx.Client(**client_kwargs) as session:
                         response = session.request(method, url, headers=headers, **kwargs)
             except httpx.HTTPError as exc:

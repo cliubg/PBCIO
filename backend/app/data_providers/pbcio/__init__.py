@@ -201,7 +201,7 @@ def provider_specs() -> list[dict[str, Any]]:
         ),
         "eia": (
             "美国能源信息署", "EIA 原始发布的 WTI 库欣和 Brent 欧洲日度现货，无需 API Key",
-            [],
+            [_field("proxy_url", "代理地址（可选，仅该来源走本机代理）")],
         ),
         "cftc": (
             "美国商品期货交易委员会 CFTC", "CFTC 持仓周报（legacy futures-only）：COMEX 黄金/白银非商业净多头、总持仓与周变化，公开页面",
