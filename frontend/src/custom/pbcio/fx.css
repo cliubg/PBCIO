@@ -597,13 +597,13 @@ html.dark .pb-fx [role="dialog"][aria-label="AI 本页可做"] {
 @media (max-width: 980px) { .pb-fx .pb-cp-grid { grid-template-columns: 1fr; } }
 .pb-fx .pb-cp-panel { background: hsl(var(--surface)); border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 12px 14px; }
 .pb-fx .pb-cp-scatter { width: 100%; height: auto; display: block; }
-.pb-fx .pb-cp-tick { font-size: 10px; fill: hsl(var(--fg-muted)); }
-.pb-fx .pb-cp-qty { font-family: "Songti SC", "STSong", Georgia, serif; font-size: 13px; font-weight: 700; }
-.pb-fx .pb-cp-qsub { font-size: 10.5px; fill: hsl(var(--fg-secondary)); }
-.pb-fx .pb-cp-axis { font-size: 11px; fill: hsl(var(--fg-secondary)); }
-.pb-fx .pb-cp-cut { font-size: 9.5px; fill: hsl(var(--gold)); }
-.pb-fx .pb-cp-label { font-size: 11.5px; fill: hsl(var(--fg-primary)); paint-order: stroke; stroke: hsl(var(--surface)); stroke-width: 3px; }
-.pb-fx .pb-cp-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: .72rem; color: hsl(var(--fg-secondary)); }
+.pb-fx .pb-cp-tick { font-size: 12.5px; fill: hsl(var(--fg-muted)); }
+.pb-fx .pb-cp-qty { font-family: "Songti SC", "STSong", Georgia, serif; font-size: 15.5px; font-weight: 700; }
+.pb-fx .pb-cp-qsub { font-size: 12px; fill: hsl(var(--fg-secondary)); }
+.pb-fx .pb-cp-axis { font-size: 13px; fill: hsl(var(--fg-secondary)); }
+.pb-fx .pb-cp-cut { font-size: 11.5px; fill: hsl(var(--gold)); }
+.pb-fx .pb-cp-label { font-size: 14px; fill: hsl(var(--fg-primary)); paint-order: stroke; stroke: hsl(var(--surface)); stroke-width: 4px; }
+.pb-fx .pb-cp-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: .78rem; color: hsl(var(--fg-secondary)); }
 .pb-fx .pb-cp-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
 .pb-fx .pb-cp-side h3 { font-size: .85rem; font-weight: 600; margin: 8px 0 6px; color: hsl(var(--fg-primary)); }
 .pb-fx .pb-cp-quads { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
