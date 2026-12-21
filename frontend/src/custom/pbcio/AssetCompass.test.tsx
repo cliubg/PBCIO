@@ -25,13 +25,13 @@ async function render(path = '/') {
 it('渲染完整版资产罗盘：标题、11 资产、四象限与五维表', async () => {
   await render()
   expect(host.querySelector('section[aria-label="资产罗盘"]')).not.toBeNull()
-  expect(host.textContent).toContain('胜率-赔率资产罗盘')
-  expect(host.textContent).toContain('完整版 · 五维实数据')
+  expect(host.textContent).toContain('胜率与赔率资产罗盘')
+  expect(host.textContent).toContain('完整版：五维实数据')
   expect(host.textContent).not.toContain('待接入')
   for (const name of ['中债综合', '中证转债', '沪深300', '中证500', '中证1000', '中证红利', '恒生指数', '核心美债', '标普500', '纳斯达克', '黄金']) {
     expect(host.textContent).toContain(name)
   }
-  for (const q of ['M1 高胜率·高赔率', 'M2 高胜率·低赔率', 'M3 低胜率·高赔率', 'M4 低胜率·低赔率']) expect(host.textContent).toContain(q)
+  for (const q of ['M1 高胜率、高赔率', 'M2 高胜率、低赔率', 'M3 低胜率、高赔率', 'M4 低胜率、低赔率']) expect(host.textContent).toContain(q)
   const table = host.querySelector('table.pb-cp-table')!
   expect(table.querySelectorAll('tbody tr').length).toBe(11)
   expect(table.querySelectorAll('thead th').length).toBe(9)
@@ -60,4 +60,23 @@ it('口径折叠里有复刻校验与回测数字', async () => {
   expect(text).toContain('象限收益梯度')
   expect(text).toContain('象限 1 个月迁移概率')
   expect(host.querySelector('details.pb-cp-details')).not.toBeNull()
+})
+
+it('散点悬浮浮窗：显示资产五维得分与口径说明', async () => {
+  await render()
+  const points = host.querySelectorAll('g.pb-cp-pt')
+  expect(points.length).toBe(11)
+  await act(async () => {
+    points[0].dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+  })
+  const tip = host.querySelector('[role="tooltip"]')
+  expect(tip).not.toBeNull()
+  expect(tip!.textContent).toContain('胜率')
+  expect(tip!.textContent).toContain('赔率')
+  expect(tip!.textContent).toContain('动量')
+  expect(tip!.textContent).toContain('数据截至')
+  await act(async () => {
+    points[0].dispatchEvent(new MouseEvent('mouseout', { bubbles: true }))
+  })
+  expect(host.querySelector('[role="tooltip"]')).toBeNull()
 })

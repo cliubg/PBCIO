@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import compassData from './compassData.json'
 import { useSelection } from './ui'
 
@@ -20,8 +20,18 @@ const DATA = compassData as unknown as CompassData
 const DIMS: (keyof ScoreRow)[] = ['动量', '基本面', '流动性', '反转', '便宜']
 const FAMILY_COLOR: Record<string, string> = { stock: '#9E2F2A', bond: '#1F3C6B', convertible: '#5B4B8A', commodity: '#A38433' }
 const FAMILY_NAME: Record<string, string> = { stock: '股票', bond: '债券', convertible: '类债（转债）', commodity: '商品（黄金）' }
-const QUAD_NAME: Record<string, string> = { M1: 'M1 高胜率·高赔率', M2: 'M2 高胜率·低赔率', M3: 'M3 低胜率·高赔率', M4: 'M4 低胜率·低赔率' }
-const QUAD_ACTION: Record<string, string> = { M1: '重点持有 · 超配', M2: '趋势跟随 · 持有', M3: '左侧布局 · 建仓', M4: '风险规避 · 减仓' }
+const ASSET_NOTE: Record<string, string> = {
+  中债综合: '报告口径为中债综合财富指数，本页以中证全债指数 H11001.CSI 代理。',
+  核心美债: '核心美债指 iShares Core U.S. Aggregate Bond ETF（AGG），覆盖美国国债、机构抵押贷款支持证券与投资级公司债。报告采用核心美债综指 AGG.P，本页以 AGG.US 代理。',
+  纳斯达克: '报告口径为纳斯达克综合指数 IXIC.GI；本页估值腿以标普 500 估值代理。',
+  黄金: '伦敦金现货（FXCM 报价，美元计价）；报告未对其做人民币换算。',
+  中证转债: '中证转债指数；估值腿为可转债到期收益率中位数，由 Tushare 现金流自算。',
+  恒生指数: '恒生指数，按港元兑人民币中间价换算为人民币。',
+  标普500: '标普 500 指数，按美元兑人民币中间价换算为人民币。',
+  '沪深300': '沪深 300 指数，人民币计价。',
+}
+const QUAD_NAME: Record<string, string> = { M1: 'M1 高胜率、高赔率', M2: 'M2 高胜率、低赔率', M3: 'M3 低胜率、高赔率', M4: 'M4 低胜率、低赔率' }
+const QUAD_ACTION: Record<string, string> = { M1: '重点持有、超配', M2: '趋势跟随、持有', M3: '左侧布局、建仓', M4: '风险规避、减仓' }
 const QUAD_ORDER: Record<string, number> = { M1: 0, M2: 1, M3: 2, M4: 3 }
 
 const fmt2 = (v: number | null | undefined) => v == null ? '—' : v.toFixed(2)
@@ -31,6 +41,8 @@ function Scatter({ snapshot }: { snapshot: Snapshot }) {
   const assets = DATA.assets
   const values = assets.map(asset => ({ asset, score: snapshot.scores[asset.name] })).filter(x => x.score && x.score.quad)
   const yMax = Math.max(0.55, Math.min(1, Math.ceil((Math.max(...values.map(v => v.score.胜率)) + 0.08) * 20) / 20))
+  const [hover, setHover] = useState<string | null>(null)
+  const hovered = hover ? values.find(item => item.asset.name === hover) : null
   const X = (o: number) => L + (Math.max(0, Math.min(1, o))) * (R - L)
   const Y = (w: number) => B - (Math.max(0, Math.min(1, w)) / yMax) * (B - T)
   const xc = X(snapshot.cuts.odds_cut)
@@ -63,7 +75,8 @@ function Scatter({ snapshot }: { snapshot: Snapshot }) {
     }
     return out
   })()
-  return <svg viewBox={`0 0 ${W} ${H}`} className="pb-cp-scatter" role="img" aria-label="胜率赔率四象限散点图">
+  return <div className="pb-cp-scatter-wrap">
+  <svg viewBox={`0 0 ${W} ${H}`} className="pb-cp-scatter" role="img" aria-label="胜率赔率四象限散点图">
     <rect x={L} y={T} width={xc - L} height={yc - T} fill="rgba(31,60,107,.06)" />
     <rect x={xc} y={T} width={R - xc} height={yc - T} fill="rgba(158,47,42,.07)" />
     <rect x={xc} y={yc} width={R - xc} height={B - yc} fill="rgba(163,132,51,.09)" />
@@ -78,38 +91,55 @@ function Scatter({ snapshot }: { snapshot: Snapshot }) {
     </g>)}
     <line x1={xc} y1={T} x2={xc} y2={B} stroke="#a38433" strokeDasharray="5 5" strokeWidth="1.3" opacity=".75" />
     <line x1={L} y1={yc} x2={R} y2={yc} stroke="#a38433" strokeDasharray="5 5" strokeWidth="1.3" opacity=".75" />
-    <text x={L + 8} y={T + 18} className="pb-cp-qty" fill="#1f3c6b">M2 高胜率 · 低赔率</text><text x={L + 8} y={T + 32} className="pb-cp-qsub">趋势跟随 · 持有</text>
-    <text x={R - 8} y={T + 18} textAnchor="end" className="pb-cp-qty" fill="#9e2f2a">M1 高胜率 · 高赔率</text><text x={R - 8} y={T + 32} textAnchor="end" className="pb-cp-qsub">重点持有 · 超配</text>
-    <text x={R - 8} y={B - 16} textAnchor="end" className="pb-cp-qty" fill="#8a6a1e">M3 低胜率 · 高赔率</text><text x={R - 8} y={B - 3} textAnchor="end" className="pb-cp-qsub">左侧布局 · 建仓</text>
-    <text x={L + 8} y={B - 16} className="pb-cp-qty" fill="#6b7078">M4 低胜率 · 低赔率</text><text x={L + 8} y={B - 3} className="pb-cp-qsub">风险规避 · 减仓</text>
-    <text x={(L + R) / 2} y={H - 34} textAnchor="middle" className="pb-cp-axis">赔率得分（0.9×反转 + 0.1×便宜）→</text>
-    <text x={16} y={(T + B) / 2} transform={`rotate(-90 16 ${(T + B) / 2})`} textAnchor="middle" className="pb-cp-axis">胜率得分（0.8×动量 + 0.1×基本面 + 0.1×流动性）→</text>
+    <text x={L + 8} y={T + 18} className="pb-cp-qty" fill="#1f3c6b">M2 高胜率、低赔率</text><text x={L + 8} y={T + 32} className="pb-cp-qsub">趋势跟随、持有</text>
+    <text x={R - 8} y={T + 18} textAnchor="end" className="pb-cp-qty" fill="#9e2f2a">M1 高胜率、高赔率</text><text x={R - 8} y={T + 32} textAnchor="end" className="pb-cp-qsub">重点持有、超配</text>
+    <text x={R - 8} y={B - 16} textAnchor="end" className="pb-cp-qty" fill="#8a6a1e">M3 低胜率、高赔率</text><text x={R - 8} y={B - 3} textAnchor="end" className="pb-cp-qsub">左侧布局、建仓</text>
+    <text x={L + 8} y={B - 16} className="pb-cp-qty" fill="#6b7078">M4 低胜率、低赔率</text><text x={L + 8} y={B - 3} className="pb-cp-qsub">风险规避、减仓</text>
+    <text x={(L + R) / 2} y={H - 34} textAnchor="middle" className="pb-cp-axis">赔率得分（反转 90%，便宜 10%）</text>
+    <text x={16} y={(T + B) / 2} transform={`rotate(-90 16 ${(T + B) / 2})`} textAnchor="middle" className="pb-cp-axis">胜率得分（动量 80%，基本面 10%，流动性 10%）</text>
     <text x={xc + 4} y={T + 12} className="pb-cp-cut">赔率分界 {x.toFixed(2)}</text>
     <text x={R - 4} y={yc - 4} textAnchor="end" className="pb-cp-cut">胜率分界 {snapshot.cuts.win_cut.toFixed(2)}</text>
     {values.map(({ asset, score }) => {
       const cx = X(score.赔率); const cy = Y(score.胜率)
       const lab = labels[asset.name] || { x: cx + 11, y: cy - 8, anchor: 'start' }
-      return <g key={asset.name}>
-        <title>{`${asset.name}｜${QUAD_NAME[score.quad!]}｜胜率 ${score.胜率.toFixed(2)} 赔率 ${score.赔率.toFixed(2)}`}</title>
-        <circle cx={cx} cy={cy} r="9" fill={FAMILY_COLOR[asset.family] || '#5b6170'} fillOpacity=".86" stroke="#fff" strokeWidth="1.6" />
+      return <g key={asset.name} className="pb-cp-pt" onMouseEnter={() => setHover(asset.name)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(asset.name)} onBlur={() => setHover(null)}>
+        <circle cx={cx} cy={cy} r={hover === asset.name ? 11 : 9} fill={FAMILY_COLOR[asset.family] || '#5b6170'} fillOpacity=".9" stroke="#fff" strokeWidth="1.6" />
+        <circle cx={cx} cy={cy} r="14" fill="transparent" />
         <text x={lab.x} y={lab.y} textAnchor={lab.anchor as 'start' | 'middle' | 'end'} className="pb-cp-label">{asset.name}</text>
       </g>
     })}
   </svg>
+  {hovered && (() => {
+    const s = hovered.score
+    const cx = X(s.赔率); const cy = Y(s.胜率)
+    const leftSide = cx > W * 0.62
+    return <div className={`pb-cp-tip${leftSide ? ' is-left' : ''}`} role="tooltip" style={{ left: `${(cx / W) * 100}%`, top: `${(cy / H) * 100}%` }}>
+      <div className="pb-cp-tip-h">
+        <b>{hovered.asset.name}</b>
+        <span className={`pb-cp-qtag q-${s.quad || 'x'}`}>{s.quad} {s.quad ? QUAD_ACTION[s.quad] : ''}</span>
+      </div>
+      <div className="pb-cp-tip-code">{hovered.asset.code}；{FAMILY_NAME[hovered.asset.family] || hovered.asset.family}</div>
+      <div className="pb-cp-tip-main"><span>胜率 <b>{s.胜率.toFixed(2)}</b></span><span>赔率 <b>{s.赔率.toFixed(2)}</b></span></div>
+      <div className="pb-cp-tip-grid">{DIMS.map(dim => <span key={dim}>{dim} <b>{((s[dim] as number) ?? 0).toFixed(2)}</b></span>)}</div>
+      <p className="pb-cp-tip-note">数据截至 {snapshot.date}。胜率为 0.8 倍动量加 0.1 倍基本面加 0.1 倍流动性；赔率为 0.9 倍反转加 0.1 倍便宜。</p>
+      {ASSET_NOTE[hovered.asset.name] && <p className="pb-cp-tip-note">{ASSET_NOTE[hovered.asset.name]}</p>}
+    </div>
+  })()}
+  </div>
 }
 
 function MigrationTable({ snapshot, previous }: { snapshot: Snapshot; previous?: Snapshot }) {
   const rows = DATA.assets.map(asset => {
     const now = snapshot.scores[asset.name]?.quad || '—'
     const before = previous?.scores[asset.name]?.quad || '—'
-    const change = before === '—' ? '' : now === before ? '不变' : `${before} → ${now}`
+    const change = before === '—' ? '' : now === before ? '维持不变' : `由 ${before} 转为 ${now}`
     return { name: asset.name, before, now, change }
   }).sort((a, b) => (QUAD_ORDER[a.now] ?? 9) - (QUAD_ORDER[b.now] ?? 9))
   return <table className="pb-cp-mig">
-    <thead><tr><th>资产</th><th>上期 → 本期</th><th>变化</th></tr></thead>
+    <thead><tr><th>资产</th><th>上期</th><th>本期</th><th>变化</th></tr></thead>
     <tbody>{rows.map(row => <tr key={row.name}>
       <td>{row.name}</td>
-      <td>{row.before === '—' ? '—' : row.before} → {row.now}</td>
+      <td>{row.before}</td><td>{row.now}</td>
       <td className={row.change && row.change !== '不变' ? 'is-changed' : ''}>{row.change || '—'}</td>
     </tr>)}</tbody>
   </table>
@@ -152,16 +182,16 @@ export function AssetCompass() {
   const transition1 = DATA.backtest.transition['1'] || {}
   const qs = ['M1', 'M2', 'M3', 'M4']
   const strategy = DATA.backtest.strategy_monthly
-  const strategyLabels: Record<string, string> = { low_60d: '低风险 · 60天', low_120d: '低风险 · 120天', mid_60d: '中低风险 · 60天', mid_120d: '中低风险 · 120天' }
+  const strategyLabels: Record<string, string> = { low_60d: '低风险组合，60 天调仓', low_120d: '低风险组合，120 天调仓', mid_60d: '中低风险组合，60 天调仓', mid_120d: '中低风险组合，120 天调仓' }
   return <section aria-label="资产罗盘" className="pb-cp">
     <header className="pb-cp-head">
       <div>
-        <span className="pb-cp-eyebrow">资产罗盘 · 胜率-赔率四象限</span>
-        <h2>胜率-赔率资产罗盘</h2>
-        <p className="pb-cp-sub">11 个资产 × 5 个维度（动量 / 基本面 CLI / 流动性 / 长期收益-风险反转 / 估值便宜），人民币汇率换算 · 报告口径完整复刻</p>
+        <span className="pb-cp-eyebrow">资产罗盘：胜率与赔率四象限</span>
+        <h2>胜率与赔率资产罗盘</h2>
+        <p className="pb-cp-sub">覆盖 11 个资产、5 个维度：动量、基本面（CLI 环比）、流动性、长期收益-风险反转与估值便宜；行情按人民币汇率换算，口径与招商银行私人银行部报告保持一致。</p>
       </div>
       <div className="pb-cp-ctrl">
-        <span className="pb-cp-badge">完整版 · 五维实数据</span>
+        <span className="pb-cp-badge">完整版：五维实数据</span>
         <label>快照日期
           <select aria-label="快照日期" className="pb-cp-select" value={date} onChange={event => update({ snap: event.target.value })}>
             {datesDesc.map(d => <option key={d} value={d}>{d}{d === latest.date ? '（最新）' : ''}</option>)}
@@ -175,7 +205,7 @@ export function AssetCompass() {
         <Scatter snapshot={snapshot} />
         <div className="pb-cp-legend">
           {Object.entries(FAMILY_NAME).map(([k, label]) => <span key={k}><i style={{ background: FAMILY_COLOR[k] }} />{label}</span>)}
-          <span>虚线 = 截面分界（胜率前 60% / 赔率前 40%）</span>
+          <span>虚线为截面分界：胜率前 60% 与赔率前 40%</span>
         </div>
       </div>
       <aside className="pb-cp-panel pb-cp-side">
@@ -196,23 +226,23 @@ export function AssetCompass() {
     </div>
 
     <div className="pb-cp-panel">
-      <div className="pb-cp-ph"><h3>五维得分明细（{date}）</h3><span>胜率 = 0.8×动量 + 0.1×基本面 + 0.1×流动性 ｜ 赔率 = 0.9×反转 + 0.1×便宜</span></div>
+      <div className="pb-cp-ph"><h3>五维得分明细（{date}）</h3><span>胜率 = 0.8 倍动量 + 0.1 倍基本面 + 0.1 倍流动性；赔率 = 0.9 倍反转 + 0.1 倍便宜</span></div>
       <ScoreTable snapshot={snapshot} />
     </div>
 
     <details className="pb-cp-panel pb-cp-details">
-      <summary>杠杆口径、复刻校验与回测（展开）</summary>
+      <summary>框架口径、复刻校验与回测（展开）</summary>
       <div className="pb-cp-detail-body">
         <h4>五维口径与数据来源</h4>
         <ul>
-          <li>动量：MA20/MA180 的 5 年分位；长期收益-风险：滚动 720 日年化收益/年化波动比的 5 年分位，反转取 1−分位（黄金同式）；基本面：OECD CLI 环比（中国/美国），&gt;0 股票得 1、债券得 0，黄金 0.5；流动性按报告 p22 分资产指标（DR007、R007−DR007、两融余额 MA20/240、南向成交额、纳指成交额、CFTC 标普持仓、SOFR、SPDR 持仓）；估值：股票 PB+股息率（恒生 PE+股息率）、转债 YTM 中位数、中债/美债 10Y、黄金美债实际利率 MA20−MA120。</li>
-          <li>行情与汇率：PBCIO 本地库 + SAFE 人民币中间价（恒生/核心美债/标普/纳指换算人民币）；源：{' '}{DATA.sources.join('；')}</li>
-          <li>历史起点：月度快照 {snapshots[0].date} → {latest.date}（共 {snapshots.length} 期）；早期快照的部分分位窗口因数据起点不足 5 年（已按可得窗口计算）。</li>
+          <li>动量：MA20 与 MA180 的 5 年分位。长期收益-风险：滚动 720 日年化收益与年化波动比的 5 年分位，反转取 1 减分位（黄金同式）。基本面：OECD CLI 环比（中国与美国），环比大于 0 时股票得 1、债券得 0，黄金固定 0.5。流动性按报告第 22 页分资产指标（DR007、R007 减 DR007、两融余额 20 日与 240 日均线比、南向成交额、纳指成交额、CFTC 标普持仓、SOFR 与 SPDR 持仓）。估值：股票 PB 与股息率（恒生为 PE 与股息率）、转债 YTM 中位数、中债与美债 10 年期利率、黄金美债实际利率 20 日与 120 日均线差。</li>
+          <li>行情与汇率：PBCIO 本地库与 SAFE 人民币中间价（恒生、核心美债、标普、纳指换算人民币）。数据来源：{' '}{DATA.sources.join('；')}</li>
+          <li>历史起点：月度快照自 {snapshots[0].date} 至 {latest.date}，共 {snapshots.length} 期；早期快照的部分分位窗口因数据起点不足 5 年，已按可得窗口计算。</li>
         </ul>
-        <h4>报告复刻校验（{DATA.validation.target} vs 报告 p9，{DATA.validation.n} 格）</h4>
+        <h4>报告复刻校验（{DATA.validation.target} 对照报告第 9 页，共 {DATA.validation.n} 格）</h4>
         <p>平均绝对误差 <b>{DATA.validation.mean_abs_err.toFixed(4)}</b>，最大 <b>{DATA.validation.max_abs_err.toFixed(3)}</b>（{DATA.validation.n} 格）。</p>
         <ul>{Object.entries(DATA.validation.residual_notes).map(([k, v]) => <li key={k}><b>{k}</b>：{v}</li>)}</ul>
-        <details className="pb-cp-subdetails"><summary>逐格对照表（我方 vs 报告 p9）</summary>
+        <details className="pb-cp-subdetails"><summary>逐格对照表（我方与报告第 9 页）</summary>
           <table className="pb-cp-table pb-cp-valtable">
             <thead><tr><th>资产</th>{DIMS.map(d => <th key={d} className="num">{d}</th>)}</tr></thead>
             <tbody>{DATA.assets.map(asset => <tr key={asset.name}>
@@ -238,7 +268,7 @@ export function AssetCompass() {
         <p className="pb-cp-note">{DATA.backtest.note}</p>
         <h4>策略调仓回测（月频快照近似，{DATA.backtest.sample}）</h4>
         <table className="pb-cp-table pb-cp-mini">
-          <thead><tr><th>组合 · 调仓</th><th className="num">基准年化</th><th className="num">±3% 年化</th><th className="num">超额</th><th className="num">分组±4/2 年化</th><th className="num">超额</th></tr></thead>
+          <thead><tr><th>组合与调仓周期</th><th className="num">基准年化</th><th className="num">统一加减 3% 后年化</th><th className="num">超额</th><th className="num">分组加减（4% 与 2%）后年化</th><th className="num">超额</th></tr></thead>
           <tbody>{Object.entries(strategy).map(([key, row]) => <tr key={key}>
             <td>{strategyLabels[key] || key}</td>
             <td className="num">{row.base_ann.toFixed(2)}%</td>
@@ -250,7 +280,7 @@ export function AssetCompass() {
         </table>
         <h4>象限 1 个月迁移概率（%）</h4>
         <table className="pb-cp-table pb-cp-mini">
-          <thead><tr><th>从 \ 到</th>{qs.map(q => <th key={q} className="num">{q}</th>)}</tr></thead>
+          <thead><tr><th>期初至期末</th>{qs.map(q => <th key={q} className="num">{q}</th>)}</tr></thead>
           <tbody>{qs.map(q0 => <tr key={q0}><td>{q0}</td>{qs.map(q1 => <td key={q1} className="num">{transition1[q0]?.[q1] == null ? '—' : (transition1[q0][q1] * 100).toFixed(1)}</td>)}</tr>)}</tbody>
         </table>
         <p className="pb-cp-note">策略与迁移为 {snapshots[0].date} 起月度快照的有限样本复核，仅用于框架自检，不构成投资建议。</p>

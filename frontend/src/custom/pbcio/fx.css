@@ -646,3 +646,23 @@ html.dark .pb-fx [role="dialog"][aria-label="AI 本页可做"] {
 .pb-fx .pb-cp-mini { max-width: 760px; }
 .pb-fx .pb-cp-note { font-size: .7rem; color: hsl(var(--fg-muted)); margin-top: 4px; }
 @media (max-width: 640px) { .pb-fx .pb-cp-quads { grid-template-columns: 1fr; } .pb-fx .pb-cp-table { display: block; overflow-x: auto; } }
+
+/* 资产罗盘散点浮窗（2026-12-21） */
+.pb-fx .pb-cp-scatter-wrap { position: relative; }
+.pb-fx .pb-cp-pt { cursor: pointer; outline: none; }
+.pb-fx .pb-cp-tip {
+  position: absolute; z-index: 5; width: 268px; padding: 10px 12px; border-radius: 10px;
+  background: linear-gradient(135deg, #0e1f35, #16304f 60%, #0c1a2d); color: #f4eee2;
+  border: 1px solid hsl(var(--gold) / .55); box-shadow: 0 16px 34px -18px rgba(0, 0, 0, .65);
+  transform: translate(14px, -50%); pointer-events: none;
+}
+.pb-fx .pb-cp-tip.is-left { transform: translate(calc(-100% - 14px), -50%); }
+.pb-fx .pb-cp-tip-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pb-fx .pb-cp-tip-h b { font-family: "Songti SC", "STSong", Georgia, serif; font-size: 1rem; color: #fff; }
+.pb-fx .pb-cp-tip-code { margin-top: 2px; font-size: .68rem; color: rgba(240, 234, 222, .6); }
+.pb-fx .pb-cp-tip-main { display: flex; gap: 16px; margin-top: 7px; font-size: .78rem; color: rgba(240, 234, 222, .78); }
+.pb-fx .pb-cp-tip-main b { font-family: "Songti SC", Georgia, serif; font-size: 1.05rem; color: #fff; }
+.pb-fx .pb-cp-tip-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 8px; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(163, 132, 51, .35); font-size: .72rem; color: rgba(240, 234, 222, .72); }
+.pb-fx .pb-cp-tip-grid b { color: #f4eee2; font-variant-numeric: tabular-nums; }
+.pb-fx .pb-cp-tip-note { margin-top: 6px; font-size: .66rem; line-height: 1.55; color: rgba(240, 234, 222, .58); }
+.pb-fx .pb-cp-tip .pb-cp-qtag { background: rgba(240, 234, 222, .12); color: #f4eee2; }
