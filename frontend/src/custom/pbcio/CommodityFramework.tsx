@@ -62,17 +62,30 @@ export function frameworkFamily(symbol: string): FrameworkFamily {
   return 'oil'
 }
 
+export interface FrameworkRequest { symbol: string; limit: number; dataset?: 'series' | 'futures_daily' }
+
 /** 每个族只取该框架真正用到的序列；limit 取最近 N 条（接口按升序返回最近 N 条）。 */
-export function frameworkRequests(symbol: string): { symbol: string; limit: number }[] {
+export function frameworkRequests(symbol: string): FrameworkRequest[] {
   const family = frameworkFamily(symbol)
-  const requests: { symbol: string; limit: number }[] = [{ symbol, limit: 2600 }]
-  if (family === 'gold') requests.push({ symbol: 'XAGUSD.FXCM', limit: 2600 }, { symbol: 'DCOILWTICO', limit: 2600 })
-  if (family === 'silver') requests.push({ symbol: 'XAUUSD.FXCM', limit: 2600 })
-  if (family === 'oil') requests.push({ symbol: symbol === 'DCOILBRENTEU' ? 'DCOILWTICO' : 'DCOILBRENTEU', limit: 2600 })
+  const requests: FrameworkRequest[] = [{ symbol, limit: 2600 }]
+  if (family === 'gold') {
+    requests.push({ symbol: 'XAGUSD.FXCM', limit: 2600 }, { symbol: 'DCOILWTICO', limit: 2600 })
+    requests.push({ symbol: 'AU2702.SHF', limit: 5, dataset: 'futures_daily' }, { symbol: 'AU2706.SHF', limit: 5, dataset: 'futures_daily' })
+    requests.push({ symbol: 'CFTC_GOLD', limit: 5 })
+  }
+  if (family === 'silver') {
+    requests.push({ symbol: 'XAUUSD.FXCM', limit: 2600 }, { symbol: 'CFTC_SILVER', limit: 5 })
+  }
+  if (family === 'oil') {
+    requests.push({ symbol: symbol === 'DCOILBRENTEU' ? 'DCOILWTICO' : 'DCOILBRENTEU', limit: 2600 })
+    requests.push({ symbol: 'SC2702.INE', limit: 5, dataset: 'futures_daily' }, { symbol: 'SC2712.INE', limit: 5, dataset: 'futures_daily' })
+  }
   requests.push({ symbol: 'DXY', limit: 2600 }, { symbol: 'CFETS_USDCNY.CN', limit: 2600 })
   for (const code of ['DFII10', 'DGS10', 'DGS2', 'T10YIE', 'VIXCLS']) requests.push({ symbol: code, limit: 60 })
   if (family === 'oil') {
-    for (const code of ['WCESTUS1', 'WCSSTUS1', 'WCRFPUS2', 'WCRRIUS2', 'WPULEUS3']) requests.push({ symbol: code, limit: 320 })
+    for (const code of ['WCESTUS1', 'WCSSTUS1', 'WCRFPUS2', 'WCRRIUS2', 'WPULEUS3', 'WGFUPUS2', 'WKJUPUS2', 'WDIUPUS2']) {
+      requests.push({ symbol: code, limit: 320 })
+    }
   }
   return requests
 }
@@ -332,7 +345,7 @@ function ratioMetric(label: string, stats: RatioStats, digits: number, suffix = 
   }
 }
 
-function quantCards(st: PriceStats, extraMetrics: FrameworkMetric[], scope: string, withMeter = true): FrameworkCard[] {
+function quantCards(st: PriceStats, extraMetrics: FrameworkMetric[], scope: string, withMeter = true, riskNo = '05'): FrameworkCard[] {
   const date = st.last?.date ?? ''
   const meter = withMeter && st.pct5y != null
     ? { label: '5 年价格分位（华泰口径）', value: st.pct5y, detail: `近 5 年日度样本 · ${mmdd(date)}` }
@@ -349,7 +362,7 @@ function quantCards(st: PriceStats, extraMetrics: FrameworkMetric[], scope: stri
       ],
     },
     {
-      key: `${scope}-risk`, no: '05', title: '波动与风险', tag: '波动 · 回撤', kind: 'metrics',
+      key: `${scope}-risk`, no: riskNo, title: '波动与风险', tag: '波动 · 回撤', kind: 'metrics',
       metrics: [
         { label: '20 日年化波动率', value: fmt(st.vol20, 1, '%'), detail: '日收益×√252' },
         { label: '60 日年化波动率', value: fmt(st.vol60, 1, '%'), detail: mmdd(date) },
@@ -357,6 +370,45 @@ function quantCards(st: PriceStats, extraMetrics: FrameworkMetric[], scope: stri
       ],
     },
   ]
+}
+
+interface CftcReading { net: number; change: number | null; oi: number | null; date: string }
+
+function cftcReading(data: DataMap, symbol: string): CftcReading | null {
+  const rows = (data[symbol] ?? []).filter(row => row && row.date)
+  const last = [...rows].sort((a, b) => String(a.date).localeCompare(String(b.date))).at(-1)
+  if (!last) return null
+  const net = Number(last.value)
+  if (!Number.isFinite(net)) return null
+  const readOptional = (value: unknown): number | null => {
+    if (value === null || value === undefined || value === '') return null
+    const number = Number(value)
+    return Number.isFinite(number) ? number : null
+  }
+  return { net, change: readOptional(last.net_change), oi: readOptional(last.open_interest), date: String(last.date) }
+}
+
+function cftcMetric(label: string, sub: string, reading: CftcReading | null): FrameworkMetric {
+  if (!reading) return { label, sub, value: '—', detail: '未取到（CFTC）' }
+  return {
+    label, sub,
+    value: `${reading.net > 0 ? '+' : ''}${fmtInt(reading.net)}`,
+    detail: `${mmdd(reading.date)}${reading.change == null ? '' : ` · 周 ${fmtIntSigned(reading.change)}`}${reading.oi == null ? '' : ` · 总持仓 ${fmtInt(reading.oi)}`}`,
+  }
+}
+
+function cftcBranchValue(reading: CftcReading | null): string {
+  if (!reading) return '未取到'
+  return `${reading.net > 0 ? '+' : ''}${fmtInt(reading.net)} 张${reading.change == null ? '' : `（周 ${fmtIntSigned(reading.change)}）`}`
+}
+
+interface CurveReading { near: Pt; far: Pt; slope: number }
+
+function futuresCurve(data: DataMap, nearSymbol: string, farSymbol: string): CurveReading | null {
+  const near = seriesPoints(data[nearSymbol]).at(-1)
+  const far = seriesPoints(data[farSymbol]).at(-1)
+  if (!near || !far || near.value === 0) return null
+  return { near, far, slope: (far.value / near.value - 1) * 100 }
 }
 
 function macroBranchSummary(block: MacroBlock): FrameworkBranch {
@@ -380,25 +432,41 @@ function goldModel(symbol: string, data: DataMap): FrameworkModel {
   const goldSilver = ratioStats(own, silver)
   const wti = seriesPoints(data['DCOILWTICO'])
   const goldOil = ratioStats(own, wti)
+  const auCurve = futuresCurve(data, 'AU2702.SHF', 'AU2706.SHF')
+  const cftc = cftcReading(data, 'CFTC_GOLD')
   const date = st.last?.date ?? ''
   const raw = macro.raw
+  const curveText = auCurve
+    ? `沪金期限结构${auCurve.slope >= 0 ? '升水' : '贴水'} ${Math.abs(auCurve.slope).toFixed(2)}%`
+    : '沪金期限结构待接入'
+  const curveMetric: FrameworkMetric = auCurve
+    ? {
+      label: '期限结构 · 沪金 AU', sub: `近月 AU2702 ${auCurve.near.value.toFixed(2)} / 远月 AU2706 ${auCurve.far.value.toFixed(2)} 元/克`,
+      value: `${auCurve.slope >= 0 ? '升水' : '贴水'} ${Math.abs(auCurve.slope).toFixed(2)}%`,
+      detail: `${mmdd(auCurve.far.date)} · 国内期货代理`,
+    }
+    : { label: '期限结构', sub: '沪金 AU 近远月', value: '待接入', detail: '国内期货曲线', pending: true }
 
   const goodsPending: FrameworkCard = {
     key: 'gold-goods', no: '03', title: '商品属性 · 需求', tag: '待接入数据源', kind: 'pending',
     hint: '央行购金、ETF 持仓、金饰与工业需求暂无接入数据源（World Gold Council 免费季度数据，待接入）。A3 p.1 给出的需求结构：金饰 50.9%、投资 26.48%、央行 14.9%、工业 7.61%。',
     slots: ['央行购金', 'ETF 持仓', '金饰需求', '工业用金', '矿产/再生'],
   }
-  const quant = quantCards(st, [
+  const [quantCard, riskCard] = quantCards(st, [
     ratioMetric('金银比', goldSilver, 2),
     ratioMetric('金油比', goldOil, 1),
-  ], 'gold')
+    curveMetric,
+  ], 'gold', true, '06')
+  const flowsCard: FrameworkCard = {
+    key: 'gold-flows', no: '05', title: '资金与持仓', tag: 'CFTC · 周度', kind: 'metrics',
+    metrics: [cftcMetric('COMEX 黄金非商业净多头', 'CFTC 周报', cftc)],
+  }
   const cards: FrameworkCard[] = [
     { key: 'gold-macro', no: '01', title: '金融属性 · 保值', tag: '实际利率 · 美元', kind: 'metrics',
       metrics: [macro.metrics.realRate, macro.metrics.dxy, macro.metrics.curve, macro.metrics.breakeven] },
     { key: 'gold-haven', no: '02', title: '金融属性 · 避险', tag: 'VIX · 人民币', kind: 'metrics',
       metrics: [macro.metrics.vix, macro.metrics.cny] },
-    goodsPending,
-    ...quant,
+    goodsPending, quantCard, flowsCard, riskCard,
   ]
   const branches: FrameworkBranch[] = [
     macroBranchSummary(macro),
@@ -412,14 +480,18 @@ function goldModel(symbol: string, data: DataMap): FrameworkModel {
       { text: '金油比', value: fmt(goldOil.value, 1) },
       { text: '5 年分位', value: fmt(st.pct5y, 1, '%') },
       { text: '20 日年化波动', value: fmt(st.vol20, 1, '%') },
+      { text: '沪金期限结构', value: auCurve ? `${auCurve.slope >= 0 ? '升水' : '贴水'} ${Math.abs(auCurve.slope).toFixed(2)}%（AU2702→AU2706）` : '待接入', pending: !auCurve },
+    ] },
+    { title: '资金与持仓', items: [
+      { text: 'COMEX 黄金非商业净多头', value: cftcBranchValue(cftc), pending: !cftc },
     ] },
   ]
-  const summary = `截至 ${date || '最新观察日'}：实际利率 ${fmt(raw.realRatePct, 2, '%')}${raw.realRateBp == null ? '' : `（20日 ${signedBp(raw.realRateBp)}）`}，美元指数 ${fmt(raw.dxyValue, 2)}；金价处于 5 年 ${fmt(st.pct5y, 1, '%')} 分位，偏离 200 日均线 ${fmtSigned(st.ma200Dev, 1)}，60 日 ${fmtSigned(st.chg60, 1)}；20 日年化波动 ${fmt(st.vol20, 1, '%')}，近 1 年最大回撤 ${fmtSigned(st.mdd1y, 1)}；金银比 ${fmt(goldSilver.value, 2)}（5 年 ${fmt(goldSilver.pct5y, 1, '%')} 分位）。商品属性数据（央行购金、金饰、ETF）待接入。`
+  const summary = `截至 ${date || '最新观察日'}：实际利率 ${fmt(raw.realRatePct, 2, '%')}${raw.realRateBp == null ? '' : `（20日 ${signedBp(raw.realRateBp)}）`}，美元指数 ${fmt(raw.dxyValue, 2)}；金价处于 5 年 ${fmt(st.pct5y, 1, '%')} 分位，偏离 200 日均线 ${fmtSigned(st.ma200Dev, 1)}，60 日 ${fmtSigned(st.chg60, 1)}；20 日年化波动 ${fmt(st.vol20, 1, '%')}，近 1 年最大回撤 ${fmtSigned(st.mdd1y, 1)}；金银比 ${fmt(goldSilver.value, 2)}（5 年 ${fmt(goldSilver.pct5y, 1, '%')} 分位）；${curveText}；COMEX 黄金非商业净多头 ${cftcBranchValue(cftc)}。商品属性数据（央行购金、金饰、ETF）待接入。`
   return {
     family: 'gold', title: '黄金分析框架',
     root: { name: '黄金', note: `伦敦金现货 · ${fmt(st.last?.value, 2)} · ${date || '—'}` },
     branches, cards, summary,
-    sourceNote: '方法出处：华泰期货《黄金框架》A3 p.1 双属性分析框架、A3 p.5 金银比价；5 年日度价格分位口径 A1 p.12 / p.29。数据：PBCIO 本地序列、FRED；逐项带截至日，缺失显示「—」。',
+    sourceNote: '方法出处：华泰期货《黄金框架》A3 p.1 双属性分析框架、A3 p.5 金银比价；5 年日度价格分位口径 A1 p.12 / p.29。数据：PBCIO 本地序列、FRED、Tushare（沪金期货）、CFTC；逐项带截至日，缺失显示「—」。',
   }
 }
 
@@ -429,8 +501,14 @@ function silverModel(symbol: string, data: DataMap): FrameworkModel {
   const macro = buildMacro(data)
   const gold = seriesPoints(data['XAUUSD.FXCM'])
   const goldSilver = ratioStats(gold, own)
+  const cftc = cftcReading(data, 'CFTC_SILVER')
   const date = st.last?.date ?? ''
   const raw = macro.raw
+  const [quantCard, riskCard] = quantCards(st, [ratioMetric('金银比', goldSilver, 2)], 'silver', true, '06')
+  const flowsCard: FrameworkCard = {
+    key: 'silver-flows', no: '05', title: '资金与持仓', tag: 'CFTC · 周度', kind: 'metrics',
+    metrics: [cftcMetric('COMEX 白银非商业净多头', 'CFTC 周报', cftc)],
+  }
 
   const cards: FrameworkCard[] = [
     { key: 'silver-money', no: '01', title: '货币属性', tag: '实际利率 · 美元', kind: 'metrics',
@@ -441,7 +519,7 @@ function silverModel(symbol: string, data: DataMap): FrameworkModel {
     { key: 'silver-supply', no: '03', title: '供给', tag: '待接入数据源', kind: 'pending',
       hint: '矿产银、再生银与主产国数据待接入。',
       slots: ['矿产银', '再生银', '主产国'] },
-    ...quantCards(st, [ratioMetric('金银比', goldSilver, 2)], 'silver'),
+    quantCard, flowsCard, riskCard,
   ]
   const branches: FrameworkBranch[] = [
     { title: '货币属性', items: [
@@ -457,13 +535,16 @@ function silverModel(symbol: string, data: DataMap): FrameworkModel {
       { text: '偏离 200 日均线', value: fmtSigned(st.ma200Dev, 1) },
       { text: '20 日年化波动', value: fmt(st.vol20, 1, '%') },
     ] },
+    { title: '资金与持仓', items: [
+      { text: 'COMEX 白银非商业净多头', value: cftcBranchValue(cftc), pending: !cftc },
+    ] },
   ]
-  const summary = `截至 ${date || '最新观察日'}：实际利率 ${fmt(raw.realRatePct, 2, '%')}，美元指数 ${fmt(raw.dxyValue, 2)}，VIX ${fmt(raw.vixValue, 2)}；银价处于 5 年 ${fmt(st.pct5y, 1, '%')} 分位，偏离 200 日均线 ${fmtSigned(st.ma200Dev, 1)}，60 日 ${fmtSigned(st.chg60, 1)}；20 日年化波动 ${fmt(st.vol20, 1, '%')}，近 1 年最大回撤 ${fmtSigned(st.mdd1y, 1)}；金银比 ${fmt(goldSilver.value, 2)}（5 年 ${fmt(goldSilver.pct5y, 1, '%')} 分位）。工业用银与供给数据待接入。`
+  const summary = `截至 ${date || '最新观察日'}：实际利率 ${fmt(raw.realRatePct, 2, '%')}，美元指数 ${fmt(raw.dxyValue, 2)}，VIX ${fmt(raw.vixValue, 2)}；银价处于 5 年 ${fmt(st.pct5y, 1, '%')} 分位，偏离 200 日均线 ${fmtSigned(st.ma200Dev, 1)}，60 日 ${fmtSigned(st.chg60, 1)}；20 日年化波动 ${fmt(st.vol20, 1, '%')}，近 1 年最大回撤 ${fmtSigned(st.mdd1y, 1)}；金银比 ${fmt(goldSilver.value, 2)}（5 年 ${fmt(goldSilver.pct5y, 1, '%')} 分位）；COMEX 白银非商业净多头 ${cftcBranchValue(cftc)}。工业用银与供给数据待接入。`
   return {
     family: 'silver', title: '白银分析框架',
     root: { name: '白银', note: `伦敦银现货 · ${fmt(st.last?.value, 3)} · ${date || '—'}` },
     branches, cards, summary,
-    sourceNote: '方法出处：华泰期货《黄金框架》A3 p.1（双属性）、A3 p.5（白银叠加工业与光伏周期）；5 年分位口径 A1 p.12 / p.29。数据：PBCIO 本地序列、FRED；逐项带截至日，缺失显示「—」。',
+    sourceNote: '方法出处：华泰期货《黄金框架》A3 p.1（双属性）、A3 p.5（白银叠加工业与光伏周期）；5 年分位口径 A1 p.12 / p.29。数据：PBCIO 本地序列、FRED、CFTC；逐项带截至日，缺失显示「—」。',
   }
 }
 
@@ -512,9 +593,20 @@ function oilModel(symbol: string, data: DataMap): FrameworkModel {
   const production = seriesPoints(data.WCRFPUS2)
   const util = seriesPoints(data.WPULEUS3)
   const refinery = seriesPoints(data.WCRRIUS2)
+  const gasoline = seriesPoints(data.WGFUPUS2)
+  const jet = seriesPoints(data.WKJUPUS2)
+  const distillate = seriesPoints(data.WDIUPUS2)
   const prodLast = production.at(-1)
   const utilLast = util.at(-1)
   const refineryLast = refinery.at(-1)
+  const scCurve = futuresCurve(data, 'SC2702.INE', 'SC2712.INE')
+  const termMetric: FrameworkMetric = scCurve
+    ? {
+      label: '期限结构 · 上海原油 SC', sub: `近月 SC2702 ${scCurve.near.value.toFixed(1)} / 远月 SC2712 ${scCurve.far.value.toFixed(1)} 元/桶`,
+      value: `${scCurve.slope >= 0 ? '远月升水' : '远月贴水'} ${Math.abs(scCurve.slope).toFixed(1)}%`,
+      detail: `${mmdd(scCurve.far.date)} · 国内期货代理`,
+    }
+    : { label: '期限结构', sub: '上海原油 SC 近远月', value: '待接入', detail: '国内期货曲线', pending: true }
   const date = st.last?.date ?? ''
   const raw = macro.raw
 
@@ -529,7 +621,9 @@ function oilModel(symbol: string, data: DataMap): FrameworkModel {
       metrics: [
         weeklyMetric('炼厂产能利用率', 'WPULEUS3', util, '%', 1),
         weeklyMetric('炼厂原油净投入', 'WCRRIUS2', refinery, '千桶/日'),
-        { label: '汽油 / 航煤需求', sub: 'EIA', value: '待接入', detail: '成品油需求', pending: true },
+        weeklyMetric('汽油产品供应', 'WGFUPUS2', gasoline, '千桶/日'),
+        weeklyMetric('航煤产品供应', 'WKJUPUS2', jet, '千桶/日'),
+        weeklyMetric('馏分油产品供应', 'WDIUPUS2', distillate, '千桶/日'),
         { label: '全球增长', value: '待接入', detail: '宏观', pending: true },
       ] },
     { key: 'oil-inventory', no: '03', title: '库存', tag: 'EIA · 周度', kind: 'metrics',
@@ -540,7 +634,7 @@ function oilModel(symbol: string, data: DataMap): FrameworkModel {
     { key: 'oil-curve', no: '04', title: '价差与结构', tag: '价差 · 期限', kind: 'metrics',
       metrics: [
         ratioMetric('Brent−WTI 价差', spread, 2, ' 美元/桶'),
-        { label: '期限结构', sub: 'WTI / Brent 期货曲线', value: '待接入', detail: '期货曲线 · 展期收益', pending: true },
+        termMetric,
       ] },
     { key: 'oil-macro', no: '05', title: '宏观金融条件', tag: '美元 · 实际利率', kind: 'metrics',
       metrics: [macro.metrics.dxy, macro.metrics.realRate, macro.metrics.vix] },
@@ -563,7 +657,9 @@ function oilModel(symbol: string, data: DataMap): FrameworkModel {
     { title: '需求', items: [
       utilLast ? { text: '炼厂产能利用率', value: `${utilLast.value.toFixed(1)}%（${mmdd(utilLast.date)}${weeklyChange(util, 1) ? `，周 ${weeklyChange(util, 1)}` : ''}）` } : { text: '炼厂产能利用率', value: '未取到' },
       refineryLast ? { text: '炼厂原油净投入', value: `${fmtInt(refineryLast.value)} 千桶/日` } : { text: '炼厂原油净投入', value: '未取到' },
-      { text: '汽油/航煤需求 · 全球增长', value: '待接入', pending: true },
+      gasoline.at(-1) ? { text: '汽油产品供应', value: `${fmtInt(gasoline.at(-1)!.value)} 千桶/日` } : { text: '汽油产品供应', value: '未取到' },
+      jet.at(-1) ? { text: '航煤产品供应', value: `${fmtInt(jet.at(-1)!.value)} 千桶/日` } : { text: '航煤产品供应', value: '未取到' },
+      { text: '全球增长', value: '待接入', pending: true },
     ] },
     { title: '库存', items: [
       { text: 'EIA 商业原油库存', value: stockLast ? `${fmtInt(stockLast.value)} 千桶${stockDelta == null ? '' : `（${mmdd(stockLast.date)}，周 ${fmtIntSigned(stockDelta)}）`}` : '未取到' },
@@ -571,7 +667,7 @@ function oilModel(symbol: string, data: DataMap): FrameworkModel {
     ] },
     { title: '价差与结构', items: [
       { text: 'Brent−WTI 价差', value: spread.value == null ? '—' : `${spread.value.toFixed(2)} 美元/桶（5年 ${fmt(spread.pct5y, 1, '%')} 分位）` },
-      { text: '期限结构', value: '待接入', pending: true },
+      { text: '期限结构（上海原油 SC）', value: scCurve ? `${scCurve.slope >= 0 ? '远月升水' : '远月贴水'} ${Math.abs(scCurve.slope).toFixed(1)}%（SC2702→SC2712）` : '待接入', pending: !scCurve },
     ] },
     { title: '宏观与量化', items: [
       { text: '美元指数', value: fmt(raw.dxyValue, 2) },
@@ -580,12 +676,12 @@ function oilModel(symbol: string, data: DataMap): FrameworkModel {
       { text: '20 日年化波动', value: fmt(st.vol20, 1, '%') },
     ] },
   ]
-  const summary = `截至 ${date || '最新观察日'}：${ownLabel} 处于 5 年 ${fmt(st.pct5y, 1, '%')} 分位，20 日 ${fmtSigned(st.chg20, 1)}，60 日 ${fmtSigned(st.chg60, 1)}；Brent−WTI 价差 ${fmt(spread.value, 2)} 美元/桶（5 年 ${fmt(spread.pct5y, 1, '%')} 分位）；EIA 商业原油库存 ${stockLast ? `${fmtInt(stockLast.value)} 千桶${stockDelta == null ? '' : `（周 ${fmtIntSigned(stockDelta)}）`}` : '未取到'}；美国原油产量 ${prodLast ? `${fmtInt(prodLast.value)} 千桶/日（周 ${weeklyChange(production)}）` : '未取到'}，炼厂产能利用率 ${utilLast ? `${utilLast.value.toFixed(1)}%（周 ${weeklyChange(util, 1)}）` : '未取到'}；美元指数 ${fmt(raw.dxyValue, 2)}，实际利率 ${fmt(raw.realRatePct, 2, '%')}；20 日年化波动 ${fmt(st.vol20, 1, '%')}，近 1 年最大回撤 ${fmtSigned(st.mdd1y, 1)}。OPEC+ 产量、成品油需求与期限结构数据待接入。`
+  const summary = `截至 ${date || '最新观察日'}：${ownLabel} 处于 5 年 ${fmt(st.pct5y, 1, '%')} 分位，20 日 ${fmtSigned(st.chg20, 1)}，60 日 ${fmtSigned(st.chg60, 1)}；Brent−WTI 价差 ${fmt(spread.value, 2)} 美元/桶（5 年 ${fmt(spread.pct5y, 1, '%')} 分位）；EIA 商业原油库存 ${stockLast ? `${fmtInt(stockLast.value)} 千桶${stockDelta == null ? '' : `（周 ${fmtIntSigned(stockDelta)}）`}` : '未取到'}；美国原油产量 ${prodLast ? `${fmtInt(prodLast.value)} 千桶/日（周 ${weeklyChange(production)}）` : '未取到'}，炼厂产能利用率 ${utilLast ? `${utilLast.value.toFixed(1)}%（周 ${weeklyChange(util, 1)}）` : '未取到'}，汽油产品供应 ${gasoline.at(-1) ? `${fmtInt(gasoline.at(-1)!.value)} 千桶/日` : '未取到'}；${scCurve ? `SC 期限结构${scCurve.slope >= 0 ? '远月升水' : '远月贴水'} ${Math.abs(scCurve.slope).toFixed(1)}%` : 'SC 期限结构待接入'}；美元指数 ${fmt(raw.dxyValue, 2)}，实际利率 ${fmt(raw.realRatePct, 2, '%')}；20 日年化波动 ${fmt(st.vol20, 1, '%')}，近 1 年最大回撤 ${fmtSigned(st.mdd1y, 1)}。OPEC+ 产量与全球增长数据待接入。`
   return {
     family: 'oil', title: '原油分析框架',
     root: { name: '原油', note: `${ownLabel} · ${fmt(st.last?.value, 2)} · ${date || '—'}` },
     branches, cards, summary,
-    sourceNote: '方法出处：华泰期货附件 1 p.12 / p.29（5 年日度价格分位）、p.27（商业原油库存与浮仓跟踪）、p.31（六步框架）。数据：PBCIO 本地序列、FRED、EIA API v2（库存 / 产量 / 炼厂开工）；逐项带截至日，缺失显示「—」。',
+    sourceNote: '方法出处：华泰期货附件 1 p.12 / p.29（5 年日度价格分位）、p.27（商业原油库存与浮仓跟踪）、p.31（六步框架）。数据：PBCIO 本地序列、FRED、EIA API v2（库存 / 产量 / 炼厂开工 / 成品油供应）、Tushare（上海原油期货）；逐项带截至日，缺失显示「—」。',
   }
 }
 
@@ -603,15 +699,24 @@ function metricToneClass(tone?: Tone): string {
 export function CommodityFramework({ symbol }: { symbol: string }) {
   const requests = frameworkRequests(symbol)
   const queries = useQueries({
-    queries: requests.map(request => ({
-      queryKey: QK.pbcioObservations('series', { ...request }),
-      queryFn: () => api.pbcioObservations('series', { ...request }),
-      staleTime: 60_000,
-      refetchInterval: 300_000,
-    })),
+    queries: requests.map(request => {
+      const dataset = request.dataset ?? 'series'
+      const params = { symbol: request.symbol, limit: request.limit }
+      return {
+        queryKey: QK.pbcioObservations(dataset, { ...params }),
+        queryFn: () => api.pbcioObservations(dataset, { ...params }),
+        staleTime: 60_000,
+        refetchInterval: 300_000,
+      }
+    }),
   })
   const data: DataMap = {}
-  requests.forEach((request, index) => { data[request.symbol] = queries[index].data?.rows })
+  requests.forEach((request, index) => {
+    const rows = queries[index].data?.rows
+    data[request.symbol] = request.dataset === 'futures_daily'
+      ? (rows ?? []).map(row => ({ ...row, value: row.close ?? row.value }))
+      : rows
+  })
   const loading = queries.some(query => query.isLoading)
   const error = queries.find(query => query.error)?.error
   const model = buildFramework(symbol, data)

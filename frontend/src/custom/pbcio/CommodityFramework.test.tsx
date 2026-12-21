@@ -36,6 +36,9 @@ function goldData(): Record<string, ResearchRow[]> {
     'XAUUSD.FXCM': daily('2024-01-01', 300, index => 1000 + index * (2659.79 / 299)),
     'XAGUSD.FXCM': daily('2024-01-01', 300, index => 20 + index * (22.338 / 299)),
     DCOILWTICO: daily('2024-01-01', 300, index => 40 + index * (37.73 / 299)),
+    'AU2702.SHF': [{ date: '2026-12-18', value: 794.08 }],
+    'AU2706.SHF': [{ date: '2026-12-18', value: 797.98 }],
+    CFTC_GOLD: [{ date: '2026-12-16', value: 168557, net_change: 844, open_interest: 365321 }],
   }
 }
 
@@ -65,6 +68,20 @@ function oilData(): Record<string, ResearchRow[]> {
       { date: '2026-12-04', value: 97.7 },
       { date: '2026-12-11', value: 96.9 },
     ],
+    WGFUPUS2: [
+      { date: '2026-12-04', value: 8559 },
+      { date: '2026-12-11', value: 8457 },
+    ],
+    WKJUPUS2: [
+      { date: '2026-12-04', value: 1993 },
+      { date: '2026-12-11', value: 1575 },
+    ],
+    WDIUPUS2: [
+      { date: '2026-12-04', value: 3152 },
+      { date: '2026-12-11', value: 3809 },
+    ],
+    'SC2702.INE': [{ date: '2026-12-18', value: 582.4 }],
+    'SC2712.INE': [{ date: '2026-12-18', value: 519.3 }],
   }
 }
 
@@ -72,16 +89,21 @@ it('按品种族分派请求：黄金/白银/原油各取各的序列', () => {
   expect(frameworkFamily('XAUUSD.FXCM')).toBe('gold')
   expect(frameworkFamily('XAGUSD.FXCM')).toBe('silver')
   expect(frameworkFamily('DCOILWTICO')).toBe('oil')
-  const gold = frameworkRequests('XAUUSD.FXCM').map(item => item.symbol)
+  const goldRequests = frameworkRequests('XAUUSD.FXCM')
+  const gold = goldRequests.map(item => item.symbol)
   expect(gold).toContain('XAGUSD.FXCM')
   expect(gold).toContain('DCOILWTICO')
   expect(gold).not.toContain('WCESTUS1')
-  expect(gold).toEqual(expect.arrayContaining(['DFII10', 'DGS10', 'DGS2', 'T10YIE', 'VIXCLS', 'DXY', 'CFETS_USDCNY.CN']))
+  expect(gold).toEqual(expect.arrayContaining(['DFII10', 'DGS10', 'DGS2', 'T10YIE', 'VIXCLS', 'DXY', 'CFETS_USDCNY.CN', 'CFTC_GOLD', 'AU2702.SHF', 'AU2706.SHF']))
+  expect(goldRequests.filter(item => item.dataset === 'futures_daily').map(item => item.symbol)).toEqual(['AU2702.SHF', 'AU2706.SHF'])
   const silver = frameworkRequests('XAGUSD.FXCM').map(item => item.symbol)
   expect(silver).toContain('XAUUSD.FXCM')
+  expect(silver).toContain('CFTC_SILVER')
   expect(silver).not.toContain('WCESTUS1')
-  const oil = frameworkRequests('DCOILWTICO').map(item => item.symbol)
-  expect(oil).toEqual(expect.arrayContaining(['WCESTUS1', 'WCSSTUS1', 'WCRFPUS2', 'WCRRIUS2', 'WPULEUS3', 'DCOILBRENTEU']))
+  const oilRequests = frameworkRequests('DCOILWTICO')
+  const oil = oilRequests.map(item => item.symbol)
+  expect(oil).toEqual(expect.arrayContaining(['WCESTUS1', 'WCSSTUS1', 'WCRFPUS2', 'WCRRIUS2', 'WPULEUS3', 'WGFUPUS2', 'WKJUPUS2', 'WDIUPUS2', 'DCOILBRENTEU', 'SC2702.INE', 'SC2712.INE']))
+  expect(oilRequests.filter(item => item.dataset === 'futures_daily').map(item => item.symbol)).toEqual(['SC2702.INE', 'SC2712.INE'])
   expect(oil).not.toContain('XAGUSD.FXCM')
 })
 
@@ -101,8 +123,9 @@ it('黄金框架：双属性分支、真实读数、商品属性待接入', () =
   const model = buildFramework('XAUUSD.FXCM', goldData())
   expect(model.family).toBe('gold')
   expect(model.title).toBe('黄金分析框架')
-  expect(model.branches.map(branch => branch.title)).toEqual(['金融属性 · 保值', '金融属性 · 避险', '商品属性', '比价与量化'])
-  expect(model.cards.map(card => card.key)).toEqual(['gold-macro', 'gold-haven', 'gold-goods', 'gold-quant', 'gold-risk'])
+  expect(model.branches.map(branch => branch.title)).toEqual(['金融属性 · 保值', '金融属性 · 避险', '商品属性', '比价与量化', '资金与持仓'])
+  expect(model.cards.map(card => card.key)).toEqual(['gold-macro', 'gold-haven', 'gold-goods', 'gold-quant', 'gold-flows', 'gold-risk'])
+  expect(model.cards.map(card => card.no)).toEqual(['01', '02', '03', '04', '05', '06'])
   const macro = model.cards[0].metrics!
   expect(macro.find(item => item.label === '美国 10 年期实际利率')!.value).toBe('2.81%')
   expect(macro.find(item => item.label === '美国 10 年期实际利率')!.detail).toContain('+21bp')
@@ -122,10 +145,19 @@ it('黄金框架：双属性分支、真实读数、商品属性待接入', () =
   expect(quant.meter!.value).toBe(100)
   expect(quant.metrics!.find(item => item.label === '金银比')!.value).toBe('86.44')
   expect(quant.metrics!.find(item => item.label === '金油比')!.value).toBe('47.1')
-  const risk = model.cards[4].metrics!
+  const term = quant.metrics!.find(item => item.label === '期限结构 · 沪金 AU')!
+  expect(term.value).toBe('升水 0.49%')
+  expect(term.sub).toBe('近月 AU2702 794.08 / 远月 AU2706 797.98 元/克')
+  const flows = model.cards[4].metrics!
+  expect(flows[0].label).toBe('COMEX 黄金非商业净多头')
+  expect(flows[0].value).toBe('+168,557')
+  expect(flows[0].detail).toBe('12-16 · 周 +844 · 总持仓 365,321')
+  const risk = model.cards[5].metrics!
   expect(risk.map(item => item.label)).toEqual(['20 日年化波动率', '60 日年化波动率', '近 1 年最大回撤'])
   expect(model.summary).toContain('实际利率 2.81%')
   expect(model.summary).toContain('金银比 86.44')
+  expect(model.summary).toContain('沪金期限结构升水 0.49%')
+  expect(model.summary).toContain('COMEX 黄金非商业净多头 +168,557 张（周 +844）')
   expect(model.summary).toContain('待接入')
 })
 
@@ -133,14 +165,20 @@ it('白银框架：货币 + 工业 + 供给 + 比价，金银比用黄金/白银
   const data = goldData()
   data['XAGUSD.FXCM'] = daily('2024-01-01', 300, index => index === 299 ? 40 : 20 + index * (22.338 / 299))
   data['XAUUSD.FXCM'] = daily('2024-01-01', 300, index => index === 299 ? 3457.6 : 1000 + index * (2659.79 / 299))
+  data.CFTC_SILVER = [{ date: '2026-12-16', value: 13527, net_change: 542, open_interest: 112728 }]
   const model = buildFramework('XAGUSD.FXCM', data)
   expect(model.title).toBe('白银分析框架')
-  expect(model.branches.map(branch => branch.title)).toEqual(['货币属性', '工业属性', '供给', '比价与量化'])
-  expect(model.cards.map(card => card.key)).toEqual(['silver-money', 'silver-industry', 'silver-supply', 'silver-quant', 'silver-risk'])
+  expect(model.branches.map(branch => branch.title)).toEqual(['货币属性', '工业属性', '供给', '比价与量化', '资金与持仓'])
+  expect(model.cards.map(card => card.key)).toEqual(['silver-money', 'silver-industry', 'silver-supply', 'silver-quant', 'silver-flows', 'silver-risk'])
+  expect(model.cards.map(card => card.no)).toEqual(['01', '02', '03', '04', '05', '06'])
   expect(model.cards[1].kind).toBe('pending')
   expect(model.cards[2].kind).toBe('pending')
   const ratio = model.cards[3].metrics!.find(item => item.label === '金银比')!
   expect(ratio.value).toBe('86.44')
+  const flows = model.cards[4].metrics![0]
+  expect(flows.value).toBe('+13,527')
+  expect(flows.detail).toBe('12-16 · 周 +542 · 总持仓 112,728')
+  expect(model.summary).toContain('COMEX 白银非商业净多头 +13,527 张（周 +542）')
 })
 
 it('原油框架：库存接 EIA 周度、Brent−WTI 价差、期限结构待接入', () => {
@@ -157,6 +195,12 @@ it('原油框架：库存接 EIA 周度、Brent−WTI 价差、期限结构待�
   expect(demand.find(item => item.label === '炼厂产能利用率')!.detail).toBe('% · 12-11 · 周 -0.8')
   expect(demand.find(item => item.label === '炼厂原油净投入')!.value).toBe('17,170')
   expect(demand.find(item => item.label === '炼厂原油净投入')!.detail).toBe('千桶/日 · 12-11 · 周 -272')
+  expect(demand.find(item => item.label === '汽油产品供应')!.value).toBe('8,457')
+  expect(demand.find(item => item.label === '汽油产品供应')!.detail).toBe('千桶/日 · 12-11 · 周 -102')
+  expect(demand.find(item => item.label === '航煤产品供应')!.value).toBe('1,575')
+  expect(demand.find(item => item.label === '航煤产品供应')!.detail).toBe('千桶/日 · 12-11 · 周 -418')
+  expect(demand.find(item => item.label === '馏分油产品供应')!.value).toBe('3,809')
+  expect(demand.find(item => item.label === '馏分油产品供应')!.detail).toBe('千桶/日 · 12-11 · 周 +657')
   const inventory = model.cards[2].metrics!
   expect(inventory[0].value).toBe('422,481')
   expect(inventory[0].detail).toBe('千桶 · 12-11 · 周 -2,074')
@@ -166,13 +210,17 @@ it('原油框架：库存接 EIA 周度、Brent−WTI 价差、期限结构待�
   const spread = curve.find(item => item.label === 'Brent−WTI 价差')!
   expect(spread.value).toBe('5.60 美元/桶')
   expect(spread.detail).toContain('5年')
-  const term = curve.find(item => item.label === '期限结构')!
-  expect(term.pending).toBe(true)
-  expect(term.value).toBe('待接入')
+  const term = curve.find(item => item.label === '期限结构 · 上海原油 SC')!
+  expect(term.value).toBe('远月贴水 10.8%')
+  expect(term.sub).toBe('近月 SC2702 582.4 / 远月 SC2712 519.3 元/桶')
+  expect(term.detail).toBe('12-18 · 国内期货代理')
   expect(model.summary).toContain('EIA 商业原油库存 422,481 千桶（周 -2,074）')
   expect(model.summary).toContain('Brent−WTI 价差 5.60 美元/桶')
   expect(model.summary).toContain('美国原油产量 14,202 千桶/日（周 -13）')
   expect(model.summary).toContain('炼厂产能利用率 96.9%（周 -0.8）')
+  expect(model.summary).toContain('汽油产品供应 8,457 千桶/日')
+  expect(model.summary).toContain('SC 期限结构远月贴水 10.8%')
+  expect(model.summary).toContain('OPEC+ 产量与全球增长数据待接入')
 })
 
 it('没有数据时不编数字：读数显示「—」/「未取到」，待接入照常保留', () => {
@@ -182,10 +230,14 @@ it('没有数据时不编数字：读数显示「—」/「未取到」，待接
   const quant = model.cards[3]
   expect(quant.meter).toBeUndefined()
   expect(quant.metrics!.find(item => item.label === '金银比')!.value).toBe('—')
+  expect(quant.metrics!.find(item => item.label === '期限结构')!.pending).toBe(true)
   expect(model.cards[2].kind).toBe('pending')
+  expect(model.cards[4].metrics![0].value).toBe('—')
+  expect(model.cards[4].metrics![0].detail).toBe('未取到（CFTC）')
   const oil = buildFramework('DCOILWTICO', {})
   expect(oil.cards[2].metrics![0].value).toBe('—')
   expect(oil.cards[2].metrics![0].detail).toBe('未取到（EIA）')
+  expect(oil.cards[3].metrics!.find(item => item.label === '期限结构')!.pending).toBe(true)
 })
 
 let host: HTMLDivElement | undefined

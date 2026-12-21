@@ -28,7 +28,7 @@ DATA_LABELS = {
 SOURCE_TITLES = {
     'nasdaq': 'Nasdaq', 'sec': 'SEC', 'tushare': 'Tushare', 'alpaca': 'Alpaca',
     'csrc_eid': '证监会基金电子披露',
-    'yahoo': 'Yahoo', 'fred': 'FRED', 'fed_h10': '美联储 H.10', 'eia': '美国能源信息署', 'treasury': '美国财政部', 'chinabond': '中债',
+    'yahoo': 'Yahoo', 'fred': 'FRED', 'fed_h10': '美联储 H.10', 'eia': '美国能源信息署', 'cftc': 'CFTC 持仓', 'treasury': '美国财政部', 'chinabond': '中债',
     'chinamoney': '中国货币网', 'choice': 'Choice', 'eastmoney': '东方财富公开数据',
     'shenwan': '申万宏源', 'hsi': '恒生指数', 'tickflow_free': 'TickFlow 美股及港股',
     'ifind': '同花顺 iFinD', 'wind': '万得 Wind API', 'csi': '中证指数', 'shiller': '标普 500 长期估值', 'sina': '新浪财经', 'cffex': '中金所日统计',
@@ -40,6 +40,7 @@ SOURCE_TERMS = {
     'fred': ('通用服务条款涵盖个人非商业用途，各序列还可能有单独规定。', 'https://fred.stlouisfed.org/legal/terms/'),
     'fed_h10': ('使用时请注明数据由美联储理事会发布。', 'https://www.federalreserve.gov/disclaimer.htm'),
     'eia': ('使用时请注明数据由美国能源信息署发布。', 'https://www.eia.gov/about/copyrights_reuse.php'),
+    'cftc': ('美国商品期货交易委员会公开的持仓周报，引用请注明来源 CFTC。', 'https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm'),
     'chinamoney': ('交易中心市场数据的程序化获取、留存和使用须核对书面许可。请按机构获准的数据范围配置。', 'https://www.chinamoney.com.cn/chinese/xxcpjjjsq/'),
     'tickflow_free': ('无密钥接口提供历史日线。银行使用前应核对现有权益是否覆盖所用服务及证券市场。', 'https://docs.tickflow.org/zh-Hans/quickstart'),
     'sec': ('在线取数按 SEC 的访问说明填写应用名和项目联系邮箱。该字段随在线请求发送给 SEC。接口拒绝访问时，可在任务中查看失败环节。', 'https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data'),
