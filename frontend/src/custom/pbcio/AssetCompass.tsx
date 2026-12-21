@@ -38,6 +38,31 @@ function Scatter({ snapshot }: { snapshot: Snapshot }) {
   const x = snapshot.cuts.odds_cut
   const xs = Array.from({ length: 6 }, (_, i) => i / 5)
   const yTicks = Array.from({ length: 6 }, (_, i) => +(i / 5 * yMax).toFixed(2))
+  const labels = (() => {
+    const placed: { x1: number; y1: number; x2: number; y2: number }[] = []
+    const out: Record<string, { x: number; y: number; anchor: string }> = {}
+    const cands: [number, number, string][] = [[11, -8, 'start'], [11, 16, 'start'], [-11, -8, 'end'], [-11, 16, 'end'], [0, -16, 'middle'], [0, 20, 'middle'], [0, 34, 'middle']]
+    const sorted = [...values].sort((a, b) => a.score.赔率 - b.score.赔率)
+    for (const { asset, score } of sorted) {
+      const cx = X(score.赔率); const cy = Y(score.胜率)
+      const w = [...asset.name].reduce((sum, ch) => sum + (/[\u4e00-\u9fff]/.test(ch) ? 12.5 : 7), 0)
+      let chosen: [number, number, string] | null = null
+      for (const cand of cands) {
+        const [dx, dy, anc] = cand
+        const lx = anc === 'start' ? cx + dx : anc === 'end' ? cx + dx - w : cx + dx - w / 2
+        const box = { x1: lx - 2, y1: cy + dy - 11, x2: lx + w + 2, y2: cy + dy + 3 }
+        const boxHit = placed.some(b => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2))
+        const pointHit = values.some(v => {
+          const px = X(v.score.赔率); const py = Y(v.score.胜率)
+          return !(px === cx && py === cy) && px > box.x1 - 5 && px < box.x2 + 5 && py > box.y1 - 3 && py < box.y2 + 3
+        })
+        if (!boxHit && !pointHit) { chosen = cand; placed.push(box); break }
+      }
+      if (!chosen) { chosen = cands[0]; placed.push({ x1: cx + chosen[0] - 2, y1: cy + chosen[1] - 11, x2: cx + chosen[0] + w + 2, y2: cy + chosen[1] + 3 }) }
+      out[asset.name] = { x: cx + chosen[0], y: cy + chosen[1], anchor: chosen[2] }
+    }
+    return out
+  })()
   return <svg viewBox={`0 0 ${W} ${H}`} className="pb-cp-scatter" role="img" aria-label="胜率赔率四象限散点图">
     <rect x={L} y={T} width={xc - L} height={yc - T} fill="rgba(31,60,107,.06)" />
     <rect x={xc} y={T} width={R - xc} height={yc - T} fill="rgba(158,47,42,.07)" />
@@ -63,10 +88,11 @@ function Scatter({ snapshot }: { snapshot: Snapshot }) {
     <text x={R - 4} y={yc - 4} textAnchor="end" className="pb-cp-cut">胜率分界 {snapshot.cuts.win_cut.toFixed(2)}</text>
     {values.map(({ asset, score }) => {
       const cx = X(score.赔率); const cy = Y(score.胜率)
+      const lab = labels[asset.name] || { x: cx + 11, y: cy - 8, anchor: 'start' }
       return <g key={asset.name}>
         <title>{`${asset.name}｜${QUAD_NAME[score.quad!]}｜胜率 ${score.胜率.toFixed(2)} 赔率 ${score.赔率.toFixed(2)}`}</title>
         <circle cx={cx} cy={cy} r="9" fill={FAMILY_COLOR[asset.family] || '#5b6170'} fillOpacity=".86" stroke="#fff" strokeWidth="1.6" />
-        <text x={cx + 11} y={cy - 8} className="pb-cp-label">{asset.name}</text>
+        <text x={lab.x} y={lab.y} textAnchor={lab.anchor as 'start' | 'middle' | 'end'} className="pb-cp-label">{asset.name}</text>
       </g>
     })}
   </svg>
