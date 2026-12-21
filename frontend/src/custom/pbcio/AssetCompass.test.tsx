@@ -1,0 +1,63 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, expect, it } from 'vitest'
+import { AssetCompass } from './AssetCompass'
+import compassData from './compassData.json'
+
+let root: Root
+let host: HTMLDivElement
+
+beforeEach(() => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  host = document.createElement('div'); document.body.append(host)
+  root = createRoot(host)
+})
+afterEach(async () => { await act(async () => root.unmount()); host.remove() })
+
+async function render(path = '/') {
+  await act(async () => {
+    root.render(<MemoryRouter initialEntries={[path]}><AssetCompass /></MemoryRouter>)
+  })
+}
+
+it('渲染完整版资产罗盘：标题、11 资产、四象限与五维表', async () => {
+  await render()
+  expect(host.querySelector('section[aria-label="资产罗盘"]')).not.toBeNull()
+  expect(host.textContent).toContain('胜率-赔率资产罗盘')
+  expect(host.textContent).toContain('完整版 · 五维实数据')
+  expect(host.textContent).not.toContain('待接入')
+  for (const name of ['中债综合', '中证转债', '沪深300', '中证500', '中证1000', '中证红利', '恒生指数', '核心美债', '标普500', '纳斯达克', '黄金']) {
+    expect(host.textContent).toContain(name)
+  }
+  for (const q of ['M1 高胜率·高赔率', 'M2 高胜率·低赔率', 'M3 低胜率·高赔率', 'M4 低胜率·低赔率']) expect(host.textContent).toContain(q)
+  const table = host.querySelector('table.pb-cp-table')!
+  expect(table.querySelectorAll('tbody tr').length).toBe(11)
+  expect(table.querySelectorAll('thead th').length).toBe(9)
+  const select = host.querySelector('select[aria-label="快照日期"]') as HTMLSelectElement
+  expect(select.value).toBe(compassData.cutoff)
+  expect(select.options.length).toBe(compassData.snapshots.length)
+  expect(host.querySelector('[aria-label="胜率赔率四象限散点图"]')).not.toBeNull()
+})
+
+it('切换快照日期：表格与象限随之更新（2025-12-31）', async () => {
+  await render('/?snap=2025-12-31')
+  const select = host.querySelector('select[aria-label="快照日期"]') as HTMLSelectElement
+  expect(select.value).toBe('2025-12-31')
+  expect(host.textContent).toContain('五维得分明细（2025-12-31）')
+  // 2025-12-31 四象限分布：黄金在 M2（报告 p9 同日）
+  const goldRow = [...host.querySelectorAll('table.pb-cp-table tbody tr')].find(row => row.textContent?.includes('黄金'))!
+  expect(goldRow.textContent).toContain('M2')
+})
+
+it('口径折叠里有复刻校验与回测数字', async () => {
+  await render()
+  const text = host.textContent ?? ''
+  expect(text).toContain('报告复刻校验')
+  expect(text).toContain('0.0327')
+  expect(text).toContain('策略调仓回测')
+  expect(text).toContain('象限收益梯度')
+  expect(text).toContain('象限 1 个月迁移概率')
+  expect(host.querySelector('details.pb-cp-details')).not.toBeNull()
+})
