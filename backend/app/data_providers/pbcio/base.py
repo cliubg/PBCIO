@@ -198,7 +198,11 @@ class ResearchProvider:
                 elif self.http_backend == "curl":
                     response = self._curl_request(method, url, headers, timeout, kwargs)
                 else:
-                    with httpx.Client(timeout=timeout, follow_redirects=True) as session:
+                    proxy_url = str(self.config.get("proxy_url") or "").strip()
+                    client_kwargs: dict[str, Any] = {"timeout": timeout, "follow_redirects": True}
+                    if proxy_url:
+                        client_kwargs["proxy"] = proxy_url
+                    with httpx.Client(**client_kwargs) as session:
                         response = session.request(method, url, headers=headers, **kwargs)
             except httpx.HTTPError as exc:
                 if attempt < retries:

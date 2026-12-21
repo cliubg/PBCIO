@@ -183,7 +183,7 @@ def provider_specs() -> list[dict[str, Any]]:
         ),
         "yahoo": (
             "Yahoo 价格历史", "原标的价格与调整收盘、原指数和 ICE DXY，保留交易所日期",
-            [_field("workers", "每批并发", default=2)],
+            [_field("workers", "每批并发", default=2), _field("proxy_url", "代理地址（可选，仅该来源走本机代理）")],
         ),
         "fred": (
             "FRED 官方时序", "美国利率、纽约时点 USD/CNY、EIA 原油现货等独立序列",
