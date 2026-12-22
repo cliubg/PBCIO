@@ -164,13 +164,12 @@ it('总览改版：首屏先答全市场——Hero/四象限/表现条/市场卡
   const order = positions([
     '[role="tablist"]',
     '[aria-label="全市场核心结论"]',
+    '[aria-label="市场状态"]',
+    '[aria-label="资产罗盘"]',
     '[aria-label="近半年风险收益四象限"]',
     '[aria-label="资产表现条"]',
-    '[aria-label="市场状态"]',
     '[aria-label="资产研究快捷入口"]',
     '[aria-label="后台管理"]',
-    '[aria-label="解释与限制"]',
-    '[aria-label="来源与口径"]',
   ])
   expect(order).toEqual([...order].sort((left, right) => left - right))
 
@@ -178,7 +177,7 @@ it('总览改版：首屏先答全市场——Hero/四象限/表现条/市场卡
   const hero = host.querySelector('[aria-label="全市场核心结论"]')!
   const returns = ASSETS.map(spec => (windowStats(marketPoints(dailyRows(spec.symbol, spec.source, WINDOW_POINTS + 6, spec.growth))).returnPct as number))
   const expectedMedian = median(returns)!
-  expect(hero.textContent).toContain('12 项资产近半年收益中位数')
+  expect(hero.textContent).toContain('12 类资产近半年收益中位数')
   expect(hero.textContent).toContain(expectedMedian.toFixed(1) + '%')
   expect(hero.textContent).toContain('中位年化波动')
 
@@ -186,7 +185,7 @@ it('总览改版：首屏先答全市场——Hero/四象限/表现条/市场卡
   const quadrant = host.querySelector('[aria-label="近半年风险收益四象限"]')!
   const svg = quadrant.querySelector('svg[aria-label="近半年收益波动四象限散点图"]')!
   expect(svg.querySelectorAll('a[href^="/research/"]')).toHaveLength(12)
-  expect(quadrant.textContent).toContain('近半年风险收益分化')
+  expect(quadrant.textContent).toContain('收益波动四象限')
   expect(quadrant.textContent).toContain('数据缺口（未入图）')
   expect(quadrant.textContent).toContain('伦敦金现货')
   expect(quadrant.textContent).toContain('伦敦银')
@@ -218,8 +217,9 @@ it('总览改版：首屏先答全市场——Hero/四象限/表现条/市场卡
   expect(fold.textContent).toContain('V3 策略')
   expect(fold.querySelector('a[href="/research/tasks"]')).not.toBeNull()
 
-  // 来源页脚一行小灰字。
-  expect(host.textContent).toContain('资料来源：本地 API')
+  // 页面内不展示数据说明与来源脚注。
+  expect(host.querySelector('[aria-label="解释与限制"]')).toBeNull()
+  expect(host.querySelector('#page-sources')).toBeNull()
 })
 
 it('总览改版空态：行情全缺不渲染市场块，任务无失败不渲染任务成败行，策略 0 行不渲染折叠块', async () => {
@@ -229,9 +229,9 @@ it('总览改版空态：行情全缺不渲染市场块，任务无失败不渲�
   expect(host.querySelector('[aria-label="近半年风险收益四象限"]')).toBeNull()
   expect(host.querySelector('[aria-label="资产表现条"]')).toBeNull()
   expect(host.querySelector('[aria-label="市场状态"]')).toBeNull()
-  // 页底折叠区两个口径 Tab 常驻，后台管理折叠常驻，页头锚点可达。
-  expect(host.querySelector('[aria-label="解释与限制"]')).not.toBeNull()
-  expect(host.querySelector('#page-sources')).not.toBeNull()
+  // 页面内不展示解释与来源折叠，后台管理折叠保留。
+  expect(host.querySelector('[aria-label="解释与限制"]')).toBeNull()
+  expect(host.querySelector('#page-sources')).toBeNull()
   expect(host.querySelector('[aria-label="后台管理"]')).not.toBeNull()
   expect(host.querySelector('a[aria-label="打开离线样本研究"]')).not.toBeNull()
   expect(host.querySelector('[aria-label="任务成败"]')).toBeNull()
@@ -260,8 +260,7 @@ it('总览改版缺口标注：不足 121 个日频点的资产不入图、不�
   await mountOverview()
   const quadrant = host.querySelector('[aria-label="近半年风险收益四象限"]')!
   expect(quadrant.querySelectorAll('a[href^="/research/"]')).toHaveLength(11)
-  const gaps = Array.from(quadrant.querySelectorAll('span')).filter(node => node.textContent === '缺数据')
-  expect(gaps).toHaveLength(3) // 恒生科技 + 伦敦金 + 伦敦银
+  expect(quadrant.textContent).toContain('数据缺口（未入图）')
   expect(quadrant.textContent).toContain('恒生科技')
   expect(quadrant.textContent).toContain('仅 60 个交易日')
 })
@@ -292,7 +291,7 @@ it('伦敦金现货/伦敦银历史够 121 个交易日后自动进入总览四�
   })
   await mountOverview()
   const hero = host.querySelector('[aria-label="全市场核心结论"]')!
-  expect(hero.textContent).toContain('14 项资产近半年收益中位数')
+  expect(hero.textContent).toContain('14 类资产近半年收益中位数')
   const quadrant = host.querySelector('[aria-label="近半年风险收益四象限"]')!
   expect(quadrant.querySelectorAll('svg a[href^="/research/"]')).toHaveLength(14)
   expect(quadrant.textContent).toContain('伦敦金现货')

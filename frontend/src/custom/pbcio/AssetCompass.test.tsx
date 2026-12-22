@@ -25,18 +25,19 @@ async function render(path = '/') {
 it('渲染完整版资产罗盘：标题、11 资产、四象限与五维表', async () => {
   await render()
   expect(host.querySelector('section[aria-label="资产罗盘"]')).not.toBeNull()
-  expect(host.textContent).toContain('胜率与赔率资产罗盘')
-  expect(host.textContent).toContain('完整版：五维实数据')
+  expect(host.textContent).toContain('资产配置胜率赔率四象限')
   expect(host.textContent).not.toContain('待接入')
-  for (const name of ['中债综合', '中证转债', '沪深300', '中证500', '中证1000', '中证红利', '恒生指数', '核心美债', '标普500', '纳斯达克', '黄金']) {
+  for (const name of ['中债综合', '中证转债', '沪深300', '中证500', '中证1000', '中证红利', '恒生指数', '美债', '标普500', '纳斯达克', '黄金']) {
     expect(host.textContent).toContain(name)
   }
   for (const q of ['高胜率高赔率', '高胜率低赔率', '低胜率高赔率', '低胜率低赔率']) expect(host.textContent).toContain(q)
   expect(host.textContent).not.toMatch(/\bM[1-4]\b/)
-  expect(host.textContent).not.toContain('象限')
   const table = host.querySelector('table.pb-cp-table')!
   expect(table.querySelectorAll('tbody tr').length).toBe(11)
-  expect(table.querySelectorAll('thead th').length).toBe(9)
+  expect(table.querySelectorAll('thead th').length).toBe(11)
+  expect(table.textContent).toContain('胜率')
+  expect(table.textContent).toContain('赔率')
+  expect(table.textContent).toContain('综合')
   const select = host.querySelector('select[aria-label="快照日期"]') as HTMLSelectElement
   expect(select.value).toBe(compassData.cutoff)
   expect(select.options.length).toBe(compassData.snapshots.length)
@@ -53,18 +54,18 @@ it('切换快照日期：表格与象限随之更新（2025-12-31）', async () 
   expect(goldRow.textContent).toContain('高胜率低赔率')
 })
 
-it('口径折叠里有复刻校验与回测数字', async () => {
+it('历史与回测：规则说明、策略回测与收益梯度可见，页面不展示数据说明折叠', async () => {
   await render()
   const text = host.textContent ?? ''
-  expect(text).toContain('报告复刻校验')
-  expect(text).toContain('0.0231')
+  expect(text).toContain('历史与回测')
+  expect(text).toContain('规则一')
+  expect(text).toContain('规则二')
   expect(text).toContain('策略调仓回测')
   expect(text).toContain('分组收益梯度')
-  expect(text).toContain('历史与回测')
   expect(text).toContain('分组迁移矩阵')
   expect(text).toContain('A 股市场温度时间带')
   expect(text).toContain('132 期')
-  expect(host.querySelector('details.pb-cp-details')).not.toBeNull()
+  expect(host.querySelector('details.pb-cp-details')).toBeNull()
 })
 
 it('散点悬浮浮窗：显示资产五维得分与口径说明', async () => {
