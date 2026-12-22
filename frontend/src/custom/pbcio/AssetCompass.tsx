@@ -14,6 +14,7 @@ interface CompassData {
     table: { asset: string; dim: string; ours: number | null; report: number; diff: number | null }[] }
   backtest: { strategy_monthly: Record<string, Record<string, number>>; transition: Record<string, Record<string, Record<string, number>>>;
     quadrant_returns: Record<string, Record<string, { n: number; mean: number; median: number }>>; sample: string; note: string }
+  temperature: { date: string; quads: Record<string, string | null> }[]
   sources: string[]
 }
 const DATA = compassData as unknown as CompassData
@@ -23,7 +24,7 @@ const FAMILY_NAME: Record<string, string> = { stock: '股票', bond: '债券', c
 const ASSET_NOTE: Record<string, string> = {
   中债综合: '报告口径为中债综合财富指数，本页以中证全债指数 H11001.CSI 代理。',
   核心美债: '核心美债指 iShares Core U.S. Aggregate Bond ETF（AGG），覆盖美国国债、机构抵押贷款支持证券与投资级公司债。报告采用核心美债综指 AGG.P，本页以 AGG.US 代理。',
-  纳斯达克: '报告口径为纳斯达克综合指数 IXIC.GI；本页估值腿以标普 500 估值代理。',
+  纳斯达克: '报告口径为纳斯达克综合指数 IXIC.GI；本页估值使用 Wind 指数每日 PB_LF 与股息率。',
   黄金: '伦敦金现货（FXCM 报价，美元计价）；报告未对其做人民币换算。',
   中证转债: '中证转债指数；估值腿为可转债到期收益率中位数，由 Tushare 现金流自算。',
   恒生指数: '恒生指数，按港元兑人民币中间价换算为人民币。',
@@ -208,7 +209,9 @@ export function AssetCompass() {
     return out
   }, [snapshot])
   const aShare = ['沪深300', '中证500', '中证1000', '中证红利']
-  const transition1 = DATA.backtest.transition['1'] || {}
+  const [gap, setGap] = useState('1')
+  const transition = DATA.backtest.transition[gap] || {}
+  const temperature = DATA.temperature || []
   const qs = ['M1', 'M2', 'M3', 'M4']
   const strategy = DATA.backtest.strategy_monthly
   const strategyLabels: Record<string, string> = { low_60d: '低风险组合，60 天调仓', low_120d: '低风险组合，120 天调仓', mid_60d: '中低风险组合，60 天调仓', mid_120d: '中低风险组合，120 天调仓' }
@@ -259,8 +262,81 @@ export function AssetCompass() {
       <ScoreTable snapshot={snapshot} />
     </div>
 
+    <section className="pb-cp-panel pb-cp-hist" aria-label="历史与回测">
+      <div className="pb-cp-ph">
+        <h3>历史与回测</h3>
+        <span>样本 {DATA.backtest.sample}，共 {snapshots.length} 期；最新一期 {latest.date}</span>
+      </div>
+      <div className="pb-cp-hgrid">
+        <div className="pb-cp-hcard">
+          <h4>策略调仓回测</h4>
+          <table className="pb-cp-table pb-cp-mini">
+            <thead><tr><th>组合与调仓周期</th><th className="num">基准年化</th><th className="num">统一加减 3% 后年化</th><th className="num">超额</th><th className="num">分组加减（4% 与 2%）后年化</th><th className="num">超额</th></tr></thead>
+            <tbody>{Object.entries(strategy).map(([key, row]) => <tr key={key}>
+              <td>{strategyLabels[key] || key}</td>
+              <td className="num">{row.base_ann.toFixed(2)}%</td>
+              <td className="num">{row.simple_ann.toFixed(2)}%</td>
+              <td className={`num ${row.excess_simple >= 0 ? 'up' : 'down'}`}>{row.excess_simple >= 0 ? '+' : ''}{row.excess_simple.toFixed(2)}%</td>
+              <td className="num">{row.group_ann.toFixed(2)}%</td>
+              <td className={`num ${row.excess_group >= 0 ? 'up' : 'down'}`}>{row.excess_group >= 0 ? '+' : ''}{row.excess_group.toFixed(2)}%</td>
+            </tr>)}</tbody>
+          </table>
+          <p className="pb-cp-note">{DATA.backtest.note} 数据来源：PBCIO 本地行情库与 SAFE 汇率。</p>
+        </div>
+        <div className="pb-cp-hcard">
+          <h4>分组收益梯度</h4>
+          <table className="pb-cp-table pb-cp-mini pb-cp-grad">
+            <thead><tr><th>分组</th>{['60', '120', '240'].map(h => <th key={h} className="num">{h} 日</th>)}</tr></thead>
+            <tbody>{qs.map(q => <tr key={q}>
+              <td>{QUAD_NAME[q]}</td>
+              {['60', '120', '240'].map(h => {
+                const row = DATA.backtest.quadrant_returns[h]?.[q]
+                const maxMean = Math.max(...qs.map(qq => DATA.backtest.quadrant_returns[h]?.[qq]?.mean ?? 0), 1)
+                return <td key={h} className="num">{row ? <><span>{row.mean.toFixed(1)}%</span><span className="pb-cp-bar"><i className={`q-${q}`} style={{ width: `${Math.max(4, Math.min(100, Math.abs(row.mean) / maxMean * 100))}%` }} /></span><small>中位 {row.median.toFixed(1)}%，样本 {row.n}</small></> : '—'}</td>
+              })}
+            </tr>)}</tbody>
+          </table>
+          <p className="pb-cp-note">每月末按当期分组统计未来 60、120、240 个交易日年化收益；样本 {snapshots.length} 期。</p>
+        </div>
+      </div>
+      <div className="pb-cp-hgrid">
+        <div className="pb-cp-hcard">
+          <h4>分组迁移矩阵</h4>
+          <div className="pb-cp-migbtns" role="group" aria-label="迁移窗口">
+            {['1', '3', '6', '12'].map(g => <button key={g} type="button" className={gap === g ? 'is-on' : ''} onClick={() => setGap(g)}>{g} 个月</button>)}
+          </div>
+          <table className="pb-cp-table pb-cp-mini pb-cp-heat">
+            <thead><tr><th>期初至期末</th>{qs.map(q => <th key={q} className="num">{QUAD_NAME[q]}</th>)}</tr></thead>
+            <tbody>{qs.map(q0 => <tr key={q0}><td>{QUAD_NAME[q0]}</td>
+              {qs.map(q1 => {
+                const v = transition[q0]?.[q1]
+                return <td key={q1} className="num" style={{ background: v == null ? undefined : `rgba(31,60,107,${(0.06 + v * 0.5).toFixed(2)})` }}>{v == null ? '—' : (v * 100).toFixed(1)}</td>
+              })}
+            </tr>)}</tbody>
+          </table>
+          <p className="pb-cp-note">按月度快照统计的组别迁移概率，行合计 100%；可切换 1、3、6、12 个月窗口。</p>
+        </div>
+        <div className="pb-cp-hcard">
+          <h4>A 股市场温度时间带</h4>
+          <div className="pb-cp-ribbon-rows">
+            {aShare.map(name => <div className="pb-cp-rrow" key={name}>
+              <b>{displayName(name)}</b>
+              <div className="pb-cp-ribbon" aria-label={`${name} 历史分组`}>
+                {temperature.map(item => {
+                  const q = item.quads[name]
+                  return <i key={item.date} className={`q-${q || 'x'}`} title={`${item.date} ${name} ${q ? QUAD_NAME[q] : '无数据'}`} />
+                })}
+              </div>
+            </div>)}
+          </div>
+          <div className="pb-cp-rlegend">{qs.map(q => <span key={q}><i className={`q-${q}`} />{QUAD_NAME[q]}</span>)}</div>
+          <p className="pb-cp-note">每格为一个月末快照，自 {temperature[0]?.date} 至 {temperature[temperature.length - 1]?.date}；颜色对应分组。</p>
+        </div>
+      </div>
+    </section>
+
     <details className="pb-cp-panel pb-cp-details">
-      <summary>框架口径、复刻校验与回测（展开）</summary>
+      <summary>框架口径与复刻校验（展开）</summary>
       <div className="pb-cp-detail-body">
         <h4>五维口径与数据来源</h4>
         <ul>
@@ -283,36 +359,7 @@ export function AssetCompass() {
             </tr>)}</tbody>
           </table>
         </details>
-        <h4>分组收益梯度（{DATA.backtest.sample}）</h4>
-        <table className="pb-cp-table pb-cp-mini">
-          <thead><tr><th>未来持有</th>{qs.map(q => <th key={q} className="num">{QUAD_NAME[q]}</th>)}</tr></thead>
-          <tbody>{['60', '120', '240'].map(h => <tr key={h}>
-            <td>{h} 日（平均年化）</td>
-            {qs.map(q => {
-              const row = DATA.backtest.quadrant_returns[h]?.[q]
-              return <td key={q} className="num">{row ? `${row.mean.toFixed(1)}%` : '—'}</td>
-            })}
-          </tr>)}</tbody>
-        </table>
-        <p className="pb-cp-note">{DATA.backtest.note}</p>
-        <h4>策略调仓回测（月频快照近似，{DATA.backtest.sample}）</h4>
-        <table className="pb-cp-table pb-cp-mini">
-          <thead><tr><th>组合与调仓周期</th><th className="num">基准年化</th><th className="num">统一加减 3% 后年化</th><th className="num">超额</th><th className="num">分组加减（4% 与 2%）后年化</th><th className="num">超额</th></tr></thead>
-          <tbody>{Object.entries(strategy).map(([key, row]) => <tr key={key}>
-            <td>{strategyLabels[key] || key}</td>
-            <td className="num">{row.base_ann.toFixed(2)}%</td>
-            <td className="num">{row.simple_ann.toFixed(2)}%</td>
-            <td className="num">{row.excess_simple >= 0 ? '+' : ''}{row.excess_simple.toFixed(2)}%</td>
-            <td className="num">{row.group_ann.toFixed(2)}%</td>
-            <td className="num">{row.excess_group >= 0 ? '+' : ''}{row.excess_group.toFixed(2)}%</td>
-          </tr>)}</tbody>
-        </table>
-        <h4>分组 1 个月迁移概率（%）</h4>
-        <table className="pb-cp-table pb-cp-mini">
-          <thead><tr><th>期初至期末</th>{qs.map(q => <th key={q} className="num">{QUAD_NAME[q]}</th>)}</tr></thead>
-          <tbody>{qs.map(q0 => <tr key={q0}><td>{QUAD_NAME[q0]}</td>{qs.map(q1 => <td key={q1} className="num">{transition1[q0]?.[q1] == null ? '—' : (transition1[q0][q1] * 100).toFixed(1)}</td>)}</tr>)}</tbody>
-        </table>
-        <p className="pb-cp-note">策略与迁移为 {snapshots[0].date} 起月度快照的有限样本复核，仅用于框架自检，不构成投资建议。</p>
+        <p className="pb-cp-note">策略、梯度与迁移为 {snapshots[0].date} 起月度快照的有限样本复核，仅用于框架自检，不构成投资建议。</p>
       </div>
     </details>
   </section>

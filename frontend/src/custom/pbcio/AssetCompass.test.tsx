@@ -60,7 +60,10 @@ it('口径折叠里有复刻校验与回测数字', async () => {
   expect(text).toContain('0.0231')
   expect(text).toContain('策略调仓回测')
   expect(text).toContain('分组收益梯度')
-  expect(text).toContain('分组 1 个月迁移概率')
+  expect(text).toContain('历史与回测')
+  expect(text).toContain('分组迁移矩阵')
+  expect(text).toContain('A 股市场温度时间带')
+  expect(text).toContain('132 期')
   expect(host.querySelector('details.pb-cp-details')).not.toBeNull()
 })
 
@@ -81,4 +84,17 @@ it('散点悬浮浮窗：显示资产五维得分与口径说明', async () => {
     points[0].dispatchEvent(new MouseEvent('mouseout', { bubbles: true }))
   })
   expect(host.querySelector('[role="tooltip"]')).toBeNull()
+})
+
+it('历史与回测：迁移窗口可切换，温度时间带与 132 期一致', async () => {
+  await render()
+  const rows = host.querySelectorAll('.pb-cp-rrow .pb-cp-ribbon i')
+  expect(rows.length).toBe(4 * compassData.temperature.length)
+  const btns = [...host.querySelectorAll('.pb-cp-migbtns button')] as HTMLButtonElement[]
+  expect(btns.map(b => b.textContent)).toEqual(['1 个月', '3 个月', '6 个月', '12 个月'])
+  await act(async () => { btns[3].click() })
+  expect(btns[3].className).toContain('is-on')
+  const heat = host.querySelector('table.pb-cp-heat')!
+  expect(heat.querySelectorAll('tbody tr').length).toBe(4)
+  expect(heat.textContent).toMatch(/\d+\.\d/)
 })
