@@ -6,7 +6,7 @@ import { QK } from '@/lib/queryKeys'
 import type { ResearchRow } from '@/lib/pbcioTypes'
 import { DailyReminders } from './Reminders'
 import { StrategyDashboard } from './StrategyDashboard'
-import { MarketOverview, MarketSourceFooter, useMarketOverview } from './OverviewMarket'
+import { Hero as MarketHero, MarketCards, useMarketOverview } from './OverviewMarket'
 import { AssetCompass } from './AssetCompass'
 import { FxPage } from './FxPage'
 import { Button, inputClass, LineChart, Metrics, Notice, PagedRecords, Records, ResearchHeader, Tabs, actionError, formatNumber, statusLabel, usePageContext, useSelection } from './ui'
@@ -274,9 +274,8 @@ export function Tracking() {
 
 export function Overview() {
   const { params, update } = useSelection()
-  const tab = params.get('tab') || 'work'
+  const tab = params.get('tab') === 'watch' ? 'watch' : 'compass'
   const market = useMarketOverview()
-  // 批次 2 状态矩阵：三个喂错误态的查询失败立即浮出（task-91 同款 retry:false）。
   const coverage = useQuery({ queryKey: QK.pbcioCoverage, queryFn: api.pbcioCoverage, refetchInterval: 30000, retry: false })
   const quant = useQuery({ queryKey: QK.pbcioQuant, queryFn: api.pbcioQuant, refetchInterval: 30000, retry: false })
   const favorites = useQuery({ queryKey: QK.pbcioFavorites, queryFn: api.pbcioFavorites })
@@ -310,15 +309,14 @@ export function Overview() {
   ]
   return <FxPage><>
     <ResearchHeader
-      title="总览"
-      path={tab === 'compass' ? '总览 / 资产罗盘' : '总览 / 工作总览'}
+      title="资产罗盘"
+      path="总览：资产罗盘"
       context={{ page_id: 'overview.home', action_ids: [], domain: '总览', dataset: 'overview' }}
       titleExtra={<span className="inline-flex items-center rounded-full border border-border bg-elevated px-2 py-0.5 text-[10px] leading-4 text-secondary">已发布数据</span>}
-      sourceFoldHref="#page-sources"
     />
     <div className="pbcio-body space-y-5">
-      <Tabs value={tab} choices={[['work', '工作总览'], ['watch', '我的关注'], ['compass', '资产罗盘']]} onChange={value => update({ tab: value })} />
-      {tab !== 'compass' && <Notice
+      <Tabs value={tab} choices={[['compass', '资产罗盘'], ['watch', '我的关注']]} onChange={value => update({ tab: value })} />
+      <Notice
         error={coverage.error ?? jobs.error ?? quant.error}
         loading={coverage.isLoading}
         subject={failedSources.join('、') || undefined}
@@ -326,16 +324,16 @@ export function Overview() {
         lastSuccess={lastSuccess}
         recovery={<>点重试重新读取；仍失败可<Link className="text-accent underline" to="/research/coverage">核对数据覆盖</Link></>}
         onRetry={() => { void coverage.refetch(); void jobs.refetch(); void quant.refetch() }}
-      />}
-      {tab === 'compass' ? <AssetCompass /> : tab === 'watch' ? <>
+      />
+      {tab === 'watch' ? <>
         <h2 className="font-medium">跨市场关注</h2>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{favorites.data?.symbols.map(symbol => <FavoriteResearchLink key={symbol} symbol={symbol} />)}</div>
         {!favorites.isLoading && !favorites.data?.symbols.length && <Notice empty="尚无跨市场关注。可在股票和指数研究页加入关注，再从这里返回同一研究对象。" />}
         <Link className="text-sm text-accent underline" to="/watchlist">在用 A 股自选分组</Link>
       </> : <>
-        {/* 总览改版（2026-12-16 方案）：首屏先答全市场——结论数字、四象限、表现条、三市场状态。 */}
-        <MarketOverview data={market} />
-        {/* 资产研究快捷入口（原四张大卡压缩为一行）。 */}
+        <MarketHero data={market} />
+        <MarketCards data={market} />
+        <AssetCompass market={market} />
         <section aria-label="资产研究快捷入口" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {assets.map(asset => (
             <Link key={asset.name} to={asset.path} className="space-y-1.5 rounded-lg border border-border bg-surface p-3 hover:bg-overlay">
@@ -344,9 +342,8 @@ export function Overview() {
             </Link>
           ))}
         </section>
-        {/* ⑥ 页底折叠：后台管理降级（原首屏内容，默认收起）。 */}
         <details aria-label="后台管理" className="rounded-card border border-border p-4">
-          <summary className="cursor-pointer text-[13.5px] font-semibold">后台管理（原首屏内容，已降级至页底，默认收起）：离线样本 · 待处理事项 · 六套量化策略 · 任务成败</summary>
+          <summary className="cursor-pointer text-[13.5px] font-semibold">后台管理</summary>
           <div className="mt-3 space-y-3">
             <div className="rounded-lg border border-border bg-elevated/40 p-2.5">
               <div className="flex items-center text-[12.5px] font-semibold">离线样本研究<Link aria-label="打开离线样本研究" className="ml-auto text-xs font-normal text-accent no-underline" to={firstSuccessUrl}>开始研究 ↗</Link></div>
@@ -374,27 +371,6 @@ export function Overview() {
           </div>
         </details>
       </>}
-      {/* 九段骨架段 6/7：页底口径折叠区（两个 Tab 都在，页头锚点可达）。 */}
-      <div className="space-y-2">
-        <details aria-label="解释与限制" className="rounded-lg border border-border p-4">
-          <summary className="cursor-pointer text-sm font-medium">解释与限制</summary>
-          <div className="mt-2 space-y-1 text-xs text-secondary">
-            <p>覆盖与任务统计只含已发布数据，任务计数随最近任务滚动更新。</p>
-            <p>离线样本研究是内置演示数据，不伪装实时行情。</p>
-            <p>四象限窗口为各资产最近 121 个日频点，各资产截止日不同，已逐点标注。</p>
-          </div>
-        </details>
-        <details id="page-sources" aria-label="来源与口径" className="rounded-lg border border-border p-4">
-          <summary className="cursor-pointer text-sm font-medium">来源与口径</summary>
-          <div className="mt-2 space-y-1 text-xs text-secondary">
-            <p>覆盖、任务与策略状态来自本机已发布数据；各数据集最后成功日以数据管理记录为准。</p>
-            {coverageAsOf && <p>覆盖最后成功日 {coverageAsOf}。</p>}
-            <p>资产研究四卡的日期为对应数据集的覆盖最后成功日。</p>
-          </div>
-        </details>
-      </div>
-      {/* 来源页脚一行小灰字（对标霸菱页脚形态）。 */}
-      <MarketSourceFooter data={market} />
     </div>
   </></FxPage>
 }

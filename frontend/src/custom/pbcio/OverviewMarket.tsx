@@ -4,7 +4,7 @@ import { useQueries } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { QK } from '@/lib/queryKeys'
 import type { ResearchRow } from '@/lib/pbcioTypes'
-import { WINDOW_POINTS, calendarDayDiff, marketPoints, median, windowStats } from './marketStats'
+import { calendarDayDiff, marketPoints, median, windowStats } from './marketStats'
 import { Notice } from './ui'
 
 /**
@@ -21,12 +21,6 @@ export const FAMILY_VARS = {
 
 type Family = keyof typeof FAMILY_VARS
 
-const FAMILY_LABELS: Record<Family, string> = {
-  stock: '股票（深红系）',
-  bond: '固收（深蓝系）',
-  commodity: '商品（深黄系）',
-  fx: '货币（深绿系）',
-}
 
 interface AssetSpec {
   key: string
@@ -306,18 +300,7 @@ export const formatPct = (value: number | null, decimals: number) =>
 
 const mmdd = (date: string | null) => (date ? date.slice(5) : '—')
 
-function FamilyLegend() {
-  return <>
-    {Object.entries(FAMILY_VARS).map(([family, colorVar]) => (
-      <span key={family} className="inline-flex items-center">
-        <span className="mr-1 inline-block h-2.5 w-2.5 rounded-[2px] align-[-1px]" style={{ background: colorVar }} />
-        {FAMILY_LABELS[family as Family]}
-      </span>
-    ))}
-  </>
-}
-
-function Hero({ data }: { data: MarketOverviewData }) {
+export function Hero({ data }: { data: MarketOverviewData }) {
   if (data.computedCount < 2 || data.medianReturnPct === null) return null
   const total = data.upCount + data.downCount
   const downPct = Math.round(data.downCount / total * 100)
@@ -326,24 +309,16 @@ function Hero({ data }: { data: MarketOverviewData }) {
   const high = data.topVols.map(item => `${item.name} ${item.volPct?.toFixed(1)}%`).join('、')
   const low = data.bottomVols.map(item => `${item.name} ${item.volPct?.toFixed(1)}%`).join('、')
   return (
-    <section
-      aria-label="全市场核心结论"
-      className="pb-hero rounded-card border border-border bg-surface p-4"
-      onPointerMove={event => {
-        const rect = event.currentTarget.getBoundingClientRect()
-        event.currentTarget.style.setProperty('--mx', `${event.clientX - rect.left}px`)
-        event.currentTarget.style.setProperty('--my', `${event.clientY - rect.top}px`)
-      }}
-    >
+    <section aria-label="全市场核心结论" className="pb-hero rounded-card border border-border bg-surface p-4">
       <div className="flex flex-wrap items-center gap-x-7 gap-y-4">
         <div className="min-w-[200px] shrink-0 border-r border-border pr-6 text-center">
           <div className={`text-[58px] font-extrabold leading-none tracking-tight tabular-nums ${data.medianReturnPct >= 0 ? 'text-bull' : 'text-bear'}`}>{formatPct(data.medianReturnPct, 1)}</div>
-          <div className="mt-1.5 text-[13px] font-semibold text-foreground">{data.computedCount} 项资产近半年收益中位数</div>
+          <div className="mt-1.5 text-[13px] font-semibold text-foreground">{data.computedCount} 类资产近半年收益中位数</div>
         </div>
         <div className="min-w-[320px] flex-1 space-y-2">
-          <div className="flex overflow-hidden rounded-md text-[12.5px] font-semibold text-white" title={`跌 ${data.downCount} 项，涨 ${data.upCount} 项`}>
-            <span className="bg-bear px-2.5 py-1.5 text-center whitespace-nowrap" style={{ width: downPct + '%' }}>跌 {data.downCount} 项 · {downPct}%</span>
-            <span className="bg-bull px-2.5 py-1.5 text-center whitespace-nowrap" style={{ width: upPct + '%' }}>涨 {data.upCount} 项 · {upPct}%</span>
+          <div className="flex overflow-hidden rounded-md text-[12.5px] font-semibold text-white" title={`${data.downCount} 类资产下跌，${data.upCount} 类资产上涨`}>
+            <span className="bg-bear px-2.5 py-1.5 text-center whitespace-nowrap" style={{ width: downPct + '%' }}>{data.downCount} 类资产下跌，占 {downPct}%</span>
+            <span className="bg-bull px-2.5 py-1.5 text-center whitespace-nowrap" style={{ width: upPct + '%' }}>{data.upCount} 类资产上涨，占 {upPct}%</span>
           </div>
           <p className="text-xs leading-relaxed text-secondary">区间 <b className="font-semibold text-bear">{formatPct(data.minReturnPct, 2)}</b> 至 <b className="font-semibold text-bull">{formatPct(data.maxReturnPct, 2)}</b>，首尾相差 <b className="font-semibold text-foreground tabular-nums">{data.spanPct?.toFixed(1)}</b> 个百分点；中位年化波动 <b className="font-semibold text-foreground tabular-nums">{medianVol.toFixed(1)}%</b>。</p>
           <p className="text-xs leading-relaxed text-secondary">高波动端：{high}；低波动端：{low}。</p>
@@ -353,182 +328,167 @@ function Hero({ data }: { data: MarketOverviewData }) {
   )
 }
 
-function Quadrant({ data }: { data: MarketOverviewData }) {
+export function Quadrant({ data }: { data: MarketOverviewData }) {
   const computed = data.assets.filter(item => item.status === 'ok')
   if (computed.length < 2 || data.medianVolPct === null) return null
   const medianVol = data.medianVolPct
-  const X0 = 64, X1 = 880, Y0 = 30, Y1 = 470
-  const xMax = Math.max(60, Math.ceil(Math.max(...computed.map(item => item.volPct ?? 0), 60) / 10) * 10)
-  const minRet = Math.min(...computed.map(item => item.returnPct ?? 0))
-  const maxRet = Math.max(...computed.map(item => item.returnPct ?? 0))
-  const yMax = Math.max(10, Math.ceil(maxRet / 10) * 10)
-  const yMin = Math.min(-10, Math.floor(minRet / 10) * 10)
-  const px = (vol: number) => X0 + vol / xMax * (X1 - X0)
-  const py = (ret: number) => Y1 - (ret - yMin) / (yMax - yMin) * (Y1 - Y0)
+  const X0 = 58, X1 = 760, Y0 = 26, Y1 = 360
+  const midX = (X0 + X1) / 2
+  const maxVol = Math.max(...computed.map(item => item.volPct ?? 0), 10)
+  const xRight = Math.ceil(maxVol / 10) * 10
+  const returns = computed.map(item => item.returnPct ?? 0)
+  const yMax = Math.max(10, Math.ceil(Math.max(...returns.map(Math.abs)) / 10) * 10)
+  const px = (vol: number) => medianVol <= 0 ? X0 + vol / xRight * (X1 - X0) : vol <= medianVol ? X0 + (vol / medianVol) * (midX - X0) : midX + ((vol - medianVol) / Math.max(1, xRight - medianVol)) * (X1 - midX)
+  const py = (ret: number) => Y1 - (ret + yMax) / (2 * yMax) * (Y1 - Y0)
   const zeroY = py(0)
-  const medianX = px(medianVol)
-  const xTicks = Array.from({ length: Math.floor(xMax / 10) + 1 }, (_, index) => index * 10)
-  const yTicks = Array.from({ length: (yMax - yMin) / 10 + 1 }, (_, index) => yMin + index * 10)
-  const top = [...computed].sort((left, right) => (right.volPct ?? 0) - (left.volPct ?? 0))
-  const bottom = [...computed].sort((left, right) => (left.volPct ?? 0) - (right.volPct ?? 0))
+  const xTicks = medianVol > 0 ? Array.from(new Set([0, Math.round(medianVol / 2 * 10) / 10, Math.round(medianVol * 10) / 10, Math.round((medianVol + xRight) / 2 * 10) / 10, xRight])) : [0, xRight / 2, xRight]
+  const yTicks = [-yMax, -yMax / 2, 0, yMax / 2, yMax]
+  const top = [...computed].sort((a, b) => (b.volPct ?? 0) - (a.volPct ?? 0))
+  const bottom = [...computed].sort((a, b) => (a.volPct ?? 0) - (b.volPct ?? 0))
   const highCut = Math.floor(Math.min(...top.slice(0, 2).map(item => item.volPct ?? 0)) / 5) * 5
   const lowCut = Math.ceil(Math.max(...bottom.slice(0, 2).map(item => item.volPct ?? 0)))
-  // 标签防重叠：按 x 顺序逐个放置，与已放标签框相交则向下推挤（最多 3 次）。
-  const labelWidth = 150
-  const placed: { x0: number; x1: number; y0: number; y1: number }[] = []
-  const labelYs = new Map<string, number>()
-  for (const item of [...computed].sort((left, right) => (left.volPct ?? 0) - (right.volPct ?? 0))) {
-    const cx = px(item.volPct ?? 0)
-    let labelY = py(item.returnPct ?? 0) + 4
-    const anchor: 'start' | 'end' = cx < (X0 + X1) / 2 ? 'start' : 'end'
-    let shifts = 0
-    const box = () => ({
-      x0: anchor === 'start' ? cx + 11 : cx - 11 - labelWidth,
-      x1: anchor === 'start' ? cx + 11 + labelWidth : cx - 11,
-      y0: labelY - 12,
-      y1: labelY + 4,
-    })
-    while (shifts < 3 && placed.some(existing => {
-      const next = box()
-      return next.x0 < existing.x1 && next.x1 > existing.x0 && next.y0 < existing.y1 && next.y1 > existing.y0
-    })) {
-      labelY += 15
-      shifts += 1
+  // 标签避让：候选方位逐个尝试，不压圆点、不压其他标签、不出版面。
+  const pts = computed.map(item => ({ key: item.key, cx: px(item.volPct ?? 0), cy: py(item.returnPct ?? 0) }))
+  const reserved = [
+    { x0: midX - 60, x1: midX + 60, y0: Y0, y1: Y0 + 20 },
+    { x0: X1 - 86, x1: X1, y0: zeroY - 20, y1: zeroY },
+  ]
+  const placed: { x0: number; x1: number; y0: number; y1: number }[] = [...reserved]
+  const labelPos = new Map<string, { x: number; y: number; anchor: 'start' | 'end' | 'middle' }>()
+  const cands: [number, number, 'start' | 'end' | 'middle'][] = [
+    [10, -8, 'start'], [10, 15, 'start'], [-10, -8, 'end'], [-10, 15, 'end'],
+    [0, -18, 'middle'], [0, 22, 'middle'], [10, -27, 'start'], [-10, -27, 'end'],
+    [10, 34, 'start'], [-10, 34, 'end'], [0, -36, 'middle'], [0, 40, 'middle'],
+    [10, -44, 'start'], [-10, -44, 'end'], [10, 52, 'start'], [-10, 52, 'end'],
+    [0, -52, 'middle'], [0, 56, 'middle'], [24, 0, 'start'], [-24, 0, 'end'],
+    [24, -20, 'start'], [-24, -20, 'end'], [24, 20, 'start'], [-24, 20, 'end'],
+    [36, 0, 'start'], [-36, 0, 'end'], [36, -30, 'start'], [-36, -30, 'end'],
+    [36, 30, 'start'], [-36, 30, 'end'], [0, -66, 'middle'], [0, 70, 'middle'],
+    [12, -60, 'start'], [-12, -60, 'end'], [12, 64, 'start'], [-12, 64, 'end'],
+  ]
+  for (const item of [...computed].sort((a, b) => (a.volPct ?? 0) - (b.volPct ?? 0))) {
+    const cx = px(item.volPct ?? 0); const cy = py(item.returnPct ?? 0)
+    const w = [...item.name].reduce((sum, ch) => sum + (ch.charCodeAt(0) > 255 ? 12 : 7), 0) + 6
+    let chosen: { x: number; y: number; anchor: 'start' | 'end' | 'middle' } | null = null
+    for (const [dx, dy, anc] of cands) {
+      const lx = anc === 'start' ? cx + dx : anc === 'end' ? cx + dx - w : cx + dx - w / 2
+      const box = { x0: lx - 2, x1: lx + w + 2, y0: cy + dy - 11, y1: cy + dy + 4 }
+      if (box.x0 < X0 || box.x1 > X1 || box.y0 < Y0 || box.y1 > Y1) continue
+      if (placed.some(p => box.x0 < p.x1 && box.x1 > p.x0 && box.y0 < p.y1 && box.y1 > p.y0)) continue
+      if (pts.some(p => p.cx > box.x0 - 6 && p.cx < box.x1 + 6 && p.cy > box.y0 - 6 && p.cy < box.y1 + 6 && p.key !== item.key)) continue
+      chosen = { x: lx, y: cy + dy, anchor: anc }; placed.push(box); break
     }
-    const final = box()
-    if (final.y1 < Y1 - 6) {
-      placed.push(final)
-      labelYs.set(item.key, labelY)
-    } else {
-      labelYs.set(item.key, py(item.returnPct ?? 0) + 4)
+    if (!chosen) {
+      const right = cx < midX
+      const lx = right ? cx + 10 : cx - 10 - w
+      chosen = { x: lx, y: cy - 7, anchor: right ? 'start' : 'end' }
+      placed.push({ x0: lx - 2, x1: lx + w + 2, y0: cy - 18, y1: cy - 3 })
     }
+    labelPos.set(item.key, chosen)
   }
   const title = `近半年风险收益分化：${top[0].name}、${top[1].name}年化波动超 ${highCut}%，${bottom[0].name}、${bottom[1].name}不足 ${lowCut}%`
-  const sub = `${computed.length} 项资产近 120 个交易日中位收益 ${formatPct(data.medianReturnPct, 1)}、${data.downCount} 跌 ${data.upCount} 涨；高波动端 ${top[0].name} ${top[0].volPct?.toFixed(1)}%、${top[1].name} ${top[1].volPct?.toFixed(1)}%，低波动端 ${bottom[0].name} ${bottom[0].volPct?.toFixed(1)}%、${bottom[1].name} ${bottom[1].volPct?.toFixed(1)}%。`
   return (
-    <section aria-label="近半年风险收益四象限" className="rounded-card border border-border bg-surface p-4">
-      <h2 className="font-medium">{title}</h2>
-      <p className="mt-1 text-xs text-secondary">{sub}</p>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 rounded-md border border-border bg-elevated px-2.5 py-1.5 text-xs text-secondary">
-        <span>口径：窗口=各资产最近{WINDOW_POINTS}个日频点</span>
-        <span>收益=末值/首值-1</span>
-        <span>波动=日收益标准差×√252（年化）</span>
-        <FamilyLegend />
-        <span>同族内深浅变化区分个股；本图不标红涨绿跌</span>
-        <span>点标签=名称（族色）+数值（中性灰）+截止日</span>
-        <span>分割线=0%收益线（灰实线）+ 波动中位数{medianVol.toFixed(1)}%（灰虚线）</span>
-      </div>
-      <div className="mt-1 text-center text-[11.5px] italic text-secondary">近 120 个交易日：收益 × 年化波动（{computed.length} 项资产）</div>
-      <svg viewBox="0 0 900 560" role="img" aria-label="近半年收益波动四象限散点图" className="mt-1 w-full">
-        {xTicks.map(tick => <line key={'x' + tick} x1={px(tick)} y1={Y0} x2={px(tick)} y2={Y1} style={{ stroke: 'hsl(var(--border))', strokeWidth: 1 }} />)}
-        {yTicks.map(tick => <line key={'y' + tick} x1={X0} y1={py(tick)} x2={X1} y2={py(tick)} style={{ stroke: 'hsl(var(--border))', strokeWidth: 1 }} />)}
-        {/* 0% 收益线（灰实线）与波动中位数（灰虚线），象限内不标红涨绿跌 */}
-        <line x1={X0} y1={zeroY} x2={X1} y2={zeroY} style={{ stroke: 'hsl(var(--fg-muted))', strokeWidth: 1 }} />
-        <text x={X1 - 4} y={zeroY - 6} textAnchor="end" fontSize={11.5} fill="hsl(var(--fg-secondary))" stroke="hsl(var(--surface))" strokeWidth={3} strokeLinejoin="round" paintOrder="stroke">0% 收益线</text>
-        <line x1={medianX} y1={Y0} x2={medianX} y2={Y1} style={{ stroke: 'hsl(var(--fg-muted))', strokeWidth: 1, strokeDasharray: '4 4' }} />
-        <text x={medianX + 4} y={Y0 + 14} fontSize={11.5} fill="hsl(var(--fg-secondary))" stroke="hsl(var(--surface))" strokeWidth={3} strokeLinejoin="round" paintOrder="stroke">中位波动 {medianVol.toFixed(1)}%</text>
-        {/* 坐标轴与刻度 */}
+    <section aria-label="近半年风险收益四象限" className="pb-mp-card rounded-card border border-border bg-surface p-4">
+      <h2 className="text-[15px] font-semibold">收益波动四象限</h2>
+      <p className="mt-0.5 text-[11.5px] text-secondary">{title}</p>
+      <svg viewBox="0 0 800 430" role="img" aria-label="近半年收益波动四象限散点图" className="mt-1 w-full">
+        {xTicks.map(tick => <g key={'x' + tick}>
+          <line x1={px(tick)} y1={Y0} x2={px(tick)} y2={Y1} style={{ stroke: Math.abs(tick - medianVol) < 0.01 ? 'hsl(var(--gold))' : 'hsl(var(--border))', strokeWidth: Math.abs(tick - medianVol) < 0.01 ? 1.6 : 1, strokeDasharray: Math.abs(tick - medianVol) < 0.01 ? '5 4' : undefined }} />
+          <text x={px(tick)} y={Y1 + 18} textAnchor="middle" fontSize={12} fill="hsl(var(--fg-secondary))">{tick}%</text>
+        </g>)}
+        {yTicks.map(tick => <g key={'y' + tick}>
+          <line x1={X0} y1={py(tick)} x2={X1} y2={py(tick)} style={{ stroke: tick === 0 ? 'hsl(var(--navy, 220 40% 30%))' : 'hsl(var(--border))', strokeWidth: tick === 0 ? 1.4 : 1 }} />
+          <text x={X0 - 8} y={py(tick) + 4} textAnchor="end" fontSize={12} fill="hsl(var(--fg-secondary))">{tick > 0 ? '+' + tick : tick}</text>
+        </g>)}
+        <text x={midX + 4} y={Y0 + 14} fontSize={11.5} fill="hsl(var(--gold))">中位波动 {medianVol.toFixed(1)}%</text>
+        <text x={X1 - 4} y={zeroY - 5} textAnchor="end" fontSize={11.5} fill="hsl(var(--fg-secondary))">0% 收益线</text>
         <line x1={X0} y1={Y1} x2={X1} y2={Y1} style={{ stroke: 'hsl(var(--border))' }} />
         <line x1={X0} y1={Y0} x2={X0} y2={Y1} style={{ stroke: 'hsl(var(--border))' }} />
-        {xTicks.map(tick => <text key={'xt' + tick} x={px(tick)} y={Y1 + 18} textAnchor="middle" fontSize={12} fill="hsl(var(--fg-secondary))">{tick}</text>)}
-        {yTicks.map(tick => <text key={'yt' + tick} x={X0 - 8} y={py(tick) + 4} textAnchor="end" fontSize={12} fill="hsl(var(--fg-secondary))">{tick > 0 ? '+' + tick : tick}</text>)}
-        <text x={(X0 + X1) / 2} y={Y1 + 42} textAnchor="middle" fontSize={12} fill="hsl(var(--fg-secondary))">年化波动率（%）</text>
-        <text transform={`rotate(-90 16 ${(Y0 + Y1) / 2})`} x={16} y={(Y0 + Y1) / 2} textAnchor="middle" fontSize={12} fill="hsl(var(--fg-secondary))">近半年收益（%）</text>
-        {/* 象限角标（中性灰） */}
-        <text x={X0 + 10} y={Y0 + 16} fontSize={11.5} fill="hsl(var(--fg-muted))">低波 · 正收益</text>
-        <text x={X1 - 10} y={Y0 + 16} textAnchor="end" fontSize={11.5} fill="hsl(var(--fg-muted))">高波 · 正收益</text>
-        <text x={X0 + 10} y={Y1 - 8} fontSize={11.5} fill="hsl(var(--fg-muted))">低波 · 负收益</text>
-        <text x={X1 - 10} y={Y1 - 8} textAnchor="end" fontSize={11.5} fill="hsl(var(--fg-muted))">高波 · 负收益</text>
-        {/* 族色散点：点色=资产族（同族深浅区分个股），数值中性灰 */}
+        <text x={midX} y={Y1 + 38} textAnchor="middle" fontSize={12} fill="hsl(var(--fg-secondary))">年化波动率（%）</text>
+        <text transform={`rotate(-90 15 ${(Y0 + Y1) / 2})`} x={15} y={(Y0 + Y1) / 2} textAnchor="middle" fontSize={12} fill="hsl(var(--fg-secondary))">近半年收益（%）</text>
         {computed.map(item => {
-          const cx = px(item.volPct ?? 0)
-          const cy = py(item.returnPct ?? 0)
-          const right = cx < (X0 + X1) / 2
+          const cx = px(item.volPct ?? 0); const cy = py(item.returnPct ?? 0)
+          const lp = labelPos.get(item.key)!
           const tooltip = `${item.name}；近半年 ${formatPct(item.returnPct, 2)}；年化波动 ${item.volPct?.toFixed(1)}%；截止 ${item.last ?? '—'}；${sourceLabel({ dataset: item.dataset, source: item.source }, item.lagDays)}`
           return (
             <Link key={item.key} to={item.href} aria-label={tooltip} className="ovq-point">
               <title>{tooltip}</title>
-              <circle cx={cx} cy={cy} r={11} style={{ fill: item.colorVar, opacity: 0.1 }} />
-              <circle className="ovq-core" cx={cx} cy={cy} r={6} style={{ fill: item.colorVar }} stroke="hsl(var(--surface))" strokeWidth={2} />
-              <text className="ovq-label" x={right ? cx + 11 : cx - 11} y={labelYs.get(item.key) ?? cy + 4} textAnchor={right ? 'start' : 'end'} fontSize={11.5} fill="hsl(var(--fg-primary))" stroke="hsl(var(--surface))" strokeWidth={3} strokeLinejoin="round" paintOrder="stroke">
+              <circle cx={cx} cy={cy} r="6" style={{ fill: item.colorVar }} stroke="hsl(var(--surface))" strokeWidth={2} />
+              <text className="ovq-label" x={lp.x} y={lp.y} textAnchor={lp.anchor} fontSize={11.5} fill="hsl(var(--fg-primary))" stroke="hsl(var(--surface))" strokeWidth={3} strokeLinejoin="round" paintOrder="stroke">
                 <tspan style={{ fill: item.colorVar }}>{item.name}</tspan>
-                <tspan dx={5} fontWeight={700} fill="hsl(var(--fg-primary))">{formatPct(item.returnPct, 1)}</tspan>
-                <tspan dx={5} fill="hsl(var(--fg-muted))">{mmdd(item.last)}</tspan>
               </text>
             </Link>
           )
         })}
       </svg>
-      <div className="mt-2 rounded-md border border-dashed border-border bg-elevated/50 px-2.5 py-2 text-[12.5px] text-secondary">
-        <b className="font-semibold text-foreground">交互与缺口标注：</b>悬停任一点 → 浮层显示「名称、近半年收益、年化波动、数据截止、来源」；点击 → 跳对应资产页；下方虚线圈 = 数据缺口资产，不足半年不入图、不参与计算。
-        {data.gapItems.length > 0 && (
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-dashed border-border pt-2">
-            <span className="font-semibold text-foreground">数据缺口（未入图）</span>
-            {data.gapItems.map(item => (
-              <span key={item.key} className="flex items-center gap-1.5">
-                <span aria-hidden="true" className="h-3.5 w-3.5 rounded-full border-2 border-dashed border-muted" />
-                {item.name}
-                <span className="rounded border border-border bg-elevated px-1 text-[11px] text-secondary">缺数据</span>
-                <span className="text-[11.5px] text-muted">{item.note}</span>
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
+      {data.gapItems.length > 0 && (
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
+          <span className="font-medium text-foreground">数据缺口（未入图）</span>
+          {data.gapItems.map(item => <span key={item.key} className="flex items-center gap-1"><span aria-hidden="true" className="h-3 w-3 rounded-full border-2 border-dashed border-muted" />{item.name}（{item.note}）</span>)}
+        </div>
+      )}
     </section>
   )
 }
 
-function Bars({ data }: { data: MarketOverviewData }) {
+export function Bars({ data }: { data: MarketOverviewData }) {
   const rows = data.sortedByReturn
   if (rows.length < 2 || data.minReturnPct === null || data.maxReturnPct === null) return null
   const minRet = data.minReturnPct
   const maxRet = data.maxReturnPct
-  const negSide = minRet < 0 && maxRet > 0 ? Math.abs(minRet) / (Math.abs(minRet) + maxRet) : minRet < 0 ? 1 : 0
-  const scale = (value: number) => (value >= 0 ? value / maxRet * (1 - negSide) : Math.abs(value) / Math.abs(minRet) * negSide)
+  const lo = Math.floor(minRet / 10) * 10
+  const hi = Math.max(10, Math.ceil(maxRet / 10) * 10)
+  const span = hi - lo
+  const pos = (v: number) => (v - lo) / span * 100
+  const ticks = Array.from(new Set([lo, lo + span / 2, 0, hi])).filter((t, i, arr) => arr.indexOf(t) === i)
   const top = rows[0]
   const bottom = rows[rows.length - 1]
   const title = data.upCount > 0
-    ? `近半年仅 ${data.upCount} 项收涨：${top.name} ${formatPct(top.returnPct, 2)} 领跑，${bottom.name} ${formatPct(bottom.returnPct, 2)} 垫底`
-    : `近半年全部收跌：${bottom.name} ${formatPct(bottom.returnPct, 2)} 垫底，${top.name} ${formatPct(top.returnPct, 2)} 跌幅最小`
+    ? `近半年 ${data.upCount} 类资产上涨：${top.name} ${formatPct(top.returnPct, 2)} 领跑，${bottom.name} ${formatPct(bottom.returnPct, 2)} 垫底`
+    : `近半年全部下跌：${bottom.name} ${formatPct(bottom.returnPct, 2)} 垫底，${top.name} ${formatPct(top.returnPct, 2)} 跌幅最小`
+  const scale = (key: string) => <div key={key} className="pb-bars-scale" aria-hidden="true">
+    {ticks.map(t => {
+      const p = pos(t)
+      const transform = p > 82 ? 'translateX(-100%)' : p < 10 ? 'translateX(0)' : 'translateX(-50%)'
+      return <span key={t} style={{ left: `${p}%`, transform }}>{t > 0 ? '+' + t : t}%</span>
+    })}
+  </div>
   return (
-    <section aria-label="资产表现条" className="rounded-card border border-border bg-surface p-4">
-      <h2 className="font-medium">{title}</h2>
-      <p className="mt-1 text-xs text-secondary">{rows.length} 项资产按收益降序，首尾相差 {data.spanPct?.toFixed(1)} 个百分点；红=涨、绿=跌，行末标数值与数据截止日。悬停看明细，点击跳资产页。</p>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 rounded-md border border-border bg-elevated px-2.5 py-1.5 text-xs text-secondary">
-        <span className="inline-flex items-center"><span className="mr-1 inline-block h-2.5 w-2.5 rounded-[2px] align-[-1px] bg-bull" />红=涨 / 正收益</span>
-        <span className="inline-flex items-center"><span className="mr-1 inline-block h-2.5 w-2.5 rounded-[2px] align-[-1px] bg-bear" />绿=跌 / 负收益</span>
-        <FamilyLegend />
-        <span>竖线=零线（红虚线），右侧为涨；行末=数值（红涨绿跌）+ 数据截止日</span>
-      </div>
-      <div className="mt-2.5 flex flex-col gap-[3px]">
+    <section aria-label="资产表现条" className="pb-mp-card rounded-card border border-border bg-surface p-4">
+      <h2 className="text-[15px] font-semibold">资产表现条</h2>
+      <p className="mt-0.5 text-[11.5px] text-secondary">{title}</p>
+      <div className="pb-bars-head"><span>资产</span>{scale('h')}<span>日期</span><span>收益</span></div>
+      <div className="mt-0.5 flex flex-col gap-[3px]">
         {rows.map(item => {
           const value = item.returnPct ?? 0
           const positive = value >= 0
+          const left = Math.min(pos(value), pos(0))
+          const width = Math.abs(pos(value) - pos(0))
           const tooltip = `${item.name}；近半年 ${formatPct(item.returnPct, 2)}；年化波动 ${item.volPct?.toFixed(1)}%；截止 ${item.last ?? '—'}；${sourceLabel({ dataset: item.dataset, source: item.source }, item.lagDays)}`
           return (
-            <Link key={item.key} to={item.href} title={tooltip} className="pb-bar-row grid grid-cols-[104px_minmax(0,1fr)_52px_76px] items-center gap-2.5 rounded px-1 py-0.5 text-[12.5px] no-underline hover:bg-elevated">
+            <Link key={item.key} to={item.href} title={tooltip} className="pb-bar-row grid grid-cols-[84px_minmax(0,1fr)_44px_58px] items-center gap-2 rounded px-1 py-[1px] text-[11.5px] no-underline hover:bg-elevated">
               <span className="truncate font-medium" style={{ color: item.colorVar }}>{item.name}</span>
-              <span className="relative h-3 rounded-[3px] bg-elevated">
-                <span aria-hidden="true" className="absolute -top-0.5 bottom-[-3px] w-px" style={{ left: negSide * 100 + '%', background: 'repeating-linear-gradient(to bottom, hsl(var(--bull)) 0 3px, transparent 3px 6px)' }} />
-                <span aria-hidden="true" className={`pb-bar-fill absolute top-0 bottom-0 rounded-[2px] ${positive ? 'bg-bull' : 'bg-bear'}`} style={positive ? { left: negSide * 100 + '%', width: scale(value) * 100 + '%' } : { right: (1 - negSide) * 100 + '%', width: scale(value) * 100 + '%' }} />
+              <span className="pb-bars-track relative h-2.5 rounded-[3px] bg-elevated">
+                <i aria-hidden="true" className="pb-bars-zero" style={{ left: `${pos(0)}%` }} />
+                <i aria-hidden="true" className={`pb-bar-fill absolute top-0 bottom-0 rounded-[2px] ${positive ? 'bg-bull' : 'bg-bear'}`} style={{ left: `${left}%`, width: `${Math.max(2, width)}%` }} />
               </span>
-              <span className="text-right text-[11.5px] tabular-nums text-muted">{mmdd(item.last)}</span>
+              <span className="text-right text-[10.5px] tabular-nums text-muted">{mmdd(item.last)}</span>
               <span className={`text-right font-semibold tabular-nums ${positive ? 'text-bull' : 'text-bear'}`}>{formatPct(item.returnPct, 2)}</span>
             </Link>
           )
         })}
       </div>
-      <div className="mt-1.5 flex justify-between px-1 text-[10.5px] text-muted">
-        <span className="text-bear">{formatPct(minRet, 1)}</span>
-        <span>红虚线=零线，右侧为涨</span>
-        <span className="text-bull">{formatPct(maxRet, 1)}</span>
-      </div>
+      <div className="pb-bars-foot">{scale('f')}</div>
     </section>
   )
 }
 
-function MarketCards({ data }: { data: MarketOverviewData }) {
+export function MarketPerformance({ data }: { data?: MarketOverviewData }) {
+  if (!data || data.computedCount < 2 || data.medianVolPct === null) return null
+  return <div aria-label="近半年市场表现" className="pb-mp-grid"><Quadrant data={data} /><Bars data={data} /></div>
+}
+
+export function MarketCards({ data }: { data: MarketOverviewData }) {
   const cards = data.cards.filter(card => card.status === 'ok')
   if (cards.length === 0) return null
   const changes = cards.map(card => Math.sign(card.changePct ?? 0))
@@ -537,13 +497,13 @@ function MarketCards({ data }: { data: MarketOverviewData }) {
   const direction = allDown ? '齐跌' : allUp ? '齐涨' : '涨跌互现'
   const parts = cards.map(card => `${card.name} ${formatPct(card.changePct, 2)}`)
   const lagged = cards.filter(card => (card.lagDays ?? 0) >= 1)
-  const title = `最新交易日三市${direction}：${parts.join('、')}`
+  const title = `最新交易日三市${direction}：${parts.join('，')}`
   return (
     <section aria-label="市场状态" className="rounded-card border border-border bg-surface p-4">
       <h2 className="font-medium">{title}</h2>
       {lagged.length > 0 && (
         <p className="mt-1 text-xs text-secondary">
-          {lagged.map(card => `${card.market}${card.name} 截至 ${card.date}，滞后 ${card.lagDays} 天`).join('；')}。来源见页脚。
+          {lagged.map(card => `${card.market}${card.name} 截至 ${card.date}，滞后 ${card.lagDays} 天`).join('；')}。
         </p>
       )}
       <div className="mt-2.5 grid gap-2.5 sm:grid-cols-3">

@@ -703,3 +703,75 @@ html.dark .pb-fx [role="dialog"][aria-label="AI 本页可做"] {
   .pb-fx .pb-cp-ribbon { min-width: 520px; }
   .pb-fx .pb-cp-rrow { overflow-x: auto; }
 }
+
+/* 资产罗盘合并页与历史回测新排版（2026-12-22） */
+.pb-fx .pb-cp-s3head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.pb-fx .pb-cp-s3head h3 { font-size: .98rem; font-weight: 600; }
+.pb-fx .pb-cp-s3head label { display: inline-flex; align-items: center; gap: 6px; font-size: .72rem; color: hsl(var(--fg-secondary)); }
+.pb-fx .pb-cp-grid > div:first-child { min-width: 0; }
+.pb-fx .pb-cp-scorevis { table-layout: fixed; }
+.pb-fx .pb-cp-scorevis th { text-align: center; font-size: .7rem; padding: 4px 5px; background: hsl(var(--elevated)); }
+.pb-fx .pb-cp-scorevis th.pb-cp-grp { background: hsl(var(--border) / .45); color: hsl(var(--fg-primary)); font-weight: 700; }
+.pb-fx .pb-cp-scorevis td { padding: 4px 5px; vertical-align: middle; text-align: center; border-bottom: 1px solid hsl(var(--border) / .55); }
+.pb-fx .pb-cp-scorevis td.pb-cp-aname { text-align: left; font-weight: 600; white-space: nowrap; }
+.pb-fx .pb-cp-scorevis td.pb-cp-aname i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; }
+.pb-fx .pb-cp-qpill { display: inline-block; border-radius: 999px; padding: 1px 7px; font-size: .64rem; border: 1px solid hsl(var(--border)); white-space: nowrap; font-weight: 500; }
+.pb-fx .pb-cp-composite { background: hsl(var(--elevated) / .45); }
+.pb-fx .pb-cp-cv { display: flex; align-items: center; gap: 5px; }
+.pb-fx .pb-cp-cv b { width: 28px; text-align: right; font-variant-numeric: tabular-nums; font-size: .76rem; }
+.pb-fx .pb-cp-cv > span { flex: 1; height: 6px; background: hsl(var(--border) / .55); border-radius: 4px; overflow: hidden; }
+.pb-fx .pb-cp-cv > span > i { display: block; height: 100%; border-radius: 4px; }
+.pb-fx .pb-cp-dimcell { font-variant-numeric: tabular-nums; font-weight: 600; font-size: .74rem; position: relative; padding-bottom: 9px !important; }
+.pb-fx .pb-cp-mini { position: absolute; left: 7px; right: 7px; bottom: 4px; height: 2px; background: rgba(31,60,107,.12); border-radius: 2px; display: block; }
+.pb-fx .pb-cp-mini i { display: block; height: 100%; background: #1f3c6b; border-radius: 2px; }
+.pb-fx .pb-cp-hist { margin-top: 12px; }
+.pb-fx .pb-cp-rulesbar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 10px; }
+.pb-fx .pb-cp-rulesbar > div { font-size: .7rem; line-height: 1.65; color: hsl(var(--fg-secondary)); background: hsl(var(--elevated) / .6); border: 1px solid hsl(var(--border) / .8); border-radius: 7px; padding: 6px 9px; }
+.pb-fx .pb-cp-rulesbar b { color: hsl(var(--fg-primary)); }
+.pb-fx .pb-cp-hgrid2 { display: grid; grid-template-columns: 1.42fr 1fr; gap: 14px; align-items: stretch; }
+.pb-fx .pb-cp-hcard { border: 1px solid hsl(var(--border) / .75); border-radius: 9px; padding: 10px 12px; background: hsl(var(--surface) / .55); display: flex; flex-direction: column; gap: 6px; }
+.pb-fx .pb-cp-hcard h4 { font-size: .84rem; font-weight: 600; }
+.pb-fx .pb-cp-histtable { font-size: .72rem; table-layout: fixed; }
+.pb-fx .pb-cp-histtable th { white-space: normal; line-height: 1.45; padding: 5px 5px; }
+.pb-fx .pb-cp-histtable td { padding: 6px 5px; vertical-align: middle; }
+.pb-fx .pb-cp-histtable td b { font-weight: 700; }
+.pb-fx .pb-cp-histtable td small { display: block; font-size: .64rem; color: #b74435; margin-top: 1px; white-space: nowrap; }
+.pb-fx .pb-cp-qdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
+.pb-fx .pb-cp-gbar { display: block; height: 3px; background: hsl(var(--border) / .5); border-radius: 2px; margin-top: 3px; overflow: hidden; }
+.pb-fx .pb-cp-gbar i { display: block; height: 100%; border-radius: 2px; }
+.pb-fx .pb-cp-migbtns { display: flex; gap: 6px; margin: 4px 0; }
+.pb-fx .pb-cp-migbtns button { border: 1px solid hsl(var(--border)); background: transparent; border-radius: 6px; padding: 2px 10px; font-size: .7rem; color: hsl(var(--fg-secondary)); cursor: pointer; }
+.pb-fx .pb-cp-migbtns button.is-on { background: #1f3c6b; border-color: transparent; color: #fff; }
+.pb-fx .pb-cp-heat td { transition: background .15s ease; }
+.pb-fx .pb-cp-ribbon-rows { margin-top: 6px; display: flex; flex-direction: column; gap: 5px; }
+.pb-fx .pb-cp-rrow { display: flex; align-items: center; gap: 8px; }
+.pb-fx .pb-cp-rrow b { width: 58px; flex: none; font-size: .68rem; font-weight: 500; color: hsl(var(--fg-secondary)); }
+.pb-fx .pb-cp-ribbon { display: flex; gap: 1px; flex: 1; min-width: 0; }
+.pb-fx .pb-cp-ribbon i { flex: 1 1 0; height: 12px; border-radius: 2px; display: block; background: hsl(var(--border)); }
+.pb-fx .pb-cp-ribbon i.q-M1, .pb-fx .pb-cp-rlegend i.q-M1 { background: #b74435; }
+.pb-fx .pb-cp-ribbon i.q-M2, .pb-fx .pb-cp-rlegend i.q-M2 { background: #2c5d9e; }
+.pb-fx .pb-cp-ribbon i.q-M3, .pb-fx .pb-cp-rlegend i.q-M3 { background: #c9a24a; }
+.pb-fx .pb-cp-ribbon i.q-M4, .pb-fx .pb-cp-rlegend i.q-M4 { background: #858a93; }
+.pb-fx .pb-cp-rlegend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: .68rem; color: hsl(var(--fg-secondary)); }
+.pb-fx .pb-cp-rlegend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.pb-fx .pb-mp-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; align-items: start; margin-top: 12px; }
+.pb-fx .pb-mp-grid .pb-mp-card { min-width: 0; }
+.pb-fx .pb-mp-grid .pb-mp-card h2 { font-family: "Songti SC", Georgia, serif; }
+.pb-fx .pb-mp-grid .ovq-label { font-size: 11px; }
+.pb-fx .pb-mp-grid .pb-bar-row { grid-template-columns: 84px minmax(0,1fr) 44px 62px; }
+@media (max-width: 900px) {
+  .pb-fx .pb-cp-hgrid2, .pb-fx .pb-mp-grid { grid-template-columns: 1fr; }
+  .pb-fx .pb-cp-rulesbar { grid-template-columns: 1fr; }
+  .pb-fx .pb-cp-ribbon { min-width: 520px; }
+  .pb-fx .pb-cp-rrow { overflow-x: auto; }
+  .pb-fx .pb-cp-scorevis { display: block; overflow-x: auto; }
+}
+
+/* 近半年市场表现：收益波动四象限与资产表现条 */
+.pb-fx .pb-bars-head { display: grid; grid-template-columns: 84px minmax(0,1fr) 44px 58px; gap: 8px; align-items: end; font-size: .62rem; color: hsl(var(--fg-muted)); margin-top: 6px; }
+.pb-fx .pb-bars-foot { display: grid; grid-template-columns: 84px minmax(0,1fr) 44px 58px; gap: 8px; margin-top: 2px; }
+.pb-fx .pb-bars-foot .pb-bars-scale { grid-column: 2; }
+.pb-fx .pb-bars-scale { position: relative; height: 12px; border-bottom: 1px solid hsl(var(--border)); }
+.pb-fx .pb-bars-scale span { position: absolute; top: 0; transform: translateX(-50%); font-size: .6rem; white-space: nowrap; color: hsl(var(--fg-muted)); }
+.pb-fx .pb-bars-track { position: relative; border-left: 1px solid hsl(var(--border)); overflow: visible; }
+.pb-fx .pb-bars-zero { position: absolute; top: -2px; bottom: -2px; width: 1px; background: hsl(var(--fg-muted)); display: block; }
