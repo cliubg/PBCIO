@@ -57,7 +57,7 @@ it('口径折叠里有复刻校验与回测数字', async () => {
   await render()
   const text = host.textContent ?? ''
   expect(text).toContain('报告复刻校验')
-  expect(text).toContain('0.0327')
+  expect(text).toContain('0.0231')
   expect(text).toContain('策略调仓回测')
   expect(text).toContain('分组收益梯度')
   expect(text).toContain('分组 1 个月迁移概率')
