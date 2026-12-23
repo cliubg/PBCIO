@@ -104,3 +104,17 @@ def test_extra_assistant_tools_for_knowledge_and_framework(tmp_path: Path):
     assert got["framework"]["version"] == 1 and got["baseline"]["version"] == "v2_median"
     names = {item["function"]["name"] for item in assistant_tools.schemas()}
     assert {"research_knowledge_coverage", "research_framework_get"} <= names
+
+
+def test_store_stats_and_active_frameworks(tmp_path: Path):
+    from app.research_core.news import NewsItem
+
+    store = NewsStore(tmp_path / "n.db")
+    assert store.stats() == {"count": 0, "latest": None, "sources": []}
+    store.upsert([NewsItem(source="财联社电报", source_kind="test", title="测试", url="https://example.com/1",
+                           published_at="2026-12-23T00:00:00Z", fetched_at="2026-12-23T01:00:00Z", raw_id="1")])
+    assert store.stats()["count"] == 1 and store.stats()["sources"] == ["财联社电报"]
+    fw = FrameworkStore(tmp_path / "f.db")
+    fw.register_baseline("m", "v1", {"k": 1})
+    fw.initialize("测试框架", "m", "v1", {"dimensions": ["动量"]})
+    assert [f["name"] for f in fw.active_frameworks()] == ["测试框架"]
