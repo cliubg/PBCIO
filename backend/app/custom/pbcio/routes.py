@@ -669,3 +669,53 @@ def research_coverage_map(request: Request):
 
     service = _service(request)
     return {"assets": evaluate_asset_coverage(service.store.coverage())}
+
+
+class FrameworkChangeRequest(BaseModel):
+    changes: dict[str, Any]
+    note: str = ""
+
+
+def _framework_store(request: Request):
+    from app.research_core.framework import FrameworkStore
+
+    repo = getattr(request.app.state, "repo", None)
+    if repo is None:
+        raise HTTPException(status_code=503, detail="数据目录不可用")
+    return FrameworkStore(Path(repo.store.data_dir) / "user_data" / "research_core" / "frameworks.db")
+
+
+@router.post("/research/framework/{name}/propose")
+def research_framework_propose(request: Request, name: str, body: FrameworkChangeRequest):
+    """提交分析框架反馈草稿；不立即生效，等待 confirm 明确确认。"""
+    from app.research_core.framework import FrameworkError
+
+    try:
+        return {"draft": _framework_store(request).propose(name, body.changes, note=body.note)}
+    except FrameworkError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/research/framework/confirm/{version_id}")
+def research_framework_confirm(request: Request, version_id: str):
+    """确认草稿并生效；底层方法与口径基线不能被本接口修改。"""
+    from app.research_core.framework import FrameworkError
+
+    try:
+        return {"framework": _framework_store(request).confirm(version_id)}
+    except FrameworkError as exc:
+        status = 404 if "未找到" in str(exc) else 400
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
+
+
+@router.post("/research/framework/{name}/rollback/{target_version}")
+def research_framework_rollback(request: Request, name: str, target_version: int, body: dict | None = None):
+    """回滚到历史版本：生成新的生效版本，保留完整版本历史。"""
+    from app.research_core.framework import FrameworkError
+
+    try:
+        note = str((body or {}).get("note") or "")
+        return {"framework": _framework_store(request).rollback(name, target_version, note=note)}
+    except FrameworkError as exc:
+        status = 404 if "未找到" in str(exc) else 400
+        raise HTTPException(status_code=status, detail=str(exc)) from exc

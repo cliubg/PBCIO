@@ -13,6 +13,7 @@ import json
 import sys
 from pathlib import Path
 
+from .knowledge import import_markdown_dir, topic_coverage
 from .news import CLSTelegraphProvider, NewsError, NewsStore, RssNewsProvider, fetch_and_store
 
 
@@ -44,6 +45,15 @@ def main(argv: list[str] | None = None) -> int:
     recent.add_argument("--limit", type=int, default=20)
     recent.add_argument("--source", default="")
 
+    kb_import = sub.add_parser("kb-import", help="导入 Markdown 知识库归档")
+    kb_import.add_argument("--root", required=True)
+    kb_import.add_argument("--db", default="data/news.db")
+    kb_import.add_argument("--source", default="研究归档")
+
+    topics = sub.add_parser("topics", help="扫描专题词覆盖情况")
+    topics.add_argument("--topics", required=True, help="逗号分隔主题词")
+    topics.add_argument("--db", default="data/news.db")
+
     args = parser.parse_args(argv)
     try:
         store = NewsStore(args.db)
@@ -57,6 +67,13 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "search":
             _print(store.search(args.query, limit=args.limit, source=args.source))
+            return 0
+        if args.command == "kb-import":
+            print(json.dumps(import_markdown_dir(store, args.root, default_source=args.source), ensure_ascii=False, indent=2))
+            return 0
+        if args.command == "topics":
+            terms = [part.strip() for part in args.topics.replace("，", ",").split(",") if part.strip()]
+            print(json.dumps(topic_coverage(store, terms), ensure_ascii=False, indent=2))
             return 0
         _print(store.recent(limit=args.limit, source=args.source))
         return 0
