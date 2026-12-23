@@ -75,3 +75,17 @@ def test_prompt_declares_index_quotes_as_percent() -> None:
     assert lines
     assert all("百分数" in line and "change_pct" in line for line in lines)
     assert any("get_market_overview" in line for line in lines)
+
+
+def test_workspace_prompt_asks_for_plain_qualitative_explanation() -> None:
+    text = build_system_prompt({"page_id": "ai.workspace", "page": "AI 工作台", "domain": "AI 工作台"})
+    assert "AI 工作台解释资产罗盘任务" in text
+    assert "不要写成指标清单" in text
+    assert "动量看近期趋势强弱" in text
+    assert "get_market_overview" in text
+    assert "不要编造政策、会议、讲话或突发消息" in text
+    assert "至少一半篇幅讲定性逻辑和配置含义" in text
+    assert "500 字以内" in text
+    assert "不要使用 M1、M2、M3、M4" in text
+    assert "中文分组名称" in text
+    assert "不要出现工具名或内部字段名" in text

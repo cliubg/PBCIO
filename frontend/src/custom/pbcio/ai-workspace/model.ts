@@ -123,25 +123,25 @@ export function chartRows(compare: CompassCompare): CompassCompareRow[] {
 
 export function buildSuggestions(compare: CompassCompare, insight = buildInsight(compare)): Suggestion[] {
   const first = insight.highlights[0]
-  const second = insight.highlights[1]
   const byName = new Map(compare.assets.map(row => [row.name, row]))
   const firstRow = first ? byName.get(first.name) : undefined
-  const secondRow = second ? byName.get(second.name) : undefined
   const firstVerb = firstRow
     ? firstRow.to.quad === 'M1' && firstRow.from.quad !== 'M1' ? '为什么升级'
       : firstRow.from.quad === 'M1' && firstRow.to.quad !== 'M1' ? '为什么降级' : '为什么变化'
     : '为什么变化'
-  let secondLabel = second ? `${second.displayName}为什么变化` : '主要驱动是什么'
-  if (secondRow) {
-    const top = dimensionChanges(secondRow).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))[0]
-    if (top && Math.abs(top.diff) >= 0.05) {
-      secondLabel = `${second.displayName}${top.dim}为什么${top.diff > 0 ? '上升' : '下降'}`
-    }
-  }
   return [
-    { label: first ? `${first.displayName}${firstVerb}` : '哪些资产变化最大', prompt: `请解释 ${compare.from_date} 到 ${compare.to_date}，${first ? first.displayName : '变化最大的资产'}的分组和主要驱动变化。` },
-    { label: secondLabel, prompt: `请解释 ${compare.from_date} 到 ${compare.to_date}，${second ? second.displayName : '主要驱动'}为什么发生变化。` },
-    { label: '和上一期比哪些没变', prompt: `对比 ${compare.from_date} 和 ${compare.to_date}，哪些资产分组没有变化？` },
+    {
+      label: first ? `${first.displayName}${firstVerb}，市场发生了什么` : '哪些资产变化最大',
+      prompt: `请用大白话解释 ${compare.from_date} 到 ${compare.to_date}，${first ? first.displayName : '变化最大的资产'}为什么发生变化。先讲这期间的市场环境和资产表现，再用得分变化作证据，最后说对配置意味着什么；不要逐项罗列指标，也不要编造事件。`,
+    },
+    {
+      label: '这轮资产切换对配置意味着什么',
+      prompt: `请把 ${compare.from_date} 到 ${compare.to_date} 的资产强弱切换翻译成易懂的定性分析：当前市场环境发生了什么，哪些力量在推动，配置上意味着什么风险和机会？得分只作证据，不要堆指标。`,
+    },
+    {
+      label: '哪些资产没变，怎么看',
+      prompt: `对比 ${compare.from_date} 和 ${compare.to_date}，哪些资产分组没有变化？请用通俗语言解释它们保持稳定的含义，并结合可得的市场表现说明，不要只念分数。`,
+    },
   ]
 }
 

@@ -56,17 +56,26 @@ describe('AI 协作面板', () => {
   it('流式展示工具标签和正文，并把页面上下文传给助手', async () => {
     mocks.stream.mockImplementation(async function* () {
       yield { type: 'tool_call', call_id: 'c1', name: 'compass_compare_snapshots', args: {} }
+      yield { type: 'tool_call', call_id: 'c2', name: 'research_data', args: {} }
+      yield { type: 'tool_call', call_id: 'c3', name: 'research_data', args: {} }
       yield { type: 'tool_result', call_id: 'c1', name: 'compass_compare_snapshots', ok: true, summary: '已比较', elapsed_ms: 12 }
-      yield { type: 'delta', content: '两期对比已完成。' }
+      yield { type: 'tool_result', call_id: 'c2', name: 'research_data', ok: true, summary: '已读取', elapsed_ms: 12 }
+      yield { type: 'tool_result', call_id: 'c3', name: 'research_data', ok: true, summary: '已读取', elapsed_ms: 12 }
+      yield { type: 'delta', content: '## 结论\n**两期对比已完成。**\n- 市场环境有所变化' }
       yield { type: 'done' }
     })
     await renderPanel()
-    expect(host.textContent).toContain('中债综合为什么升级')
-    const follow = [...host.querySelectorAll('button')].find(button => button.textContent === '中债综合为什么升级')!
+    expect(host.textContent).toContain('中债综合为什么升级，市场发生了什么')
+    const follow = [...host.querySelectorAll('button')].find(button => button.textContent === '中债综合为什么升级，市场发生了什么')!
     await act(async () => { follow.click() })
     await flush()
     expect(host.textContent).toContain('比较两期快照')
-    expect(host.textContent).toContain('两期对比已完成。')
+    expect(host.textContent).toContain('读取研究数据 2 次')
+    expect(host.textContent).not.toContain('research_data')
+    expect(host.querySelector('h2')?.textContent).toContain('结论')
+    expect(host.querySelector('strong')?.textContent).toBe('两期对比已完成。')
+    expect(host.textContent).toContain('市场环境有所变化')
+    expect(host.textContent).not.toContain('## 结论')
     const body = mocks.stream.mock.calls[0][0] as { context: Record<string, unknown> }
     expect(body.context.page_id).toBe('ai.workspace')
     expect(body.context.action_ids).toEqual(['compass_save_decision'])
@@ -79,7 +88,7 @@ describe('AI 协作面板', () => {
       yield { type: 'done' }
     })
     await renderPanel()
-    const follow = [...host.querySelectorAll('button')].find(button => button.textContent === '中债综合为什么升级')!
+    const follow = [...host.querySelectorAll('button')].find(button => button.textContent === '中债综合为什么升级，市场发生了什么')!
     await act(async () => { follow.click() })
     await flush()
     expect(host.textContent).toContain('保存资产罗盘研究结论，需要你的确认')

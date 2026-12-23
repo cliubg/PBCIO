@@ -50,10 +50,14 @@ describe('AI 工作台 model', () => {
 
   it('图表只列出变化资产，推荐问题用真实资产与维度生成', () => {
     expect(chartRows(COMPARE).map(row => row.name)).toEqual(['中债综合', '核心美债', '沪深300'])
-    const labels = buildSuggestions(COMPARE).map(item => item.label)
-    expect(labels[0]).toBe('中债综合为什么升级')
-    expect(labels[1]).toBe('美债反转为什么上升')
-    expect(labels[2]).toBe('和上一期比哪些没变')
+    const suggestions = buildSuggestions(COMPARE)
+    expect(suggestions.map(item => item.label)).toEqual([
+      '中债综合为什么升级，市场发生了什么',
+      '这轮资产切换对配置意味着什么',
+      '哪些资产没变，怎么看',
+    ])
+    expect(suggestions[0].prompt).toContain('市场环境')
+    expect(suggestions[0].prompt).toContain('不要编造事件')
   })
 
   it('默认区间取上一年的最后一个快照', () => {

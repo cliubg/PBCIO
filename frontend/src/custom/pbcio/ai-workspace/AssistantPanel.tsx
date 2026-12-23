@@ -5,6 +5,7 @@ import {
   type AssistantContext,
   type ChatHistoryMessage,
 } from '@/custom/assistant/client'
+import { MarkdownRenderer } from '@/components/financials/MarkdownRenderer'
 import { useAssistantAvailability } from '../ui'
 import type { CompassCompare, ResearchTask } from './api'
 import { buildInsight, buildSuggestions } from './model'
@@ -33,6 +34,19 @@ const TOOL_LABELS: Record<string, string> = {
   compass_task_get: '读取研究任务',
   compass_task_update: '更新研究任务',
   compass_save_decision: '保存研究结论',
+  get_market_overview: '查询市场总览',
+  get_indices: '查询指数行情',
+  get_sector_rotation: '查询板块轮动',
+  get_regime: '查询市场环境',
+  get_abnormal: '查询异动监控',
+  research_catalog: '检索研究目录',
+  research_data: '读取研究数据',
+  research_analysis: '研究计算',
+  research_status: '查询数据状态',
+  get_stock_daily: '查询个股日线',
+  get_stock_quote: '查询个股行情',
+  get_stock_analysis: '个股关键价位分析',
+  get_financials: '查询财务报表',
 }
 
 export function toolLabel(name: string, args: Record<string, unknown> = {}): string {
@@ -40,6 +54,22 @@ export function toolLabel(name: string, args: Record<string, unknown> = {}): str
   if (name === 'compass_get_snapshot' && typeof args.date === 'string' && args.date) return `${base} ${args.date}`
   if (name === 'compass_explain_asset' && typeof args.asset === 'string' && args.asset) return `${base} ${args.asset}`
   return base
+}
+
+function groupedTools(tools: PanelTool[]): Array<{ key: string; label: string; count: number; status: PanelTool['status'] }> {
+  const groups = new Map<string, { key: string; label: string; count: number; status: PanelTool['status'] }>()
+  const rank: Record<PanelTool['status'], number> = { error: 5, denied: 4, awaiting: 3, running: 2, ok: 1 }
+  for (const tool of tools) {
+    const key = tool.label || tool.name
+    const existing = groups.get(key)
+    if (!existing) {
+      groups.set(key, { key, label: tool.label, count: 1, status: tool.status })
+    } else {
+      existing.count += 1
+      if (rank[tool.status] > rank[existing.status]) existing.status = tool.status
+    }
+  }
+  return [...groups.values()]
 }
 
 function uid(): string {
@@ -212,12 +242,12 @@ export function AssistantPanel({
           <div key={message.id} className="pb-aw-msg amsg">
             {message.tools && message.tools.length > 0 && (
               <div className="pb-aw-tools">
-                {message.tools.map(tool => (
-                  <span key={tool.callId} className={`pb-aw-tool is-${tool.status}`} title={tool.name}>{tool.label}</span>
+                {groupedTools(message.tools).map(tool => (
+                  <span key={tool.key} className={`pb-aw-tool is-${tool.status}`}>{tool.label}{tool.count > 1 ? ` ${tool.count} 次` : ''}</span>
                 ))}
               </div>
             )}
-            {message.content && <div className="pb-aw-msg-text">{message.content}</div>}
+            {message.content && <div className="pb-aw-msg-text"><MarkdownRenderer content={message.content} compact /></div>}
             {!message.content && sending && <div className="pb-aw-msg-pending">正在处理…</div>}
           </div>
         ))}

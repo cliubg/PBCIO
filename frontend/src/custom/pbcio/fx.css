@@ -934,7 +934,25 @@ html.dark .pb-fx [role="dialog"][aria-label="AI 本页可做"] {
 .pb-fx .pb-aw-tools { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
 .pb-fx .pb-aw-tool { display: inline-flex; border: 1px solid hsl(var(--gold) / .45); border-radius: 999px; background: hsl(var(--gold) / .08); padding: 1px 6px; font-size: .57rem; color: hsl(var(--gold)); }
 .pb-fx .pb-aw-tool.is-error, .pb-fx .pb-aw-tool.is-denied { border-color: hsl(var(--danger) / .5); background: hsl(var(--danger) / .08); color: hsl(var(--danger)); }
-.pb-fx .pb-aw-msg-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pb-fx .pb-aw-msg-text { white-space: normal; overflow-wrap: anywhere; font-size: .7rem; line-height: 1.65; }
+.pb-fx .pb-aw-msg-text > div > p,
+.pb-fx .pb-aw-msg-text > div > ul li,
+.pb-fx .pb-aw-msg-text > div > ol li { font-size: .7rem !important; line-height: 1.65 !important; color: hsl(var(--fg-primary)) !important; }
+.pb-fx .pb-aw-msg-text > div > p { margin: .38rem 0; }
+.pb-fx .pb-aw-msg-text > div > ul,
+.pb-fx .pb-aw-msg-text > div > ol { margin: .38rem 0; gap: .22rem; }
+.pb-fx .pb-aw-msg-text > div > h1,
+.pb-fx .pb-aw-msg-text > div > h2 { font-size: .8rem !important; line-height: 1.45; margin: .5rem 0 .22rem !important; }
+.pb-fx .pb-aw-msg-text > div > h3,
+.pb-fx .pb-aw-msg-text > div > h4 { font-size: .74rem !important; line-height: 1.45; margin: .42rem 0 .18rem !important; }
+.pb-fx .pb-aw-msg-text table { font-size: .6rem !important; }
+.pb-fx .pb-aw-msg-text th,
+.pb-fx .pb-aw-msg-text td { padding: 3px 5px !important; }
+.pb-fx .pb-aw-msg-text blockquote { margin: .42rem 0 !important; font-size: .66rem !important; padding: 4px 6px !important; }
+.pb-fx .pb-aw-msg-text hr { margin: .55rem 0 !important; }
+.pb-fx .pb-aw-msg-text code { font-size: .62rem; }
+.pb-fx .pb-aw-msg-text > div > :first-child { margin-top: 0 !important; }
+.pb-fx .pb-aw-msg-text > div > :last-child { margin-bottom: 0 !important; }
 .pb-fx .pb-aw-msg-pending { color: hsl(var(--fg-muted)); font-size: .66rem; }
 .pb-fx .pb-aw-follow { display: flex; flex-wrap: wrap; gap: 4px; }
 .pb-fx .pb-aw-follow button {
