@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from app.custom.research_core.framework import FrameworkError, FrameworkStore
-from app.custom.research_core.knowledge import import_markdown_dir, topic_coverage
-from app.custom.research_core.news import NewsStore
+from app.research_core.framework import FrameworkError, FrameworkStore
+from app.research_core.knowledge import import_markdown_dir, topic_coverage
+from app.research_core.news import NewsStore
 
 
 def test_markdown_archive_import_and_topic_coverage(tmp_path: Path):
@@ -65,7 +65,7 @@ def test_framework_feedback_confirm_rollback_and_baseline_lock(tmp_path: Path):
 def test_pbcio_news_tool_reads_archived_citations(tmp_path: Path):
     from types import SimpleNamespace
     from app.custom.pbcio import assistant_tools
-    from app.custom.research_core.news import NewsItem
+    from app.research_core.news import NewsItem
 
     db = tmp_path / "user_data" / "research_core" / "news.db"
     store = NewsStore(db)

@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from app.custom.research_core import news as core
-from app.custom.research_core.news import (
+from app.research_core import news as core
+from app.research_core.news import (
     CLSTelegraphProvider,
     NewsError,
     NewsItem,

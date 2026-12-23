@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.custom.research_core.coverage import evaluate_asset_coverage
+from app.research_core.coverage import evaluate_asset_coverage
 
 
 def test_coverage_map_reports_ready_missing_and_non_portable_source():

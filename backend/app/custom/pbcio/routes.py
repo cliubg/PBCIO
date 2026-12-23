@@ -615,7 +615,7 @@ def compass_asset(name: str, date: str = ""):
 
 
 def _research_core_store(request: Request):
-    from app.custom.research_core.news import NewsStore
+    from app.research_core.news import NewsStore
 
     repo = getattr(request.app.state, "repo", None)
     if repo is None:
@@ -640,7 +640,7 @@ def research_news(request: Request, query: str = "", source: str = "", limit: in
 @router.get("/research/knowledge/coverage")
 def research_knowledge_coverage(request: Request, topics: str = ""):
     """按主题词扫描知识库归档覆盖；主题词用逗号分隔。"""
-    from app.custom.research_core.knowledge import topic_coverage
+    from app.research_core.knowledge import topic_coverage
 
     terms = [part.strip() for part in topics.replace("，", ",").split(",") if part.strip()]
     return {"topics": topic_coverage(_research_core_store(request), terms)}
@@ -649,7 +649,7 @@ def research_knowledge_coverage(request: Request, topics: str = ""):
 @router.get("/research/framework/{name}")
 def research_framework(request: Request, name: str):
     """读取当前生效的分析框架和版本历史；底层基线单独返回。"""
-    from app.custom.research_core.framework import FrameworkStore
+    from app.research_core.framework import FrameworkStore
 
     repo = getattr(request.app.state, "repo", None)
     if repo is None:
@@ -665,7 +665,7 @@ def research_framework(request: Request, name: str):
 @router.get("/research/coverage-map")
 def research_coverage_map(request: Request):
     """按资产类别检查数据管理覆盖，显式返回缺失数据源及不可移植的本机快照来源。"""
-    from app.custom.research_core.coverage import evaluate_asset_coverage
+    from app.research_core.coverage import evaluate_asset_coverage
 
     service = _service(request)
     return {"assets": evaluate_asset_coverage(service.store.coverage())}

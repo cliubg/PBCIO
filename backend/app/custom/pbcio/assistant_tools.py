@@ -243,7 +243,7 @@ def compass_explain_asset(args: dict, ctx) -> dict:
 def research_news_search(args: dict, ctx) -> dict:
     """读取资讯与知识库中的已归档条目，返回带出处字段的引用。"""
     from pathlib import Path
-    from app.custom.research_core.news import NewsStore
+    from app.research_core.news import NewsStore
 
     if ctx.data_dir is None:
         raise ValueError("研究数据目录未就绪")
