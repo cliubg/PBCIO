@@ -443,3 +443,60 @@ def fetch_and_store(provider: NewsProvider, store: NewsStore, *, limit: int = 20
         **stats,
         "items": [item.citation() for item in items],
     }
+
+
+class AkshareStockNewsProvider:
+    """东方财富个股新闻适配器（可选依赖 akshare；按需导入，不作为内核必需依赖）。"""
+
+    def __init__(self, symbol: str, *, source_name: str = "东方财富个股新闻", limit: int = 20) -> None:
+        self.symbol = str(symbol or "").strip()
+        if not self.symbol:
+            raise NewsError("akshare 个股新闻需要股票代码")
+        self.source = source_name
+        self.limit = max(1, min(int(limit), 50))
+
+    def parse(self, records: list[dict[str, Any]], *, fetched_at: str | None = None) -> list[NewsItem]:
+        fetched = fetched_at or now_iso()
+        items: list[NewsItem] = []
+        for row in records:
+            if not isinstance(row, dict):
+                continue
+            title = str(row.get("新闻标题") or "").strip()
+            url = str(row.get("新闻链接") or "").strip()
+            content = str(row.get("新闻内容") or "").strip()
+            if not title or not url:
+                continue
+            published = str(row.get("发布时间") or "").strip()
+            if published and "+" not in published and not published.endswith("Z"):
+                published = published.replace(" ", "T") + "+08:00"
+            source = clean_text(row.get("文章来源")) or self.source
+            tags = tuple(t for t in (str(row.get("关键词") or "").strip(), self.symbol) if t)
+            try:
+                items.append(NewsItem(
+                    source=source,
+                    source_kind="akshare_em",
+                    title=title,
+                    url=url,
+                    published_at=published,
+                    fetched_at=fetched,
+                    summary=clean_text(content, 300),
+                    content=content,
+                    tags=tags,
+                    raw_id=url,
+                ))
+            except NewsError:
+                continue
+        return items[: self.limit]
+
+    def fetch(self, limit: int | None = None) -> list[NewsItem]:
+        try:
+            import akshare as ak  # type: ignore[import-not-found]
+        except ImportError as exc:
+            raise NewsError("未安装 akshare（可选依赖）；安装后再启用东方财富个股新闻适配器") from exc
+        count = max(1, min(int(limit or self.limit), 50))
+        try:
+            frame = ak.stock_news_em(symbol=self.symbol)
+            records = frame.to_dict(orient="records") if hasattr(frame, "to_dict") else list(frame)
+        except Exception as exc:  # noqa: BLE001
+            raise NewsError(f"akshare 抓取失败：{exc}") from exc
+        return self.parse(records)[:count]

@@ -140,3 +140,21 @@ def test_fetch_and_store_returns_source_stats(tmp_path: Path):
     assert result["source"] == "测试源"
     assert result["fetched"] == 1 and result["inserted"] == 1
     assert result["items"][0]["title"] == "测试资讯"
+
+
+def test_akshare_stock_news_parser_keeps_source_author_and_link():
+    from app.research_core.news import AkshareStockNewsProvider
+
+    provider = AkshareStockNewsProvider("600519.SH")
+    items = provider.parse([{
+        "关键词": "600519", "新闻标题": "贵州茅台实施中期分红", "新闻内容": "公司实施中期权益分派。",
+        "发布时间": "2026-12-11 18:07:57", "文章来源": "证券时报",
+        "新闻链接": "http://finance.eastmoney.com/a/202612113953596480.html",
+    }], fetched_at="2026-12-23T01:00:00Z")
+    assert len(items) == 1
+    item = items[0]
+    assert item.source == "证券时报"
+    assert item.source_kind == "akshare_em"
+    assert item.published_at == "2026-12-11T10:07:57+00:00"
+    assert item.url.startswith("http://finance.eastmoney.com/")
+    assert item.tags == ("600519", "600519.SH")

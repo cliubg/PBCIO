@@ -7,6 +7,7 @@ from .framework import FrameworkError, FrameworkStore
 from .metrics import MetricsError, fund_performance_windows, performance_summary, weighted_contributions
 from .knowledge import import_markdown_dir, import_markdown_file, topic_coverage
 from .news import (
+    AkshareStockNewsProvider,
     CLSTelegraphProvider,
     NewsError,
     NewsItem,
@@ -16,6 +17,7 @@ from .news import (
 )
 
 __all__ = [
+    "AkshareStockNewsProvider",
     "CLSTelegraphProvider",
     "FrameworkError",
     "FrameworkStore",

@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 from .knowledge import import_markdown_dir, topic_coverage
-from .news import CLSTelegraphProvider, NewsError, NewsStore, RssNewsProvider, fetch_and_store
+from .news import AkshareStockNewsProvider, CLSTelegraphProvider, NewsError, NewsStore, RssNewsProvider, fetch_and_store
 
 
 def _print(items, *, as_json: bool = True) -> None:
@@ -27,12 +27,13 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     fetch = sub.add_parser("fetch", help="抓取并写入资讯库")
-    fetch.add_argument("--provider", choices=("cls", "rss"), required=True)
+    fetch.add_argument("--provider", choices=("cls", "rss", "akshare-em"), required=True)
     fetch.add_argument("--db", default="data/news.db")
     fetch.add_argument("--limit", type=int, default=20)
     fetch.add_argument("--url", default="", help="RSS 地址；provider 为 rss 时必填")
     fetch.add_argument("--source", default="", help="来源名称；provider 为 rss 时必填")
     fetch.add_argument("--category", default="", help="财联社电报分类：red、announcement、watch、hk_us、fund、remind")
+    fetch.add_argument("--symbol", default="", help="股票代码；provider 为 akshare-em 时必填")
 
     search = sub.add_parser("search", help="检索已归档资讯并输出来源引用")
     search.add_argument("--query", required=True)
@@ -60,6 +61,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "fetch":
             if args.provider == "cls":
                 provider = CLSTelegraphProvider(category=args.category)
+            elif args.provider == "akshare-em":
+                provider = AkshareStockNewsProvider(args.symbol, limit=args.limit)
             else:
                 provider = RssNewsProvider(source=args.source, url=args.url)
             result = fetch_and_store(provider, store, limit=args.limit)
