@@ -21,6 +21,7 @@ type AnySlotContext = FrontendSlotContextMap[keyof FrontendSlotContextMap]
 // 与核心侧栏导航文案保持一致的轻量映射(仅用于上下文提示, 展示不走这里)。
 const PAGE_LABELS: Record<string, string> = {
   '/': '看板',
+  '/ai-workspace': 'AI 工作台',
   '/market-dashboard': '市场看板',
   '/watchlist': '自选',
   '/screener': '策略',
@@ -90,7 +91,7 @@ export function AssistantLauncher(props: AnySlotContext) {
 
   return (
     <>
-      <AssistantFloatingButton />
+      <AssistantFloatingButton hidden={pathname === '/ai-workspace'} />
       {/* Keep the drawer mounted after first use to preserve its exit animation. */}
       {(open || drawerLoaded) && <Suspense fallback={null}><AssistantDrawer /></Suspense>}
     </>

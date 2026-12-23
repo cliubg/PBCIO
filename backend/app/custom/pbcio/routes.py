@@ -570,3 +570,44 @@ def save_reminder(request: Request, body: ReminderRequest):
         return _service(request).save_reminder(body.symbol, body.level, body.direction, reminder_id=body.reminder_id, enabled=body.enabled)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+# ---------- 资产罗盘只读接口（页面与 AI 助手共用） ----------
+@router.get("/compass/snapshots")
+def compass_snapshots():
+    from . import compass
+
+    try:
+        return compass.list_snapshots()
+    except ValueError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
+@router.get("/compass/snapshot")
+def compass_snapshot(date: str = ""):
+    from . import compass
+
+    try:
+        return compass.get_snapshot(date or None)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.get("/compass/compare")
+def compass_compare(from_date: str, to_date: str):
+    from . import compass
+
+    try:
+        return compass.compare_snapshots(from_date, to_date)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.get("/compass/asset")
+def compass_asset(name: str, date: str = ""):
+    from . import compass
+
+    try:
+        return compass.explain_asset(name, date or None)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc

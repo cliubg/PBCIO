@@ -213,6 +213,75 @@ def quant_accounts(args: dict, ctx) -> dict:
     return {"formal_enabled": result["formal_enabled"], "accounts": [{key: account.get(key) for key in ("id", "name", "strategies", "account_kind", "execution_policy", "assumptions", "history_runs", "is_account")} for account in result["accounts"]]}
 
 
+def compass_list_snapshots(args: dict, ctx) -> dict:
+    from . import compass
+
+    return compass.list_snapshots()
+
+
+def compass_get_snapshot(args: dict, ctx) -> dict:
+    from . import compass
+
+    date = str(args.get("date") or "").strip() or None
+    return compass.get_snapshot(date)
+
+
+def compass_compare_snapshots(args: dict, ctx) -> dict:
+    from . import compass
+
+    return compass.compare_snapshots(str(args["from_date"]), str(args["to_date"]))
+
+
+def compass_explain_asset(args: dict, ctx) -> dict:
+    from . import compass
+
+    date = str(args.get("date") or "").strip() or None
+    return compass.explain_asset(str(args["asset"]), date)
+
+
+def _task_dir(ctx) -> str:
+    if ctx.data_dir is None:
+        raise ValueError("研究数据目录未就绪")
+    return str(ctx.data_dir)
+
+
+def compass_task_create(args: dict, ctx) -> dict:
+    from app.custom.assistant import tasks
+
+    return tasks.create_task(_task_dir(ctx), args)
+
+
+def compass_task_get(args: dict, ctx) -> dict:
+    from app.custom.assistant import tasks
+
+    return tasks.get_task(_task_dir(ctx), str(args["task_id"]))
+
+
+def compass_task_update(args: dict, ctx) -> dict:
+    from app.custom.assistant import tasks
+
+    patch = {k: v for k, v in args.items() if k != "task_id"}
+    return tasks.update_task(_task_dir(ctx), str(args["task_id"]), patch)
+
+
+def compass_save_decision(args: dict, ctx) -> dict:
+    from app.custom.assistant import tasks
+
+    data_dir = _task_dir(ctx)
+    note = str(args.get("decision_note") or args.get("conclusion") or "").strip()
+    if not note:
+        raise ValueError("决策记录不能为空")
+    task_id = str(args.get("task_id") or "").strip()
+    fields = {k: args[k] for k in ("title", "goal", "page_id", "method", "method_version", "params", "data_cutoff", "snapshot_ref", "result_summary", "conclusion") if k in args}
+    if not task_id:
+        fields.setdefault("title", "资产罗盘研究结论")
+        fields.setdefault("method", "asset_compass")
+        created = tasks.create_task(data_dir, fields)
+        task_id = created["task"]["id"]
+    result = tasks.record_decision(data_dir, task_id, note, fields)
+    return {**result, "action_ok": True, "action": "compass_save_decision"}
+
+
 def schemas() -> list[dict[str, Any]]:
     string = {"type": "string"}
     common = {"symbol": string, "start_date": string, "end_date": string}
@@ -289,6 +358,16 @@ def schemas() -> list[dict[str, Any]]:
         ),
         ("research_quant_accounts", "读取原在用模拟台账、共享引擎演练账与历史研究曲线。遵循每个账户的assumptions，不把不含现金的原nav当账户总权益，不把ETF同日回溯研究曲线当可执行成交绩效；不同账户不合并。", {"account_id": string}, []),
     ]
+    definitions.extend([
+        ("compass_list_snapshots", "列出资产罗盘全部可用快照日期，返回最新日期与方法版本。", {}, []),
+        ("compass_get_snapshot", "读取指定日期或最新一期的资产罗盘快照，返回 11 类资产五维得分、胜率、赔率、分组和分界值。", {"date": string}, []),
+        ("compass_compare_snapshots", "比较资产罗盘任意两期快照，返回每类资产的胜率赔率变化与分组变化。", {"from_date": string, "to_date": string}, ["from_date", "to_date"]),
+        ("compass_explain_asset", "读取资产罗盘某资产在指定日期的五维得分、胜率赔率、分组和数据日期。", {"asset": string, "date": string}, ["asset"]),
+        ("compass_task_create", "创建本地研究任务并返回任务编号，保存标题、目标、方法、参数和快照信息。", {"title": string, "goal": string, "page_id": string, "method": string, "method_version": string, "params": {"type": "object"}, "data_cutoff": string, "snapshot_ref": string, "result_summary": string, "conclusion": string}, ["title"]),
+        ("compass_task_get", "按任务编号读取研究任务详情。", {"task_id": string}, ["task_id"]),
+        ("compass_task_update", "更新研究任务的结论、状态、参数或结果摘要。", {"task_id": string, "goal": string, "params": {"type": "object"}, "result_summary": string, "conclusion": string, "status": string}, ["task_id"]),
+        ("compass_save_decision", "将资产罗盘研究结论保存到研究任务并写入决策记录。属于写动作，必须经用户确认后执行。", {"task_id": string, "title": string, "goal": string, "method": string, "method_version": string, "params": {"type": "object"}, "data_cutoff": string, "snapshot_ref": string, "result_summary": string, "conclusion": string, "decision_note": string}, []),
+    ])
     return [{
         "type": "function",
         "function": {"name": name, "description": description, "parameters": {"type": "object", "properties": properties, "required": required}},
@@ -314,6 +393,14 @@ HANDLERS = {
     "research_quant_acknowledge": quant_acknowledge,
     "research_quant_history": quant_history,
     "research_quant_accounts": quant_accounts,
+    "compass_list_snapshots": compass_list_snapshots,
+    "compass_get_snapshot": compass_get_snapshot,
+    "compass_compare_snapshots": compass_compare_snapshots,
+    "compass_explain_asset": compass_explain_asset,
+    "compass_task_create": compass_task_create,
+    "compass_task_get": compass_task_get,
+    "compass_task_update": compass_task_update,
+    "compass_save_decision": compass_save_decision,
 }
 
 

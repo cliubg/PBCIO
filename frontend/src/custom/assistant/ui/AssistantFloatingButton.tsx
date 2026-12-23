@@ -58,7 +58,7 @@ function savePos(pos: BallPos) {
   } catch { /* 存储不可用时仅内存态 */ }
 }
 
-export function AssistantFloatingButton() {
+export function AssistantFloatingButton({ hidden = false }: { hidden?: boolean } = {}) {
   const { open, sending, fabVisible } = useAssistantStore()
   const [pos, setPos] = useState<BallPos>(() => loadPos())
   const ballRef = useRef<HTMLButtonElement>(null)
@@ -73,7 +73,7 @@ export function AssistantFloatingButton() {
   }, [])
 
   // 关闭显示时不渲染 (须在全部 hooks 之后 return, 避免 hooks 数量变化)。
-  if (!fabVisible) return null
+  if (!fabVisible || hidden) return null
 
   const onPointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
     const rect = ballRef.current?.getBoundingClientRect()

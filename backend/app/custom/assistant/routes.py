@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 
 from app.custom.assistant import actions as assistant_actions
 from app.custom.assistant import sessions as assistant_sessions
+from app.custom.assistant import tasks as assistant_tasks
 from app.custom.assistant import tools as assistant_tools
 from app.custom.assistant.chat_service import chat_stream
 from app.custom.assistant.engine_research import EngineResearchSelection
@@ -176,5 +177,49 @@ def build_router() -> APIRouter:
             "decision": "approved" if req.approve else "denied",
             "duplicate": resolution == "duplicate",
         }
+
+    def _task_data_dir(request: Request) -> Path:
+        repo = getattr(request.app.state, "repo", None)
+        if repo is None:
+            raise HTTPException(status_code=503, detail="数据目录不可用")
+        return Path(repo.store.data_dir)
+
+    @router.get("/tasks")
+    def list_tasks(request: Request) -> dict:
+        return assistant_tasks.list_tasks(_task_data_dir(request))
+
+    @router.post("/tasks")
+    def create_task(request: Request, body: dict) -> dict:
+        try:
+            return assistant_tasks.create_task(_task_data_dir(request), body)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.get("/tasks/{task_id}")
+    def get_task(request: Request, task_id: str) -> dict:
+        try:
+            return assistant_tasks.get_task(_task_data_dir(request), task_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @router.patch("/tasks/{task_id}")
+    def update_task(request: Request, task_id: str, body: dict) -> dict:
+        try:
+            return assistant_tasks.update_task(_task_data_dir(request), task_id, body)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.post("/tasks/{task_id}/decisions")
+    def append_task_decision(request: Request, task_id: str, body: dict) -> dict:
+        note = str(body.get("note") or body.get("decision_note") or body.get("conclusion") or "").strip()
+        fields = {
+            k: body[k] for k in ("title", "goal", "page_id", "method", "method_version", "params", "data_cutoff", "snapshot_ref", "result_summary", "conclusion")
+            if k in body
+        }
+        try:
+            return assistant_tasks.record_decision(_task_data_dir(request), task_id, note, fields)
+        except ValueError as exc:
+            status = 404 if "未找到" in str(exc) else 400
+            raise HTTPException(status_code=status, detail=str(exc)) from exc
 
     return router
