@@ -2295,6 +2295,48 @@ class ResearchService:
         warnings = ["收益版本不同或尚未核实，仅展示原序列变动，不据此直接计算同口径超额收益"] if len(bases) > 1 or any("unverified" in str(basis) for basis in bases) else []
         return {"series": output, "start_date": ordered[0], "end_date": ordered[-1], "basis": 100, "warnings": warnings}
 
+    def fund_timing_metrics(self, symbol: str, benchmark: str = "000300.SH", start: str = "", end: str = "") -> dict:
+        """用 Fund NAV 与基准日线计算 Treynor-Mazuy 择时回归；标注为自算口径。"""
+        from app.research_core.fund_analytics import compute_timing_metrics
+        from app.research_core.metrics import MetricsError
+
+        nav = self.observations("fund_nav", symbol, start=start, end=end)["rows"]
+        prices = self.observations("daily", benchmark, start=start, end=end)["rows"]
+        rows = [
+            {"date": row.get("date"), "nav": row.get("adj_nav") if isinstance(row.get("adj_nav"), (int, float)) else row.get("unit_nav")}
+            for row in nav if isinstance(row.get("adj_nav"), (int, float)) or isinstance(row.get("unit_nav"), (int, float))
+        ]
+        try:
+            row = compute_timing_metrics(rows, prices, benchmark=benchmark, symbol=symbol)
+        except MetricsError as exc:
+            return {"symbol": symbol, "row": None, "reason": str(exc), "source": nav[-1].get("source") if nav else None}
+        return {"symbol": symbol, "row": row, "source": nav[-1].get("source") if nav else None, "benchmark_source": prices[-1].get("source") if prices else None, "note": "公开净值与基准日线回归自算，不是 Wind 原口径"}
+
+    def fund_style_exposures(self, symbol: str, factors: dict[str, str], source: str = "", start: str = "", end: str = "") -> dict:
+        """用基金 NAV 与五类风格指数日线计算风格暴露回归；标注为自算口径。"""
+        from app.research_core.fund_analytics import compute_style_exposures
+        from app.research_core.metrics import MetricsError
+
+        missing = [key for key in ("lv", "lg", "sv", "sg", "bond") if not str(factors.get(key) or "").strip()]
+        if missing:
+            return {"symbol": symbol, "row": None, "reason": "缺少风格因子代码：" + "、".join(missing)}
+        nav = self.observations("fund_nav", symbol, start=start, end=end)["rows"]
+        rows = [
+            {"date": row.get("date"), "nav": row.get("adj_nav") if isinstance(row.get("adj_nav"), (int, float)) else row.get("unit_nav")}
+            for row in nav if isinstance(row.get("adj_nav"), (int, float)) or isinstance(row.get("unit_nav"), (int, float))
+        ]
+        factor_rows: dict[str, list[dict]] = {}
+        for key in ("lv", "lg", "sv", "sg", "bond"):
+            try:
+                factor_rows[key] = self.observations("daily", str(factors[key]), source=source, start=start, end=end)["rows"]
+            except Exception as exc:  # noqa: BLE001
+                return {"symbol": symbol, "row": None, "reason": f"因子 {key} 读取失败：{exc}"}
+        try:
+            row = compute_style_exposures(rows, factor_rows, symbol=symbol)
+        except MetricsError as exc:
+            return {"symbol": symbol, "row": None, "reason": str(exc)}
+        return {"symbol": symbol, "row": row, "source": nav[-1].get("source") if nav else None, "factors": factors, "note": "公开净值与风格指数回归自算，不是 Wind 原口径"}
+
     def fund_performance_windows(self, symbol: str, as_of: str = "") -> dict:
         """从已发布复权净值计算基金常见窗口收益，替代本机快照的基金业绩表口径。"""
         from app.research_core.metrics import MetricsError, fund_performance_windows

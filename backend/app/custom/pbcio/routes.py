@@ -534,6 +534,19 @@ def fund_performance_windows_route(request: Request, symbol: str, as_of: str = "
     return _service(request).fund_performance_windows(symbol, as_of)
 
 
+@router.get("/funds/{symbol}/timing")
+def fund_timing_route(request: Request, symbol: str, benchmark: str = "000300.SH", start_date: str = "", end_date: str = ""):
+    """Treynor-Mazuy 择时回归：公开净值与基准日线自算，非 Wind 原口径。"""
+    return _service(request).fund_timing_metrics(symbol, benchmark, start_date, end_date)
+
+
+@router.get("/funds/{symbol}/style")
+def fund_style_route(request: Request, symbol: str, lv: str, lg: str, sv: str, sg: str, bond: str,
+                     source: str = "", start_date: str = "", end_date: str = ""):
+    """五因子风格暴露回归：需提供五类风格指数代码，公开数据自算，非 Wind 原口径。"""
+    return _service(request).fund_style_exposures(symbol, {"lv": lv, "lg": lg, "sv": sv, "sg": sg, "bond": bond}, source, start_date, end_date)
+
+
 @router.get("/futures-basis")
 def basis(
     request: Request, contract: str, spot: str, expiry_date: date,

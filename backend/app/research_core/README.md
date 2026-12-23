@@ -41,3 +41,4 @@ PBCIO 后端已接入只读接口：`/api/custom/pbcio/research/news`、`/api/cu
 - `AkshareStockNewsProvider`（可选依赖 akshare）：适配东方财富个股新闻，保留文章来源、发布时间和原文链接；未安装 akshare 时明确报错，不影响必需内核。
 
 框架命令行：`python -m app.research_core framework --db data/frameworks.db init --name 资产配置框架 --baseline-method asset_compass --baseline-version v2 --spec '{"dimensions":["动量"]}'`；支持 `propose`、`confirm`、`rollback`、`show`。
+- `fund_analytics.py`：基金择时（Treynor-Mazuy 二次项回归）与五因子风格暴露回归；标注为公开净值与指数自算口径，不冒充 Wind 原口径。

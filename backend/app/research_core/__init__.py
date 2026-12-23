@@ -4,6 +4,7 @@
 """
 from .coverage import evaluate_asset_coverage
 from .framework import FrameworkError, FrameworkStore
+from .fund_analytics import compute_style_exposures, compute_timing_metrics
 from .funds import PublicFundScaleProvider, normalize_exchange_etf_scale, normalize_sina_fund_scale
 from .metrics import MetricsError, fund_performance_windows, performance_summary, weighted_contributions
 from .knowledge import import_markdown_dir, import_markdown_file, topic_coverage
@@ -28,6 +29,8 @@ __all__ = [
     "RssNewsProvider",
     "evaluate_asset_coverage",
     "MetricsError",
+    "compute_style_exposures",
+    "compute_timing_metrics",
     "PublicFundScaleProvider",
     "normalize_exchange_etf_scale",
     "normalize_sina_fund_scale",
