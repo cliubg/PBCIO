@@ -263,6 +263,50 @@ def research_news_search(args: dict, ctx) -> dict:
         ],
     }
 
+
+def research_knowledge_coverage(args: dict, ctx) -> dict:
+    """扫描知识库归档对主题词的覆盖情况，返回匹配数量、来源和最新日期。"""
+    from pathlib import Path
+    from app.research_core.knowledge import topic_coverage
+    from app.research_core.news import NewsStore
+
+    if ctx.data_dir is None:
+        raise ValueError("研究数据目录未就绪")
+    raw = args.get("topics")
+    if isinstance(raw, str):
+        topics = [part.strip() for part in raw.replace("，", ",").split(",") if part.strip()]
+    elif isinstance(raw, list):
+        topics = [str(item).strip() for item in raw if str(item).strip()]
+    else:
+        topics = []
+    if not topics:
+        raise ValueError("缺少主题词")
+    db_path = Path(ctx.data_dir) / "user_data" / "research_core" / "news.db"
+    if not db_path.exists():
+        return {"topics": [{"topic": term, "covered": False, "matches": 0, "sources": [], "latest": None, "items": []} for term in topics]}
+    return {"topics": topic_coverage(NewsStore(db_path), topics[:20])}
+
+
+def research_framework_get(args: dict, ctx) -> dict:
+    """读取当前生效的分析框架、版本历史和不可变的方法基线。"""
+    from pathlib import Path
+    from app.research_core.framework import FrameworkStore
+
+    if ctx.data_dir is None:
+        raise ValueError("研究数据目录未就绪")
+    name = str(args.get("name") or "").strip()
+    if not name:
+        raise ValueError("缺少分析框架名称")
+    store = FrameworkStore(Path(ctx.data_dir) / "user_data" / "research_core" / "frameworks.db")
+    active = store.active(name)
+    if active is None:
+        raise ValueError(f"未找到分析框架 {name}")
+    return {
+        "framework": active,
+        "versions": store.versions(name),
+        "baseline": store.get_baseline(active["baseline_method"], active["baseline_version"]),
+    }
+
 def _task_dir(ctx) -> str:
     if ctx.data_dir is None:
         raise ValueError("研究数据目录未就绪")
@@ -384,6 +428,8 @@ def schemas() -> list[dict[str, Any]]:
     ]
     definitions.extend([
         ("research_news_search", "查询已归档的资讯和知识库条目，返回标题、来源、发布时间、原文链接和摘要，用于带出处的定性分析；资讯库为空时不得编造新闻。", {"query": string, "source": string, "limit": {"type": "integer"}}, []),
+        ("research_knowledge_coverage", "扫描知识库归档对一组主题词的覆盖情况，返回是否已有覆盖、匹配数量、来源和最新日期。", {"topics": {"type": "array", "items": string}}, ["topics"]),
+        ("research_framework_get", "读取当前生效的分析框架、历史版本和不可变的方法口径基线。", {"name": string}, ["name"]),
         ("compass_list_snapshots", "列出资产罗盘全部可用快照日期，返回最新日期与方法版本。", {}, []),
         ("compass_get_snapshot", "读取指定日期或最新一期的资产罗盘快照，返回 11 类资产五维得分、胜率、赔率、分组和分界值。", {"date": string}, []),
         ("compass_compare_snapshots", "比较资产罗盘任意两期快照，返回每类资产的胜率赔率变化与分组变化。", {"from_date": string, "to_date": string}, ["from_date", "to_date"]),
@@ -419,6 +465,8 @@ HANDLERS = {
     "research_quant_history": quant_history,
     "research_quant_accounts": quant_accounts,
     "research_news_search": research_news_search,
+    "research_knowledge_coverage": research_knowledge_coverage,
+    "research_framework_get": research_framework_get,
     "compass_list_snapshots": compass_list_snapshots,
     "compass_get_snapshot": compass_get_snapshot,
     "compass_compare_snapshots": compass_compare_snapshots,

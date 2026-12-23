@@ -80,3 +80,27 @@ def test_pbcio_news_tool_reads_archived_citations(tmp_path: Path):
     assert out["items"][0]["source"] == "财联社电报"
     assert out["items"][0]["published_at"] == "2026-12-23T02:00:00+00:00"
     assert "research_news_search" in {item["function"]["name"] for item in assistant_tools.schemas()}
+
+
+def test_extra_assistant_tools_for_knowledge_and_framework(tmp_path: Path):
+    from types import SimpleNamespace
+    from app.custom.pbcio import assistant_tools
+    from app.research_core.framework import FrameworkStore
+    from app.research_core.news import NewsItem
+
+    store = NewsStore(tmp_path / "user_data" / "research_core" / "news.db")
+    store.upsert([NewsItem(
+        source="财联社", source_kind="rss", title="黄金配置专题",
+        url="https://example.com/gold", published_at="2026-12-22T00:00:00Z",
+        fetched_at="2026-12-23T00:00:00Z", raw_id="gold", content="黄金与实际利率",
+    )])
+    fw = FrameworkStore(tmp_path / "user_data" / "research_core" / "frameworks.db")
+    fw.register_baseline("asset_compass", "v2_median", {"weights": {"动量": 0.8}})
+    fw.initialize("资产配置框架", "asset_compass", "v2_median", {"dimensions": ["动量"]})
+    ctx = SimpleNamespace(data_dir=tmp_path)
+    cov = assistant_tools.research_knowledge_coverage({"topics": ["黄金", "原油"]}, ctx)
+    assert cov["topics"][0]["covered"] is True and cov["topics"][1]["covered"] is False
+    got = assistant_tools.research_framework_get({"name": "资产配置框架"}, ctx)
+    assert got["framework"]["version"] == 1 and got["baseline"]["version"] == "v2_median"
+    names = {item["function"]["name"] for item in assistant_tools.schemas()}
+    assert {"research_knowledge_coverage", "research_framework_get"} <= names
