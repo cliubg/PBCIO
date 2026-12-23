@@ -1,0 +1,72 @@
+"""独立命令行入口：不启动 PBCIO、不依赖本机 skill 即可抓取和检索资讯。
+
+用法示例：
+    python -m app.custom.research_core fetch --provider cls --limit 20 --db data/news.db
+    python -m app.custom.research_core fetch --provider rss --source "欧洲央行" --url https://www.ecb.europa.eu/rss/press.html --db data/news.db
+    python -m app.custom.research_core search --query 港股 --db data/news.db
+    python -m app.custom.research_core recent --limit 10 --db data/news.db
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from .news import CLSTelegraphProvider, NewsError, NewsStore, RssNewsProvider, fetch_and_store
+
+
+def _print(items, *, as_json: bool = True) -> None:
+    payload = [item.citation() if hasattr(item, "citation") else item for item in items]
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="research_core", description="PBCIO 独立资讯内核")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    fetch = sub.add_parser("fetch", help="抓取并写入资讯库")
+    fetch.add_argument("--provider", choices=("cls", "rss"), required=True)
+    fetch.add_argument("--db", default="data/news.db")
+    fetch.add_argument("--limit", type=int, default=20)
+    fetch.add_argument("--url", default="", help="RSS 地址；provider 为 rss 时必填")
+    fetch.add_argument("--source", default="", help="来源名称；provider 为 rss 时必填")
+    fetch.add_argument("--category", default="", help="财联社电报分类：red、announcement、watch、hk_us、fund、remind")
+
+    search = sub.add_parser("search", help="检索已归档资讯并输出来源引用")
+    search.add_argument("--query", required=True)
+    search.add_argument("--db", default="data/news.db")
+    search.add_argument("--limit", type=int, default=20)
+    search.add_argument("--source", default="")
+
+    recent = sub.add_parser("recent", help="列出来源最新资讯")
+    recent.add_argument("--db", default="data/news.db")
+    recent.add_argument("--limit", type=int, default=20)
+    recent.add_argument("--source", default="")
+
+    args = parser.parse_args(argv)
+    try:
+        store = NewsStore(args.db)
+        if args.command == "fetch":
+            if args.provider == "cls":
+                provider = CLSTelegraphProvider(category=args.category)
+            else:
+                provider = RssNewsProvider(source=args.source, url=args.url)
+            result = fetch_and_store(provider, store, limit=args.limit)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
+        if args.command == "search":
+            _print(store.search(args.query, limit=args.limit, source=args.source))
+            return 0
+        _print(store.recent(limit=args.limit, source=args.source))
+        return 0
+    except NewsError as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+        return 2
+    except Exception as exc:  # noqa: BLE001 - CLI 给出单一可读错误
+        print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, ensure_ascii=False))
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
