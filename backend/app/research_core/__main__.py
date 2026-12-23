@@ -13,6 +13,7 @@ import json
 import sys
 from pathlib import Path
 
+from .framework import FrameworkStore
 from .knowledge import import_markdown_dir, topic_coverage
 from .news import AkshareStockNewsProvider, CLSTelegraphProvider, NewsError, NewsStore, RssNewsProvider, fetch_and_store
 
@@ -55,6 +56,27 @@ def main(argv: list[str] | None = None) -> int:
     topics.add_argument("--topics", required=True, help="逗号分隔主题词")
     topics.add_argument("--db", default="data/news.db")
 
+    fw = sub.add_parser("framework", help="分析框架版本操作")
+    fw.add_argument("--db", default="data/frameworks.db")
+    fw_sub = fw.add_subparsers(dest="fw_command", required=True)
+    fw_init = fw_sub.add_parser("init", help="登记基线并初始化框架")
+    fw_init.add_argument("--name", required=True)
+    fw_init.add_argument("--baseline-method", required=True)
+    fw_init.add_argument("--baseline-version", required=True)
+    fw_init.add_argument("--spec", required=True, help="分析层 JSON，例如包含 dimensions 和 weights 的对象")
+    fw_propose = fw_sub.add_parser("propose", help="提交反馈草稿")
+    fw_propose.add_argument("--name", required=True)
+    fw_propose.add_argument("--changes", required=True, help="改动 JSON")
+    fw_propose.add_argument("--note", default="")
+    fw_confirm = fw_sub.add_parser("confirm", help="确认草稿生效")
+    fw_confirm.add_argument("--version-id", required=True)
+    fw_rollback = fw_sub.add_parser("rollback", help="回滚到历史版本")
+    fw_rollback.add_argument("--name", required=True)
+    fw_rollback.add_argument("--version", type=int, required=True)
+    fw_rollback.add_argument("--note", default="")
+    fw_show = fw_sub.add_parser("show", help="读取当前生效框架")
+    fw_show.add_argument("--name", required=True)
+
     args = parser.parse_args(argv)
     try:
         store = NewsStore(args.db)
@@ -77,6 +99,22 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "topics":
             terms = [part.strip() for part in args.topics.replace("，", ",").split(",") if part.strip()]
             print(json.dumps(topic_coverage(store, terms), ensure_ascii=False, indent=2))
+            return 0
+        if args.command == "framework":
+            fw_store = FrameworkStore(args.db)
+            if args.fw_command == "init":
+                spec = json.loads(args.spec)
+                fw_store.register_baseline(args.baseline_method, args.baseline_version, {"source": "cli", "immutable": True})
+                print(json.dumps(fw_store.initialize(args.name, args.baseline_method, args.baseline_version, spec), ensure_ascii=False, indent=2))
+            elif args.fw_command == "propose":
+                print(json.dumps(fw_store.propose(args.name, json.loads(args.changes), note=args.note), ensure_ascii=False, indent=2))
+            elif args.fw_command == "confirm":
+                print(json.dumps(fw_store.confirm(args.version_id), ensure_ascii=False, indent=2))
+            elif args.fw_command == "rollback":
+                print(json.dumps(fw_store.rollback(args.name, args.version, note=args.note), ensure_ascii=False, indent=2))
+            else:
+                active = fw_store.active(args.name)
+                print(json.dumps({"active": active, "versions": fw_store.versions(args.name)}, ensure_ascii=False, indent=2))
             return 0
         _print(store.recent(limit=args.limit, source=args.source))
         return 0

@@ -194,6 +194,11 @@ class FrameworkStore:
             row = conn.execute("SELECT * FROM analysis_frameworks WHERE id = ?", (record_id,)).fetchone()
         return self._row_dict(row)
 
+    def active_frameworks(self) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM analysis_frameworks WHERE status = 'active' ORDER BY name").fetchall()
+        return [self._row_dict(row) for row in rows]
+
     def active(self, name: str) -> dict[str, Any] | None:
         with self._connect() as conn:
             row = conn.execute(

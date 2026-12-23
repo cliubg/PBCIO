@@ -39,3 +39,5 @@ PBCIO 后端已接入只读接口：`/api/custom/pbcio/research/news`、`/api/cu
 - `coverage.py`：资产类别覆盖检查；按数据管理的 dataset 和 source 实际覆盖，标记缺失与本机快照不可移植风险。
 - `metrics.py`：策略和组合业绩指标（年化收益、波动、最大回撤、夏普、索提诺、卡玛、胜率）、基金窗口收益计算、权重收益贡献；缺失数据时不补零、不编造。
 - `AkshareStockNewsProvider`（可选依赖 akshare）：适配东方财富个股新闻，保留文章来源、发布时间和原文链接；未安装 akshare 时明确报错，不影响必需内核。
+
+框架命令行：`python -m app.research_core framework --db data/frameworks.db init --name 资产配置框架 --baseline-method asset_compass --baseline-version v2 --spec '{"dimensions":["动量"]}'`；支持 `propose`、`confirm`、`rollback`、`show`。

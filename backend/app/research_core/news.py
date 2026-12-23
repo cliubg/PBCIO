@@ -413,6 +413,13 @@ class NewsStore:
                 ).fetchall()
         return [self._to_item(row) for row in rows]
 
+    def stats(self) -> dict[str, Any]:
+        with self._connect() as conn:
+            count = conn.execute("SELECT COUNT(*) AS n FROM news_items").fetchone()["n"]
+            latest = conn.execute("SELECT MAX(COALESCE(published_at, fetched_at)) AS d FROM news_items").fetchone()["d"]
+            sources = [row["source"] for row in conn.execute("SELECT DISTINCT source FROM news_items ORDER BY source").fetchall()]
+        return {"count": int(count), "latest": latest, "sources": sources}
+
     def search(self, query: str, *, limit: int = 20, source: str = "") -> list[NewsItem]:
         needle = clean_text(query)
         if not needle:
