@@ -24,6 +24,7 @@ from .hsi import HsiProvider
 from .ifind import IfindProvider
 from .ifind_http import IfindHttpProvider
 from .local_funddb import LocalFundDbProvider
+from .public_fund import PublicFundProvider
 from .macro import (
     TREASURY_CURVE_SYMBOL,
     ChinabondProvider,
@@ -69,6 +70,7 @@ def probe_request(name: str, config: dict | None = None) -> dict[str, Any]:
         'eastmoney': ('fund_assets', {'symbol': '000001.OF'}),
         'shenwan': ('catalog', {}), 'hsi': ('catalog', {}),
         'local-funddb': ('fund_perf', {'limit': 3}),
+        'public-fund': ('fund_size', {'limit': 3}),
         'tickflow_free': ('daily', {'symbol': 'AAPL.US', 'market': 'US', **window}),
         'ifind': ('capabilities', {}),
         'wind': ('daily', {'symbol': '000300.SH', 'asset_type': 'index', 'market': 'CN', **window}),
@@ -107,6 +109,7 @@ _PROVIDERS: dict[str, type[ResearchProvider]] = {
         SinaProvider,
         SiblisProvider,
         LocalFundDbProvider,
+        PublicFundProvider,
     )
 }
 
@@ -303,6 +306,10 @@ def provider_specs() -> list[dict[str, Any]]:
                 _field("db_path", "SQLite 快照文件路径", default="~/Downloads/fund.db"),
                 _field("xlsx_path", "配套口径 xlsx（可选，仅记引用）"),
             ],
+        ),
+        "public-fund": (
+            "公开基金规模", "公开基金规模与 ETF 份额（可选依赖 akshare）；用于替代本机快照的规模与 ETF 口径，不提供风格与择时",
+            [_field("category", "开放式基金类别", default="股票型基金")],
         ),
     }
     return [{
