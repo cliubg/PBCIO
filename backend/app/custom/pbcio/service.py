@@ -2295,6 +2295,29 @@ class ResearchService:
         warnings = ["收益版本不同或尚未核实，仅展示原序列变动，不据此直接计算同口径超额收益"] if len(bases) > 1 or any("unverified" in str(basis) for basis in bases) else []
         return {"series": output, "start_date": ordered[0], "end_date": ordered[-1], "basis": 100, "warnings": warnings}
 
+    def fund_performance_windows(self, symbol: str, as_of: str = "") -> dict:
+        """从已发布复权净值计算基金常见窗口收益，替代本机快照的基金业绩表口径。"""
+        from app.research_core.metrics import MetricsError, fund_performance_windows
+
+        rows = self.observations("fund_nav", symbol, limit=100000)["rows"]
+        nav_rows = [
+            {"date": row.get("date"), "nav": row.get("adj_nav") if isinstance(row.get("adj_nav"), (int, float)) else row.get("unit_nav")}
+            for row in rows
+            if isinstance(row.get("adj_nav"), (int, float)) or isinstance(row.get("unit_nav"), (int, float))
+        ]
+        basis = "来源复权单位净值" if any(isinstance(row.get("adj_nav"), (int, float)) for row in rows) else "单位净值"
+        try:
+            output = fund_performance_windows(symbol, nav_rows, as_of=as_of or None)
+        except MetricsError as exc:
+            return {"symbol": symbol, "rows": [], "reason": str(exc), "source": rows[-1].get("source") if rows else None}
+        return {
+            "symbol": symbol, "rows": output,
+            "basis": basis,
+            "source": rows[-1].get("source") if rows else None,
+            "date_role": "净值日",
+            "count": len(output),
+        }
+
     def fund_performance(self, symbol: str, benchmark: str, start: str, end: str) -> dict:
         nav = self.observations("fund_nav", symbol, start=start, end=end)["rows"]
         prices = self.observations("daily", benchmark, start=start, end=end)["rows"]

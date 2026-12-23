@@ -528,6 +528,12 @@ def fund_performance(request: Request, symbol: str, benchmark: str, start_date: 
     return _service(request).fund_performance(symbol, benchmark, start_date.isoformat(), end_date.isoformat())
 
 
+@router.get("/funds/{symbol}/performance-windows")
+def fund_performance_windows_route(request: Request, symbol: str, as_of: str = ""):
+    """从已发布基金净值计算常见窗口收益，不依赖本机 fund.db 快照。"""
+    return _service(request).fund_performance_windows(symbol, as_of)
+
+
 @router.get("/futures-basis")
 def basis(
     request: Request, contract: str, spot: str, expiry_date: date,
@@ -719,3 +725,39 @@ def research_framework_rollback(request: Request, name: str, target_version: int
     except FrameworkError as exc:
         status = 404 if "未找到" in str(exc) else 400
         raise HTTPException(status_code=status, detail=str(exc)) from exc
+
+
+@router.get("/research/overview")
+def research_overview(request: Request):
+    """统一研究工作台概览：市场覆盖、策略状态、组合标的池、资讯统计、知识库统计与生效框架。"""
+    from app.custom.pbcio_quant.service import QuantService
+    from app.research_core.coverage import evaluate_asset_coverage
+    from app.research_core.framework import FrameworkStore
+    from app.research_core.news import NewsStore
+
+    repo = getattr(request.app.state, "repo", None)
+    if repo is None:
+        raise HTTPException(status_code=503, detail="数据目录不可用")
+    service = _service(request)
+    data_dir = Path(repo.store.data_dir)
+    news_store = NewsStore(data_dir / "user_data" / "research_core" / "news.db")
+    framework_store = FrameworkStore(data_dir / "user_data" / "research_core" / "frameworks.db")
+    try:
+        strategies = QuantService(data_dir).list_strategies()
+    except Exception:  # noqa: BLE001 - 某模块不可用不拖垮整个概览
+        strategies = []
+    try:
+        portfolio = portfolio_symbols(service.store, "tushare")
+    except Exception:  # noqa: BLE001
+        portfolio = {"source": "tushare", "symbols": []}
+    return {
+        "coverage": evaluate_asset_coverage(service.store.coverage()),
+        "strategies": [
+            {key: item.get(key) for key in ("id", "name", "status", "health", "last_inference_health", "input_as_of", "reason")}
+            for item in strategies
+        ],
+        "portfolio": {"source": portfolio.get("source"), "symbol_count": len(portfolio.get("symbols") or [])},
+        "news": news_store.stats(),
+        "knowledge": news_store.stats(),
+        "frameworks": framework_store.active_frameworks(),
+    }
