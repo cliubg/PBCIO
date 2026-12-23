@@ -27,3 +27,13 @@ PBCIO 后端、HTTP 服务或单独交付给同事的命令行工具都可以调
 - 只抓取公开可访问来源，不绕过付费墙。
 - 每条资讯必须保留来源、原文链接、发布时间和抓取时间；没有发布时间时留空，不编造。
 - 不依赖 PBCIO FastAPI、前端、本机 skill 目录或用户私有文件。
+
+
+## 已提供的内核模块
+
+- `news.py`：资讯适配器、统一模型、去重存储和引用检索。
+- `knowledge.py`：Markdown 归档导入、专题词覆盖扫描。
+- `framework.py`：分析框架版本库；反馈改动以草稿保存，确认后生效，可回滚；底层数据与方法口径登记为不可变基线。
+
+PBCIO 后端已接入只读接口：`/api/custom/pbcio/research/news`、`/api/custom/pbcio/research/knowledge/coverage`、`/api/custom/pbcio/research/framework/{name}`；助手新增只读工具 `research_news_search`。写入仍通过独立命令或显式确认流程，不静默修改。
+- `coverage.py`：资产类别覆盖检查；按数据管理的 dataset 和 source 实际覆盖，标记缺失与本机快照不可移植风险。

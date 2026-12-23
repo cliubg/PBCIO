@@ -6,6 +6,7 @@ import hashlib
 import json
 from contextlib import asynccontextmanager
 from datetime import date
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -611,3 +612,60 @@ def compass_asset(name: str, date: str = ""):
         return compass.explain_asset(name, date or None)
     except ValueError as exc:
         raise HTTPException(404, str(exc)) from exc
+
+
+def _research_core_store(request: Request):
+    from app.custom.research_core.news import NewsStore
+
+    repo = getattr(request.app.state, "repo", None)
+    if repo is None:
+        raise HTTPException(status_code=503, detail="数据目录不可用")
+    return NewsStore(Path(repo.store.data_dir) / "user_data" / "research_core" / "news.db")
+
+
+@router.get("/research/news")
+def research_news(request: Request, query: str = "", source: str = "", limit: int = 20):
+    """读取独立资讯内核落库的新闻，返回可引用字段；为空时返回空列表，不编造。"""
+    store = _research_core_store(request)
+    items = store.search(query, limit=max(1, min(limit, 100)), source=source) if query else store.recent(limit=max(1, min(limit, 100)), source=source)
+    return {
+        "items": [
+            {**item.citation(), "summary": item.summary, "tags": list(item.tags), "source_kind": item.source_kind}
+            for item in items
+        ],
+        "count": len(items),
+    }
+
+
+@router.get("/research/knowledge/coverage")
+def research_knowledge_coverage(request: Request, topics: str = ""):
+    """按主题词扫描知识库归档覆盖；主题词用逗号分隔。"""
+    from app.custom.research_core.knowledge import topic_coverage
+
+    terms = [part.strip() for part in topics.replace("，", ",").split(",") if part.strip()]
+    return {"topics": topic_coverage(_research_core_store(request), terms)}
+
+
+@router.get("/research/framework/{name}")
+def research_framework(request: Request, name: str):
+    """读取当前生效的分析框架和版本历史；底层基线单独返回。"""
+    from app.custom.research_core.framework import FrameworkStore
+
+    repo = getattr(request.app.state, "repo", None)
+    if repo is None:
+        raise HTTPException(status_code=503, detail="数据目录不可用")
+    store = FrameworkStore(Path(repo.store.data_dir) / "user_data" / "research_core" / "frameworks.db")
+    active = store.active(name)
+    if active is None:
+        raise HTTPException(status_code=404, detail=f"未找到分析框架 {name}")
+    baseline = store.get_baseline(active["baseline_method"], active["baseline_version"])
+    return {"framework": active, "versions": store.versions(name), "baseline": baseline}
+
+
+@router.get("/research/coverage-map")
+def research_coverage_map(request: Request):
+    """按资产类别检查数据管理覆盖，显式返回缺失数据源及不可移植的本机快照来源。"""
+    from app.custom.research_core.coverage import evaluate_asset_coverage
+
+    service = _service(request)
+    return {"assets": evaluate_asset_coverage(service.store.coverage())}
