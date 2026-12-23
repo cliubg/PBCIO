@@ -37,3 +37,4 @@ PBCIO 后端、HTTP 服务或单独交付给同事的命令行工具都可以调
 
 PBCIO 后端已接入只读接口：`/api/custom/pbcio/research/news`、`/api/custom/pbcio/research/knowledge/coverage`、`/api/custom/pbcio/research/framework/{name}`；助手新增只读工具 `research_news_search`。写入仍通过独立命令或显式确认流程，不静默修改。
 - `coverage.py`：资产类别覆盖检查；按数据管理的 dataset 和 source 实际覆盖，标记缺失与本机快照不可移植风险。
+- `metrics.py`：策略和组合业绩指标（年化收益、波动、最大回撤、夏普、索提诺、卡玛、胜率）、基金窗口收益计算、权重收益贡献；缺失数据时不补零、不编造。

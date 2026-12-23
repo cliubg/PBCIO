@@ -4,6 +4,7 @@
 """
 from .coverage import evaluate_asset_coverage
 from .framework import FrameworkError, FrameworkStore
+from .metrics import MetricsError, fund_performance_windows, performance_summary, weighted_contributions
 from .knowledge import import_markdown_dir, import_markdown_file, topic_coverage
 from .news import (
     CLSTelegraphProvider,
@@ -23,7 +24,11 @@ __all__ = [
     "NewsStore",
     "RssNewsProvider",
     "evaluate_asset_coverage",
+    "MetricsError",
     "fetch_and_store",
+    "fund_performance_windows",
+    "performance_summary",
+    "weighted_contributions",
     "import_markdown_dir",
     "import_markdown_file",
     "topic_coverage",
