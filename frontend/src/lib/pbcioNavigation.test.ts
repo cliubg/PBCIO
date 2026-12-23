@@ -34,8 +34,8 @@ describe('PBCIO research navigation', () => {
     if (stocks) expect(navPageIds(stocks)).toEqual(expect.arrayContaining(['/stock-analysis', '/limit-ladder', '/concept-analysis', '/industry-analysis', '/financials', '/regime']))
   })
 
-  it('task-78 DEV-1: /research/status 归入数据管理组（tasks 与 samples 之间）且 NAV_VERSION 升 3 触发重建', () => {
-    expect(PBCIO_NAV_VERSION).toBe('3')
+  it('task-78 DEV-1: /research/status 归入数据管理组（tasks 与 samples 之间）且 NAV_VERSION 升 4 触发重建', () => {
+    expect(PBCIO_NAV_VERSION).toBe('4')
     const data = PBCIO_GROUPS.find(group => group.id === 'group:pbcio-data')
     expect(data).toBeDefined()
     const pages: readonly string[] = data!.pages
@@ -52,3 +52,11 @@ describe('PBCIO research navigation', () => {
     expect(all.filter(id => id === '/research/status')).toHaveLength(1)
   })
 })
+
+  it('2026-12-23: AI 工作台作为一级入口排在工作总览之后，且不落入自定义研究组', () => {
+    const available = ['/', '/ai-workspace', ...PBCIO_GROUPS.flatMap(group => [...group.pages]), '/analysis/user']
+    const tree = pbcioNavLayout({ v: 1, items: [{ type: 'page', id: '/analysis/user' }] }, available)
+    expect(tree.items[0]).toEqual({ type: 'page', id: '/' })
+    expect(tree.items[1]).toEqual({ type: 'page', id: '/ai-workspace' })
+    expect(tree.items.flatMap(navPageIds).filter(id => id === '/ai-workspace')).toHaveLength(1)
+  })

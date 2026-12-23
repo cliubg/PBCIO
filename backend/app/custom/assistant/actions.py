@@ -38,6 +38,7 @@ ACTION_TOOLS: frozenset[str] = frozenset({
     "research_sync",
     "research_favorite",
     "research_quant_run",
+    "compass_save_decision",
 })
 
 # 确认卡展示元数据: label=动作名, risk=一句话影响说明。
@@ -81,6 +82,7 @@ ACTION_META: dict[str, dict[str, str]] = {
         "label": "数据补全/同步",
         "risk": "将从外部数据源拉取数据并写入本地(后台执行, 耗时视网络而定; 已有任务会复用)",
     },
+    "compass_save_decision": {"label": "保存资产罗盘研究结论", "risk": "将把本次结论写入研究任务，并在该任务的决策记录中追加一条记录；不涉及交易或外发"},
 }
 
 ACTION_TOOL_ORDER: tuple[str, ...] = (
@@ -94,6 +96,7 @@ ACTION_TOOL_ORDER: tuple[str, ...] = (
     "research_sync",
     "research_favorite",
     "research_quant_run",
+    "compass_save_decision",
     "create_signal_strategy",
     "create_strategy",
     "run_backtest",
@@ -117,6 +120,7 @@ LEGACY_ACTION_ALLOWLIST: frozenset[str] = frozenset({
     "research_sync",
     "research_favorite",
     "research_quant_run",
+    "compass_save_decision",
     "create_signal_strategy",
     "create_strategy",
     "run_backtest",
@@ -237,6 +241,14 @@ ACTION_SPECS: dict[str, ActionSpec] = {
         readback_args={"symbol": "<symbol>"},
         receipt_target="/research/stocks",
     ),
+    "compass_save_decision": _action_spec(
+        "compass_save_decision",
+        confirmation="always",
+        idempotency="task_decision_intent",
+        readback_tool="compass_task_get",
+        readback_args={"task_id": "<resource_id>"},
+        receipt_target="/",
+    ),
     "research_quant_run": _action_spec(
         "research_quant_run",
         idempotency="strategy_mode_date_intent",
@@ -296,6 +308,7 @@ ACTION_REQUIRED_CONTEXT: dict[str, tuple[str, ...]] = {
     "research_sync": ("dataset", "source"),
     "research_favorite": ("symbol",),
     "research_quant_run": ("strategy_id",),
+    "compass_save_decision": (),
     "create_signal_strategy": (),
     "create_strategy": (),
     "run_backtest": ("strategy_id",),
@@ -337,6 +350,8 @@ PAGE_ACTION_ALLOWLIST: dict[str, frozenset[str]] = {
     }),
     "asset.stock.catalog": frozenset(),
     "overview.home": frozenset(),
+    "overview.compass": frozenset({"compass_save_decision"}),
+    "ai.workspace": frozenset({"compass_save_decision"}),
     "asset.stock.general": frozenset(),
     "asset.bond.research": frozenset(),
     "asset.fx.research": frozenset(),

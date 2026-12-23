@@ -1,6 +1,6 @@
 import { lazy, type ComponentType } from 'react'
 import { FxPage } from './FxPage'
-import { BarChart3, Landmark, Coins, ArrowLeftRight, Layers, Workflow, Activity, Database, History, Cable, FlaskConical, Target, Gauge } from 'lucide-react'
+import { BarChart3, Landmark, Coins, ArrowLeftRight, Layers, Workflow, Activity, Database, History, Cable, FlaskConical, Target, Gauge, Sparkles } from 'lucide-react'
 import type { FrontendExtension } from '@/extensions/types'
 
 const Stocks = lazy(() => import('./Stocks').then(module => ({ default: module.Stocks })))
@@ -17,6 +17,7 @@ const SampleData = lazy(() => import('./SampleData').then(module => ({ default: 
 const SourceDetail = lazy(() => import('./SourceDetail').then(module => ({ default: module.SourceDetail })))
 const NativeResearchSourceDetail = lazy(() => import('./SourceDetail').then(module => ({ default: module.NativeResearchSourceDetail })))
 const Optimize = lazy(() => import('./Optimize').then(module => ({ default: module.Optimize })))
+const AiWorkspace = lazy(() => import('./AiWorkspace').then(module => ({ default: module.AiWorkspace })))
 
 // 私行质感层（2026-12-17）：PBCIO 自建页统一包一层动效/配色作用域。
 // 个股研究页（stocks）与指数研究页（indices，同属 Stocks.tsx 红线）不包裹、不动。
@@ -36,6 +37,7 @@ const extension: FrontendExtension = {
     { id: 'fx', path: '/research/fx', component: withFx(Assets) },
     { id: 'commodities', path: '/research/commodities', component: withFx(Assets) },
     { id: 'funds', path: '/research/funds', component: withFx(Funds) },
+    { id: 'ai-workspace', path: '/ai-workspace', component: withFx(AiWorkspace) },
     { id: 'strategies', path: '/research/strategies', component: withFx(Strategies) },
     { id: 'optimize', path: '/research/optimize', component: withFx(Optimize) },
     { id: 'tracking', path: '/research/tracking', component: withFx(Tracking) },
@@ -46,6 +48,7 @@ const extension: FrontendExtension = {
     { id: 'samples', path: '/research/samples', component: withFx(SampleData) },
   ],
   navigation: [
+    { id: 'ai-workspace', routeId: 'ai-workspace', label: 'AI 工作台', icon: Sparkles, order: 0 },
     { id: 'stocks', routeId: 'stocks', label: '股票', icon: BarChart3 },
     { id: 'bonds', routeId: 'bonds', label: '债券', icon: Landmark },
     { id: 'fx', routeId: 'fx', label: '外汇', icon: ArrowLeftRight },

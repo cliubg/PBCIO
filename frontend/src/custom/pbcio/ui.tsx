@@ -11,6 +11,7 @@ import { openAssistant, sendMessage, setPageContext, useAssistantStore } from '@
 import type { PlotSeries } from '@/lib/lightweight-model'
 import type { ResearchRow } from '@/lib/pbcioTypes'
 import { formatCurveTerm } from './curveChoices'
+import { BringToWorkspaceButton } from './BringToWorkspaceButton'
 import './research.css'
 
 export { usePageContext } from '@/lib/researchContext'
@@ -115,6 +116,7 @@ export function ResearchHeader({ title, path, context, titleExtra, sourceFoldHre
     <div className="flex flex-wrap items-center gap-3">
       {sourceFoldHref && <a className="text-sm text-accent underline" href={sourceFoldHref}>来源与口径</a>}
       {sourceLink && <Link className="text-sm text-accent underline" to={sourceLink}>来源与更新 ↗</Link>}
+      <BringToWorkspaceButton context={{ page: path, ...context }} />
       <PageActionsMenu context={{ page: path, ...context }} ready={assistantReady} />
     </div>
   } />

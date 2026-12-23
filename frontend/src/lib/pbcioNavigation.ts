@@ -1,7 +1,7 @@
 import { navPageIds, type NavLayout, type NavNode } from './navLayout'
 
-// '2'→'3'：数据管理组补 /research/status（task-78 DEV-1），触发 Layout/MenuSettings 的布局重建路径
-export const PBCIO_NAV_VERSION = '3'
+// '3'→'4'：一级入口新增 AI 工作台 /ai-workspace（2026-12-23），触发既有用户布局重建并置顶
+export const PBCIO_NAV_VERSION = '4'
 const STOCK_PAGES = ['/market-dashboard', '/regime', '/research/indices', '/industry-analysis', '/concept-analysis', '/limit-ladder', '/research/stocks', '/stock-analysis', '/financials', '/watchlist', '/review']
 const TRACKING_PAGES = ['/research/tracking', '/monitor', '/abnormal', '/signals', '/paper', '/lots']
 
@@ -34,6 +34,10 @@ export function pbcioNavPath(pathname: string, search = ''): string {
 export function pbcioNavLayout(previous: NavLayout, availableIds: readonly string[]): NavLayout {
   const available = new Set(availableIds)
   const assigned = new Set<string>(['/', '/settings'])
+  const rootPages: NavNode[] = ['/ai-workspace'].filter(id => available.has(id)).map(id => {
+    assigned.add(id)
+    return { type: 'page' as const, id }
+  })
   const pages = (ids: readonly string[]): NavNode[] => ids.filter(id => available.has(id)).map(id => {
     assigned.add(id)
     return { type: 'page', id }
@@ -53,5 +57,5 @@ export function pbcioNavLayout(previous: NavLayout, availableIds: readonly strin
   const userIds = [...previous.items.flatMap(navPageIds), ...availableIds].filter(id => !assigned.has(id))
   const userPages = [...new Set(userIds)].map(id => { assigned.add(id); return { type: 'page' as const, id } })
   if (userPages.length) groups[0].children.push({ type: 'group', id: 'group:pbcio-custom-research', label: '自定义研究', children: userPages })
-  return { v: 1, items: [{ type: 'page', id: '/' }, ...groups] }
+  return { v: 1, items: [{ type: 'page', id: '/' }, ...rootPages, ...groups] }
 }

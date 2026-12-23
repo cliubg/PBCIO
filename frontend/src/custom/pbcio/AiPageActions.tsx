@@ -2,6 +2,7 @@ import { useLocation } from 'react-router-dom'
 import type { AssistantContext } from '@/custom/assistant/client'
 import { useResearchContext } from '@/lib/researchContext'
 import { PageActionsMenu, useAssistantAvailability } from './ui'
+import { BringToWorkspaceButton } from './BringToWorkspaceButton'
 
 /**
  * 页级 AI 入口（覆盖有 page_id、无 ResearchHeader 的缺口页）。
@@ -16,5 +17,10 @@ export function AiPageActions({ pageId }: { pageId: string }) {
   const assistant = useAssistantAvailability()
   const assistantReady = assistant.data?.configured === true
   const context: AssistantContext = live && live.route === location.pathname ? live : { page_id: pageId }
-  return <PageActionsMenu context={context} ready={assistantReady} />
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <BringToWorkspaceButton context={context} />
+      <PageActionsMenu context={context} ready={assistantReady} />
+    </div>
+  )
 }
